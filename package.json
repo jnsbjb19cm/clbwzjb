@@ -1,0 +1,31 @@
+{
+  "name": "clbwzjb",
+  "version": "1.1.1",
+  "description": "丛林战纪（保卫战）- JavaScript 重制版",
+  "type": "module",
+  "scripts": {
+    "build:data": "node scripts/build-data.mjs",
+    "sync:atlas": "node scripts/sync-atlas.mjs",
+    "extract:sprites": "node scripts/extract-sprites.mjs",
+    "bake:anims": "node scripts/bake-soldier-animations.mjs",
+    "sync:background": "node scripts/sync-background.mjs",
+    "extract:battle-ui": "node scripts/extract-battle-ui-parts.mjs",
+    "extract:card-slot": "node scripts/extract-card-slot-frame.mjs",
+    "calibrate:top-ui": "node scripts/calibrate-top-ui.mjs",
+    "capture:battle-ui": "node scripts/capture-battle-ui.mjs",
+    "verify:battle-ui": "npm run extract:card-slot && node scripts/capture-battle-ui.mjs && node scripts/diff-battle-ui.mjs",
+    "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
+    "verify:cooldown": "node scripts/verify-cooldown-regression.mjs",
+    "dev": "npm run build:data && npm run build:sprites && vite",
+    "build": "npm run build:data && npm run build:sprites && vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.0.0",
+    "atf2png": "^1.1.1",
+    "dragonbones-runtime": "github:DragonBones/DragonBonesJS",
+    "fast-xml-parser": "^5.2.5",
+    "sharp": "^0.35.1",
+    "vite": "^6.3.5"
+  }
+}

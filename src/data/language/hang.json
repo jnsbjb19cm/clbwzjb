@@ -1,0 +1,15 @@
+{
+  "hang_/": "/",
+  "hang_maxTime": "最高累积时间：",
+  "hang_maxTimeDesc": "\\n（至少挂机10分钟之后才有收获）",
+  "hang_power": "战斗力：",
+  "hang_powerDesc1-1": "战斗力越高挂机收益越高",
+  "hang_powerDesc1-2": "战斗力随拥有的卡牌品质提升",
+  "hang_checkReward": "查看奖励",
+  "hang_start": "开始挂机",
+  "hang_end": "满载而归",
+  "hang_hangTime": "已挂机时间：",
+  "hang_checkAlert": "挂机时间不足10分钟将没有奖励，您确定收获吗？",
+  "hang_checkReward_silver": "金币：",
+  "hang_checkReward_exp": "经验："
+}

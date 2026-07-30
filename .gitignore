@@ -1,0 +1,38 @@
+﻿# 环境变量和密钥
+.env
+.env.*
+!.env.example
+
+# Node依赖
+node_modules/
+
+# 构建文件
+dist/
+
+# 后端数据库
+server/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+
+# 临时工具文件
+artifacts/
+对话导出-*/
+
+# 缓存
+.vite/
+.cache/
+.tmp-edge-cdp/
+
+# 日志
+*.log
+*.tmp
+*.temp
+
+# 编辑器
+.vscode/
+.idea/
+
+# 备份文件
+*.bak
