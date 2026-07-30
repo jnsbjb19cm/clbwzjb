@@ -1,0 +1,35 @@
+import http from 'node:http';
+import cors from 'cors';
+import express from 'express';
+import { Server } from 'socket.io';
+import { config } from './config.js';
+import './database.js';
+import { authRouter } from './routes/auth.js';
+import { playerRouter } from './routes/player.js';
+import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
+
+const app = express();
+app.disable('x-powered-by');
+app.use(cors({ origin: config.clientOrigin, credentials: true }));
+app.use(express.json({ limit: '2mb' }));
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, service: 'clbwzzz-server', time: new Date().toISOString() });
+});
+app.use('/api/auth', authRouter);
+app.use('/api/player', playerRouter);
+app.use((error, _req, res, _next) => {
+  console.error(error);
+  res.status(500).json({ message: '服务器内部错误' });
+});
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: config.clientOrigin, credentials: true },
+  transports: ['websocket', 'polling'],
+});
+registerSocketHandlers(io);
+
+server.listen(config.port, () => {
+  console.log(`[clbwzzz] server listening on http://localhost:${config.port}`);
+});
