@@ -1,0 +1,327 @@
+/* 视频参考战斗顶栏卡槽：640×406 原版比例，适配 1248×832 逻辑画布 */
+
+body.battle-immersive .game-container {
+  --top-ui-width: 874px;
+  --top-ui-height: 96px;
+  --top-ui-top: 7px;
+  --hand-slots-top: 2px !important;
+  --hand-slots-height: 90px !important;
+  --hand-slot-w: 74px !important;
+  --hand-slot-gap: 0px !important;
+}
+
+body.battle-immersive .top-ui {
+  width: var(--top-ui-width) !important;
+  height: var(--top-ui-height) !important;
+  top: var(--top-ui-top) !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 2px solid #7a3f17;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 230, 158, .34), rgba(115, 48, 16, .12)),
+    linear-gradient(90deg, #d98231 0 13%, #b75d22 13% 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 226, 136, .62),
+    inset 0 -5px 9px rgba(84, 28, 7, .32),
+    0 2px 4px rgba(0, 0, 0, .72);
+}
+
+body.battle-immersive .top-ui-bg {
+  position: absolute;
+  inset: 0;
+  background-image: var(--top-bar-bg), var(--card-bar-bg);
+  background-repeat: no-repeat, no-repeat;
+  background-size: 100% 100%, calc(100% - 112px) 100%;
+  background-position: center, right center;
+  opacity: .9;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.battle-immersive .top-ui .res-icon,
+body.battle-immersive .top-ui .res-num,
+body.battle-immersive .top-ui .slots-container {
+  position: absolute;
+  z-index: 3;
+}
+
+body.battle-immersive .top-ui .res-icon {
+  width: 33px;
+  height: 33px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .8));
+}
+
+body.battle-immersive .top-ui .res-sun-icon {
+  left: 12px !important;
+  top: 8px !important;
+}
+
+body.battle-immersive .top-ui .res-food-icon {
+  left: 12px !important;
+  top: 50px !important;
+}
+
+body.battle-immersive .top-ui .res-num {
+  left: 54px !important;
+  min-width: 40px;
+  color: #17120c;
+  font-family: Arial, 'Microsoft YaHei', sans-serif;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: left;
+  text-shadow: 0 1px 0 rgba(255, 246, 207, .9);
+}
+
+body.battle-immersive .top-ui .res-sun-num { top: 13px !important; }
+body.battle-immersive .top-ui .res-food-num { top: 55px !important; }
+
+body.battle-immersive .top-ui .slots-container {
+  left: 112px;
+  top: 0;
+  width: 762px;
+  height: 94px;
+  overflow: hidden;
+  border-left: 2px solid rgba(95, 45, 18, .72);
+  background: linear-gradient(180deg, rgba(218, 235, 239, .34), rgba(33, 56, 64, .38));
+}
+
+body.battle-immersive #hand.video-battle-hand {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0;
+  padding: 3px 3px 4px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+body.battle-immersive #hand.video-battle-hand .deck-slot {
+  position: relative;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 87px !important;
+  min-height: 87px !important;
+  flex-basis: auto !important;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(224, 239, 242, .78);
+  border-right-color: rgba(38, 59, 66, .92);
+  border-radius: 1px;
+  background: linear-gradient(180deg, #78919a 0%, #435f68 48%, #263f49 100%);
+  box-shadow:
+    inset 1px 0 rgba(255, 255, 255, .32),
+    inset -2px 0 rgba(10, 25, 31, .65),
+    inset 0 2px rgba(255, 255, 255, .2),
+    inset 0 -3px rgba(8, 21, 27, .58);
+  transform: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .deck-slot:hover:not(.locked),
+body.battle-immersive #hand.video-battle-hand .deck-slot.selected {
+  z-index: 8;
+  filter: brightness(1.08) saturate(1.08);
+  box-shadow:
+    inset 1px 0 rgba(255, 255, 255, .5),
+    inset -2px 0 rgba(10, 25, 31, .65),
+    inset 0 2px rgba(255, 255, 255, .35),
+    inset 0 -3px rgba(8, 21, 27, .58),
+    0 0 0 2px #fff17c,
+    0 0 10px rgba(255, 213, 48, .85);
+  transform: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .deck-slot.unavailable:not(.locked) {
+  opacity: 1;
+  filter: grayscale(.58) brightness(.72);
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-face {
+  position: absolute;
+  inset: 2px 2px 15px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #9eb3b8, #37505a);
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: .42;
+  filter: saturate(.7) brightness(.72);
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-portrait {
+  position: absolute;
+  left: 2%;
+  top: 4%;
+  width: 96%;
+  height: 94%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .72));
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-stars {
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: calc(100% - 8px);
+  max-height: 12px;
+  object-fit: contain;
+  object-position: left top;
+  z-index: 8;
+  filter: drop-shadow(0 1px 1px #453008);
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-meta {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 1px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 10;
+  pointer-events: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-name {
+  display: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-cost {
+  min-width: 27px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1px;
+  padding: 0 2px 0 0;
+  border-radius: 7px;
+  color: #fff7b1;
+  background: rgba(19, 18, 10, .82);
+  font-family: Arial, sans-serif;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 1px #000;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-cost img {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-level {
+  height: 13px;
+  min-width: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border-radius: 2px;
+  color: #f2f6ee;
+  background: rgba(16, 29, 34, .78);
+  font-size: 10px;
+  font-weight: 800;
+  text-shadow: 0 1px 1px #000;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-cd-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 12;
+  background: linear-gradient(180deg, rgba(12, 16, 18, .88), rgba(31, 39, 43, .68));
+  border-bottom: 1px solid rgba(255, 255, 255, .2);
+  pointer-events: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .slot-cd {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  color: #fff4a7;
+  font-size: 21px;
+  font-weight: 900;
+  text-shadow: 0 2px 2px #000, 0 0 4px #000;
+  pointer-events: none;
+}
+
+body.battle-immersive #hand.video-battle-hand .deck-slot.locked {
+  cursor: default;
+  background: linear-gradient(180deg, #d67545 0%, #9e3f29 53%, #6e251d 100%);
+  border-color: rgba(255, 205, 145, .72);
+  box-shadow:
+    inset 1px 0 rgba(255, 242, 204, .35),
+    inset -2px 0 rgba(72, 16, 12, .65),
+    inset 0 2px rgba(255, 231, 186, .28),
+    inset 0 -3px rgba(75, 13, 10, .62);
+  filter: none;
+  opacity: 1;
+}
+
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 38px;
+  height: 39px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #f1dfb1;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #9d4c2e, #542218);
+  box-shadow: inset 0 0 0 2px #3c1912, 0 2px 2px rgba(0, 0, 0, .55);
+}
+
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  top: -23px;
+  height: 25px;
+  border: 5px solid #f1dfb1;
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: inset 0 0 0 2px #3c1912;
+}
+
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 11px;
+  width: 7px;
+  height: 15px;
+  transform: translateX(-50%);
+  border-radius: 5px;
+  background: #f4d66e;
+  box-shadow: 0 0 0 2px #3a190f;
+}
+
+@media (max-width: 900px) {
+  body.battle-immersive .top-ui {
+    max-width: calc(100% - 12px);
+  }
+}
