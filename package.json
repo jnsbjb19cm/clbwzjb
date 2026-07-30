@@ -1,6 +1,6 @@
 {
   "name": "clbwzjb",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "丛林战纪（保卫战）- JavaScript 重制版",
   "type": "module",
   "scripts": {
@@ -17,12 +17,27 @@
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "verify:cooldown": "node scripts/verify-cooldown-regression.mjs",
     "dev": "npm run build:data && npm run build:sprites && vite",
+    "dev:client": "vite",
+    "dev:server": "node --watch server/index.js",
+    "dev:all": "concurrently -k -n SERVER,CLIENT \"npm:dev:server\" \"npm:dev:client\"",
+    "server": "node server/index.js",
     "build": "npm run build:data && npm run build:sprites && vite build",
     "preview": "vite preview"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.0.0",
     "atf2png": "^1.1.1",
+    "concurrently": "^9.2.0",
     "dragonbones-runtime": "github:DragonBones/DragonBonesJS",
     "fast-xml-parser": "^5.2.5",
     "sharp": "^0.35.1",
