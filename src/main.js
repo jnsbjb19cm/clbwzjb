@@ -6,6 +6,7 @@ import './ui/BattleLayoutPass.css';
 import './ui/BattleLayoutFinalOverrides.css';
 import './ui/BattleRoomRebuild.css';
 import './ui/BattleRoomPolish.css';
+import './ui/BattleRoomPolishFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
