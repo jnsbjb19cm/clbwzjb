@@ -29,7 +29,8 @@ function decorateButtons(room) {
   for (const [action, icon] of Object.entries(BUTTON_ICONS)) {
     if (['more', 'back', 'dice', 'skill', 'team'].includes(action)) continue;
     const button = room.querySelector(`.bottom-btn[data-action="${action}"]`);
-    setVectorButton(button, icon, button?.textContent?.trim() || action);
+    const labels = { shop: '商城', bag: '背包', smithy: '打造', hero: '人物', mail: '邮件', friend: '好友' };
+    setVectorButton(button, icon, labels[action] || action);
   }
   setVectorButton(room.querySelector('#more-btn'), BUTTON_ICONS.more, '更多');
   setVectorButton(room.querySelector('#back-btn'), BUTTON_ICONS.back, '返回');
@@ -56,25 +57,26 @@ function decorateRoomFrame(room) {
 
 function decorateDrawer(room) {
   const drawer = room.querySelector('#card-drawer');
-  if (!drawer) return;
+  if (!drawer || drawer.dataset.roomRebuildDrawer === '1') return;
+  drawer.dataset.roomRebuildDrawer = '1';
   drawer.setAttribute('role', 'region');
   drawer.setAttribute('aria-label', '换卡抽屉');
   drawer.setAttribute('aria-hidden', String(!drawer.classList.contains('open')));
 
-  if (!drawer.querySelector('.room-drawer-track')) {
-    const track = document.createElement('div');
-    track.className = 'room-drawer-track';
-    track.setAttribute('aria-hidden', 'true');
-    track.innerHTML = '<span></span><b>卡牌仓库</b><span></span>';
+  let track = drawer.querySelector('.drawer-slide-grip, .room-drawer-track');
+  if (!track) {
+    track = document.createElement('div');
     drawer.prepend(track);
   }
+  track.className = 'room-drawer-track';
+  track.setAttribute('aria-hidden', 'true');
+  track.innerHTML = '<span></span><b>卡牌仓库</b><span></span>';
 
   const observer = new MutationObserver(() => {
-    drawer.setAttribute('aria-hidden', String(!drawer.classList.contains('open')));
-    room.classList.toggle('room-drawer-open', drawer.classList.contains('open'));
-    if (drawer.classList.contains('open')) {
-      requestAnimationFrame(() => verifyRoomGeometry(room));
-    }
+    const open = drawer.classList.contains('open');
+    drawer.setAttribute('aria-hidden', String(!open));
+    room.classList.toggle('room-drawer-open', open);
+    if (open) requestAnimationFrame(() => verifyRoomGeometry(room));
   });
   observer.observe(drawer, { attributes: true, attributeFilter: ['class'] });
   room.__roomDrawerObserver = observer;
@@ -128,6 +130,9 @@ export function verifyRoomGeometry(room = document.querySelector(ROOM_SELECTOR))
 
   const slots = room.querySelectorAll('#deck-slots-row .deck-slot-item');
   if (slots.length !== 10) errors.push(`战团卡槽数量不是10：${slots.length}`);
+  if (room.querySelectorAll('#card-drawer .room-drawer-track').length !== 1) {
+    errors.push('换卡抽屉拉条数量异常');
+  }
 
   const overflowX = room.scrollWidth - room.clientWidth;
   const overflowY = room.scrollHeight - room.clientHeight;
