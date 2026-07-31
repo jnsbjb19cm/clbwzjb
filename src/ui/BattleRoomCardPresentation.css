@@ -1,0 +1,197 @@
+/* 准备房卡牌表现：使用 cardParts.png 图集，不在格子中显示攻击/生命文本。 */
+.game-room.room-rebuild .room-atlas-sprite {
+  background-image: var(--atlas-url) !important;
+  background-size: var(--atlas-size-x) var(--atlas-size-y) !important;
+  background-position: var(--atlas-pos-x) var(--atlas-pos-y) !important;
+  background-repeat: no-repeat !important;
+}
+.game-room.room-rebuild .deck-slot-item,
+.game-room.room-rebuild .drawer-card {
+  isolation: isolate !important;
+  background: #d7ddd9 !important;
+}
+.game-room.room-rebuild .room-card-level-bg {
+  position: absolute !important;
+  z-index: 0 !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+}
+.game-room.room-rebuild .room-card-art {
+  position: absolute !important;
+  z-index: 2 !important;
+  left: 8% !important;
+  right: 8% !important;
+  top: 16% !important;
+  width: 84% !important;
+  height: 69% !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 .08em .08em rgba(27, 39, 30, .42)) !important;
+}
+.game-room.room-rebuild .room-card-stars-wrap {
+  position: absolute !important;
+  z-index: 4 !important;
+  left: 5% !important;
+  top: 2.5% !important;
+  max-width: 90% !important;
+  white-space: nowrap !important;
+}
+.game-room.room-rebuild .room-card-stars {
+  color: #f6f06b !important;
+  font-size: .54em !important;
+  letter-spacing: -.08em !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 0 #536016, 1px 0 0 #536016, -1px 0 0 #536016 !important;
+}
+.game-room.room-rebuild .room-card-stars b {
+  margin-left: .16em !important;
+  color: #fff7ae !important;
+  font-size: .82em !important;
+}
+.game-room.room-rebuild .room-card-stars--empty { opacity: .26 !important; }
+.game-room.room-rebuild .room-card-cost {
+  position: absolute !important;
+  z-index: 5 !important;
+  left: 3% !important;
+  bottom: 2.5% !important;
+  min-width: 30% !important;
+  height: 18% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: .12em !important;
+  color: #17230b !important;
+  font-size: .62em !important;
+  font-weight: 1000 !important;
+}
+.game-room.room-rebuild .room-card-cost i {
+  width: 1.22em !important;
+  height: 1.22em !important;
+  display: grid !important;
+  place-items: center !important;
+  border: .08em solid #6e5b12 !important;
+  border-radius: 50% !important;
+  color: #5b4606 !important;
+  background: radial-gradient(circle at 35% 30%, #fff79a, #f2c933 55%, #bd8315) !important;
+  font-style: normal !important;
+  font-size: .72em !important;
+}
+.game-room.room-rebuild .room-card-cost--food i {
+  color: #f8e5cf !important;
+  border-color: #5b2d12 !important;
+  background: radial-gradient(circle at 35% 30%, #ffb47a, #c94a2f 58%, #6e1f1e) !important;
+}
+.game-room.room-rebuild .room-card-type {
+  position: absolute !important;
+  z-index: 5 !important;
+  right: 3% !important;
+  bottom: 2.5% !important;
+  width: 19% !important;
+  aspect-ratio: 1 !important;
+  pointer-events: none !important;
+}
+.game-room.room-rebuild .room-card-level-label {
+  position: absolute !important;
+  z-index: 5 !important;
+  right: 25% !important;
+  bottom: 3% !important;
+  color: #f5f7d3 !important;
+  font-size: .46em !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 1px #26341e !important;
+}
+.game-room.room-rebuild .room-card-lock {
+  position: absolute !important;
+  inset: 8% !important;
+  opacity: .92 !important;
+}
+.game-room.room-rebuild .deck-slot-item.locked {
+  cursor: not-allowed !important;
+  filter: saturate(.5) brightness(.72) !important;
+}
+.game-room.room-rebuild .drawer-card strong,
+.game-room.room-rebuild .drawer-card > span:not(.room-card-level-bg):not(.room-card-stars-wrap):not(.room-card-cost):not(.room-card-type):not(.room-card-level-label),
+.game-room.room-rebuild .drawer-card em,
+.game-room.room-rebuild .slot-card-name,
+.game-room.room-rebuild .slot-card-stats {
+  display: none !important;
+}
+.game-room.room-rebuild .drawer-card .room-card-art { top: 14% !important; height: 70% !important; }
+.game-room.room-rebuild .drawer-card .room-card-stars { font-size: .64em !important; }
+.game-room.room-rebuild .drawer-card .room-card-cost { font-size: .68em !important; }
+.game-room.room-rebuild .drawer-card .room-card-type { width: 20% !important; }
+
+/* 等级背景的容错色：图集未加载时仍保持等级区别，1级为灰白。 */
+.game-room.room-rebuild .card-level-1 { background-color: #d6dcda !important; }
+.game-room.room-rebuild .card-level-2 { background-color: #b8d2dc !important; }
+.game-room.room-rebuild .card-level-3 { background-color: #83b7d7 !important; }
+.game-room.room-rebuild .card-level-4 { background-color: #9386c4 !important; }
+.game-room.room-rebuild .card-level-5 { background-color: #d3a452 !important; }
+.game-room.room-rebuild .card-level-6 { background-color: #d26a61 !important; }
+
+/* 上一页/下一页采用横排文字，而不是箭头。 */
+.game-room.room-rebuild .exact-drawer-pager button {
+  font-size: .68em !important;
+  line-height: 1.05 !important;
+  writing-mode: horizontal-tb !important;
+  white-space: normal !important;
+}
+.game-room.room-rebuild .exact-drawer-pager span { font-size: .55em !important; }
+
+/* 悬停信息框 */
+.game-room.room-rebuild .room-card-tooltip {
+  position: absolute !important;
+  z-index: 420 !important;
+  width: min(27%, 330px) !important;
+  min-width: 245px !important;
+  padding: .72em .8em !important;
+  box-sizing: border-box !important;
+  border: .13em solid #8d7238 !important;
+  border-radius: .32em !important;
+  color: #e9eadf !important;
+  background: rgba(8, 10, 11, .94) !important;
+  box-shadow: inset 0 0 0 .07em rgba(255,255,255,.08), 0 .45em 1em rgba(0,0,0,.46) !important;
+  pointer-events: none !important;
+  font-size: .72em !important;
+  text-align: left !important;
+}
+.game-room.room-rebuild .room-card-tooltip[hidden] { display: none !important; }
+.game-room.room-rebuild .room-card-tooltip header {
+  display: flex !important;
+  justify-content: space-between !important;
+  gap: .6em !important;
+  align-items: baseline !important;
+  padding-bottom: .38em !important;
+  border-bottom: 1px solid rgba(255,255,255,.18) !important;
+}
+.game-room.room-rebuild .room-card-tooltip header strong {
+  font-size: 1.16em !important;
+  font-weight: 1000 !important;
+}
+.game-room.room-rebuild .room-card-tooltip-level { color: #e9d484 !important; font-size: .82em !important; }
+.game-room.room-rebuild .room-card-tooltip-stars {
+  display: flex !important;
+  align-items: center !important;
+  gap: .55em !important;
+  margin: .42em 0 !important;
+}
+.game-room.room-rebuild .room-card-tooltip-stars .room-card-stars { font-size: 1em !important; }
+.game-room.room-rebuild .room-card-tooltip-stars em { color: #d9d9d0 !important; font-style: normal !important; }
+.game-room.room-rebuild .room-card-tooltip dl { margin: 0 !important; }
+.game-room.room-rebuild .room-card-tooltip dl > div {
+  display: grid !important;
+  grid-template-columns: 3.8em 1fr !important;
+  gap: .4em !important;
+  margin: .18em 0 !important;
+}
+.game-room.room-rebuild .room-card-tooltip dt { color: #ddbe64 !important; font-weight: 900 !important; }
+.game-room.room-rebuild .room-card-tooltip dd { margin: 0 !important; color: #f2f2e8 !important; }
+.game-room.room-rebuild .room-card-tooltip section {
+  margin-top: .48em !important;
+  padding-top: .42em !important;
+  border-top: 1px solid rgba(255,255,255,.18) !important;
+}
+.game-room.room-rebuild .room-card-tooltip section b { color: #6de0d2 !important; }
+.game-room.room-rebuild .room-card-tooltip section p {
+  margin: .25em 0 0 !important;
+  color: #e7e8df !important;
+  line-height: 1.45 !important;
+}
