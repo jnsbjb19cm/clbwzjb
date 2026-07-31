@@ -4,10 +4,11 @@ import {
   getMoveEvery,
   getOpponentBaseFracCol,
   roundBattleAmount,
-  scaleBattleAtk,
-  scaleBattleHp,
 } from './BattleConfig.js';
-import { getInstanceStatMultiplier, normalizeCraftQuality } from '../core/constants.js';
+import {
+  calculateCardStats,
+  normalizeBattleCraftQuality,
+} from './CardStatFormula.js';
 
 let uid = 0;
 const FORCED_TARGETABLE_CARD_IDS = new Set([34, 53, 62]);
@@ -21,14 +22,18 @@ export class BattleUnit {
     this.lane = lane;
     this.col = col;
     this.team = team;
-    this.craftQuality = normalizeCraftQuality(instance?.craftQuality);
+    this.craftQuality = normalizeBattleCraftQuality(instance?.craftQuality);
     this.star = Math.max(0, Number(instance?.star ?? instance?.strengthLv) || 0);
     this.strengthLv = this.star;
-    const mult = getInstanceStatMultiplier(instance?.craftQuality, this.star);
-    this.maxHp = Math.round(card.hp * mult);
+
+    const stats = calculateCardStats(card, this.craftQuality, this.star);
+    this.maxHp = Math.max(1, roundBattleAmount(stats.hp));
     this.baseMaxHp = this.maxHp;
     this.hp = this.maxHp;
-    this.atk = roundBattleAmount(card.atk * mult);
+    this.atk = roundBattleAmount(stats.atk);
+    this.cardCooldown = stats.cd;
+    this.statFormula = stats;
+
     this.atkSpeed = card.atkSpeed ?? 2;
     this.moveSpeed = card.moveSpeed || 0;
     this.atkStyle = card.atkStyle;
