@@ -5,6 +5,7 @@ import './ui/BattleCriticalFixes.css';
 import './ui/BattleLayoutPass.css';
 import './ui/BattleLayoutFinalOverrides.css';
 import './ui/BattleRoomRebuild.css';
+import './ui/BattleRoomPolish.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -13,6 +14,7 @@ import { installBattleCriticalFixes } from './ui/BattleCriticalFixes.js';
 import { installBattleRuntimeFixes } from './ui/BattleRuntimeFixes.js';
 import { installBattleLayoutPass } from './ui/BattleLayoutPass.js';
 import { installBattleRoomRebuild } from './ui/BattleRoomRebuild.js';
+import { installBattleRoomPolish } from './ui/BattleRoomPolish.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -23,6 +25,7 @@ installBattleCriticalFixes();
 installBattleRuntimeFixes();
 installBattleLayoutPass();
 installBattleRoomRebuild();
+installBattleRoomPolish();
 
 const app = new App(document.getElementById('app'));
 app.mount();
