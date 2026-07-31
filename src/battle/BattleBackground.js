@@ -1,5 +1,5 @@
 /**
- * 战斗场地分层：grassbg cover 铺满 + 左右柱叠加（Boss 战隐藏右柱）
+ * 战斗场地分层：草地底图 + 地图层 + 左右柱；Boss 战隐藏右柱。
  */
 export const COLUMN_RIGHT_W = 370;
 export const MAP_COUNT = 9;
@@ -10,7 +10,7 @@ export const MAP_COUNT = 9;
  */
 export function resolveBattleBackground(
   stage,
-  { trainingMode = false, pvpMode = false, useMap = false } = {},
+  { trainingMode = false, pvpMode = false, useMap = true } = {},
 ) {
   const isBoss = stage?.stage_type === 2;
   const columnSet = 1;
@@ -22,13 +22,19 @@ export function resolveBattleBackground(
     mapIndex = Math.min(MAP_COUNT, Math.max(1, Number(stage.mapBg_res) || 1));
   }
 
+  const baseUrl = '/battle/background/grassbg.jpg';
+  const mapUrl = useMap ? `/battle/background/map-${mapIndex}.png` : baseUrl;
+  const leftColumnUrl = `/battle/background/leftcolumn${columnSet}.png`;
+  const rightColumnUrl = `/battle/background/rightcolumn${columnSet}.png`;
+
   return {
-    grassUrl: '/battle/background/grassbg.jpg',
+    baseUrl,
+    grassUrl: baseUrl,
     grassCorridorUrl: '/battle/background/grass-corridor.jpg',
     useMap,
-    mapUrl: `/battle/background/map-${mapIndex}.png`,
-    leftColumnUrl: `/battle/background/leftcolumn${columnSet}.png`,
-    rightColumnUrl: `/battle/background/rightcolumn${columnSet}.png`,
+    mapUrl,
+    leftColumnUrl,
+    rightColumnUrl,
     showLeftColumn: true,
     showRightColumn: !isBoss,
     columnRightW: COLUMN_RIGHT_W,
