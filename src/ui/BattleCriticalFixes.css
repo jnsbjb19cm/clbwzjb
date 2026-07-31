@@ -69,7 +69,7 @@ body.battle-immersive .drag-ghost {
   isolation: isolate;
 }
 
-/* 常态不绘制整张虚线矩阵，只在鼠标所在的有效格显示四角高亮。 */
+/* 常态不绘制整张虚线矩阵，只在鼠标所在的有效格显示高亮。 */
 body.battle-immersive .place-grid-cell,
 body.battle-immersive .place-grid-cell.place-ok,
 body.battle-immersive .place-grid-cell.place-forbidden,
@@ -99,10 +99,49 @@ body.battle-immersive #drag-ghost {
   outline: 0 !important;
 }
 
+/* 清除旧版房间通用样式留下的固定像素宽高，它们会把10张卡挤出面板。 */
+.game-room.room-exact .room-center-area,
+.game-room.room-exact .deck-header,
+.game-room.room-exact .deck-slots-row,
+.game-room.room-exact .member-slots-row,
+.game-room.room-exact .enemy-slots-row,
+.game-room.room-exact .room-mid-actions,
+.game-room.room-exact .room-bottom-bar {
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.game-room.room-exact .deck-slot-item {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: none !important;
+}
+
+.game-room.room-exact .slot-card-img {
+  width: auto !important;
+  height: auto !important;
+}
+
+.game-room.room-exact .room-ready-btn,
+.game-room.room-exact .mid-btn,
+.game-room.room-exact .bottom-btn {
+  margin: 0 !important;
+  box-sizing: border-box !important;
+}
+
 /* 房间内所有真实控件必须位于装饰层之上并能接收点击。 */
-.game-room.room-exact .room-top,
-.game-room.room-exact .room-deck-panel,
-.game-room.room-exact .room-team-area,
+.game-room.room-exact .room-top-bar,
+.game-room.room-exact .room-center-area,
+.game-room.room-exact .room-left-side,
+.game-room.room-exact .room-right-side,
 .game-room.room-exact .room-mid-actions,
 .game-room.room-exact .room-ready-btn,
 .game-room.room-exact .room-bottom-bar,
@@ -126,7 +165,7 @@ body.battle-immersive #drag-ghost {
 }
 
 .game-room.room-exact .exact-room-chat-form {
-  position: relative;
+  position: absolute !important;
   z-index: 2;
 }
 
