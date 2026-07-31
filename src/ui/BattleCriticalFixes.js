@@ -91,6 +91,7 @@ export function installBattleCriticalFixes() {
   globalThis[PATCH_FLAG] = true;
 
   const transparentDragImage = makeTransparentDragImage();
+  /* 冒泡到 document 后执行，确保覆盖 BattleView 原 dragstart 中临时 Image 的设置。 */
   document.addEventListener('dragstart', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest('#hand [data-hand-idx]')) return;
@@ -99,7 +100,7 @@ export function installBattleCriticalFixes() {
     } catch {
       // 某些浏览器不允许在非原生拖拽对象上设置预览，忽略即可。
     }
-  }, true);
+  });
 
   const originalDeploy = BattleEngine.prototype.deploy;
   BattleEngine.prototype.deploy = async function deployWithExactCooldown(lane, col, handIndex = this.selectedHandIndex) {
