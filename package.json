@@ -1,6 +1,6 @@
 {
   "name": "clbwzjb",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "丛林战纪（保卫战）- JavaScript 重制版",
   "type": "module",
   "scripts": {
@@ -14,8 +14,9 @@
     "calibrate:top-ui": "node scripts/calibrate-top-ui.mjs",
     "capture:battle-ui": "node scripts/capture-battle-ui.mjs",
     "verify:battle-ui": "npm run extract:card-slot && node scripts/capture-battle-ui.mjs && node scripts/diff-battle-ui.mjs",
-    "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "verify:cooldown": "node scripts/verify-cooldown-regression.mjs",
+    "verify:card-balance": "node scripts/verify-card-balance.mjs",
+    "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev": "npm run build:data && npm run build:sprites && vite",
     "dev:client": "vite",
     "dev:server": "node --watch server/index.js",
