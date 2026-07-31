@@ -7,6 +7,8 @@ import './ui/BattleLayoutFinalOverrides.css';
 import './ui/BattleRoomRebuild.css';
 import './ui/BattleRoomPolish.css';
 import './ui/BattleRoomPolishFinal.css';
+import './ui/BattleRoomCardPresentation.css';
+import './ui/BattleRoomReferenceFix.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -16,6 +18,7 @@ import { installBattleRuntimeFixes } from './ui/BattleRuntimeFixes.js';
 import { installBattleLayoutPass } from './ui/BattleLayoutPass.js';
 import { installBattleRoomRebuild } from './ui/BattleRoomRebuild.js';
 import { installBattleRoomPolish } from './ui/BattleRoomPolish.js';
+import { installBattleRoomCardPresentation } from './ui/BattleRoomCardPresentation.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -27,6 +30,7 @@ installBattleRuntimeFixes();
 installBattleLayoutPass();
 installBattleRoomRebuild();
 installBattleRoomPolish();
+installBattleRoomCardPresentation();
 
 const app = new App(document.getElementById('app'));
 app.mount();
