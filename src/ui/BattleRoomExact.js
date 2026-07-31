@@ -1,8 +1,9 @@
 const ROOM_SELECTOR = '.game-room';
 const CHAT_EVENT = 'clbwz:room-chat-message';
 const CHAT_SEND_EVENT = 'clbwz:room-chat-send';
+const DRAWER_CLOSE_EVENT = 'clbwz:room-drawer-close-request';
 
-function text(value) {
+function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;',
     '<': '&lt;',
@@ -12,9 +13,11 @@ function text(value) {
   })[char]);
 }
 
-function closeDrawer(room) {
-  room.querySelector('#card-drawer')?.classList.remove('open');
-  room.querySelector('#swap-card-btn')?.classList.remove('active');
+function requestDrawerClose(room, commit) {
+  room.dispatchEvent(new CustomEvent(DRAWER_CLOSE_EVENT, {
+    bubbles: true,
+    detail: { commit: Boolean(commit) },
+  }));
 }
 
 function showRoomHint(room, message) {
@@ -52,7 +55,7 @@ function appendChatMessage(room, { channel = '当前', name = '系统', message 
   if (!log || !message) return;
   const row = document.createElement('div');
   row.className = `exact-room-chat-message${system ? ' system' : ''}`;
-  row.innerHTML = `<span class="chat-channel">[${text(channel)}]</span><b>${text(name)}：</b><span>${text(message)}</span>`;
+  row.innerHTML = `<span class="chat-channel">[${escapeHtml(channel)}]</span><b>${escapeHtml(name)}：</b><span>${escapeHtml(message)}</span>`;
   log.appendChild(row);
   while (log.children.length > 80) log.firstElementChild?.remove();
   log.scrollTop = log.scrollHeight;
@@ -60,6 +63,7 @@ function appendChatMessage(room, { channel = '当前', name = '系统', message 
 
 function installChat(room) {
   if (room.querySelector('.exact-room-chat')) return;
+
   const chat = document.createElement('section');
   chat.className = 'exact-room-chat';
   chat.setAttribute('aria-label', '房间聊天');
@@ -82,8 +86,11 @@ function installChat(room) {
   chat.querySelectorAll('.exact-room-chat-tabs button').forEach((button) => {
     button.addEventListener('click', () => {
       channel = button.dataset.channel || '当前';
-      chat.querySelectorAll('.exact-room-chat-tabs button').forEach((item) => item.classList.toggle('active', item === button));
-      chat.querySelector('.exact-room-chat-current').textContent = channel;
+      chat.querySelectorAll('.exact-room-chat-tabs button').forEach((item) => {
+        item.classList.toggle('active', item === button);
+      });
+      const current = chat.querySelector('.exact-room-chat-current');
+      if (current) current.textContent = channel;
     });
   });
 
@@ -96,12 +103,15 @@ function installChat(room) {
     appendChatMessage(room, { channel, name, message });
     input.value = '';
     window.dispatchEvent(new CustomEvent(CHAT_SEND_EVENT, {
-      detail: { channel, message, roomId: room.querySelector('#room-id-display')?.textContent?.trim() || null },
+      detail: {
+        channel,
+        message,
+        roomId: room.querySelector('#room-id-display')?.textContent?.trim() || null,
+      },
     }));
   });
 
   appendChatMessage(room, { channel: '系统', name: '系统', message: '欢迎进入战斗房间。', system: true });
-  appendChatMessage(room, { channel: '系统', name: '提示', message: '房主可选择战团、邀请玩家并开始战斗。', system: true });
 }
 
 function installDrawerChrome(room) {
@@ -152,56 +162,50 @@ function installDrawerChrome(room) {
     allCards.forEach((card) => {
       card.hidden = !visible.has(card);
     });
-    pager.querySelector('b').textContent = String(state.page + 1);
-    pager.querySelector('em').textContent = String(pageCount);
-    pager.querySelector('[data-page="prev"]').disabled = state.page === 0;
-    pager.querySelector('[data-page="next"]').disabled = state.page >= pageCount - 1;
+    const current = pager.querySelector('b');
+    const total = pager.querySelector('em');
+    if (current) current.textContent = String(state.page + 1);
+    if (total) total.textContent = String(pageCount);
+    const prev = pager.querySelector('[data-page="prev"]');
+    const next = pager.querySelector('[data-page="next"]');
+    if (prev) prev.disabled = state.page === 0;
+    if (next) next.disabled = state.page >= pageCount - 1;
   };
 
-  category.querySelectorAll('button').forEach((button) => {
-    button.addEventListener('click', () => {
-      category.querySelectorAll('button').forEach((item) => item.classList.toggle('active', item === button));
-      state.filter = button.dataset.filter || 'all';
-      state.page = 0;
-      refresh();
-    });
+  drawer.__exactRefresh = refresh;
+
+  category.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-filter]');
+    if (!button) return;
+    category.querySelectorAll('button').forEach((item) => item.classList.toggle('active', item === button));
+    state.filter = button.dataset.filter || 'all';
+    state.page = 0;
+    refresh();
   });
 
-  pager.querySelector('[data-page="prev"]')?.addEventListener('click', () => {
-    state.page -= 1;
+  pager.addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-page]');
+    if (!button || button.disabled) return;
+    state.page += button.dataset.page === 'prev' ? -1 : 1;
     refresh();
   });
-  pager.querySelector('[data-page="next"]')?.addEventListener('click', () => {
-    state.page += 1;
-    refresh();
-  });
-  footer.querySelector('.drawer-confirm')?.addEventListener('click', () => closeDrawer(room));
-  footer.querySelector('.drawer-cancel')?.addEventListener('click', () => closeDrawer(room));
+
+  footer.querySelector('.drawer-confirm')?.addEventListener('click', () => requestDrawerClose(room, true));
+  footer.querySelector('.drawer-cancel')?.addEventListener('click', () => requestDrawerClose(room, false));
   footer.querySelector('.drawer-reset')?.addEventListener('click', () => {
-    window.dispatchEvent(new CustomEvent('clbwz:room-deck-reset-request'));
-    showRoomHint(room, '重置将在战团服务器存档接入后启用');
+    room.dispatchEvent(new CustomEvent('clbwz:room-deck-reset-request', { bubbles: true }));
   });
 
-  const cardObserver = new MutationObserver(() => queueMicrotask(refresh));
-  cardObserver.observe(cards, { childList: true });
-  room.__exactCardObserver = cardObserver;
   refresh();
 }
 
 function addExactLabels(room) {
-  const dice = room.querySelector('.dice-btn');
-  const skill = room.querySelector('.skill-btn');
-  const team = room.querySelector('.team-btn');
-  if (dice) dice.setAttribute('data-exact-label', '随机地图');
-  if (skill) skill.setAttribute('data-exact-label', '技能');
-  if (team) team.setAttribute('data-exact-label', '换队');
-
+  room.querySelector('.dice-btn')?.setAttribute('data-exact-label', '随机地图');
+  room.querySelector('.skill-btn')?.setAttribute('data-exact-label', '技能');
+  room.querySelector('.team-btn')?.setAttribute('data-exact-label', '换队');
   room.querySelectorAll('.deck-tab').forEach((tab) => {
     tab.setAttribute('role', 'radio');
     tab.setAttribute('aria-checked', String(tab.classList.contains('active')));
-    tab.addEventListener('click', () => {
-      room.querySelectorAll('.deck-tab').forEach((item) => item.setAttribute('aria-checked', String(item.classList.contains('active'))));
-    });
   });
 }
 
@@ -213,44 +217,41 @@ function enhanceRoom(room) {
   installChat(room);
   installDrawerChrome(room);
   addExactLabels(room);
-
-  let scheduled = false;
-  const observer = new MutationObserver(() => {
-    if (scheduled) return;
-    scheduled = true;
-    queueMicrotask(() => {
-      scheduled = false;
-      syncRoomLabels(room);
-      installDrawerChrome(room);
-    });
-  });
-  observer.observe(room, { childList: true, subtree: true });
-  room.__exactRoomObserver = observer;
+  room.dispatchEvent(new CustomEvent('clbwz:room-exact-ready', { bubbles: true }));
 }
 
 export function installExactBattleRoom() {
-  const scan = (node = document) => {
-    if (node instanceof HTMLElement && node.matches(ROOM_SELECTOR)) enhanceRoom(node);
-    node.querySelectorAll?.(ROOM_SELECTOR).forEach(enhanceRoom);
+  let scanScheduled = false;
+  const scan = () => {
+    scanScheduled = false;
+    document.querySelectorAll(ROOM_SELECTOR).forEach(enhanceRoom);
+  };
+  const scheduleScan = () => {
+    if (scanScheduled) return;
+    scanScheduled = true;
+    requestAnimationFrame(scan);
   };
 
-  const observer = new MutationObserver((records) => {
-    records.forEach((record) => record.addedNodes.forEach((node) => {
-      if (node instanceof Element) scan(node);
-    }));
-  });
-
+  const observer = new MutationObserver(scheduleScan);
   const start = () => {
-    scan(document);
+    scan();
     observer.observe(document.documentElement, { childList: true, subtree: true });
   };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
-  else start();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
 
   window.addEventListener(CHAT_EVENT, (event) => {
     const room = document.querySelector(`${ROOM_SELECTOR}.room-exact`);
     if (room) appendChatMessage(room, event.detail || {});
+  });
+
+  window.addEventListener('error', (event) => {
+    const room = document.querySelector(`${ROOM_SELECTOR}.room-exact`);
+    if (room && event.error) showRoomHint(room, '房间界面发生错误，请刷新后重试');
   });
 
   return () => observer.disconnect();
