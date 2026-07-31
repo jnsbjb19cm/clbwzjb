@@ -17,6 +17,7 @@
     "verify:cooldown": "node scripts/verify-cooldown-regression.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:room": "node scripts/verify-room-rebuild.mjs",
+    "verify:room-polish": "node scripts/verify-room-polish.mjs",
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev": "npm run build:data && npm run build:sprites && vite",
     "dev:client": "vite",
