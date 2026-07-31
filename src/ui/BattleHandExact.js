@@ -4,6 +4,7 @@ import {
   JUNGLE_ASSETS,
   usesFoodCost,
 } from '../battle/BattleConfig.js';
+import { calculateCardStats } from '../battle/CardStatFormula.js';
 import {
   formatCraftCardName,
   getCardQualityBgPart,
@@ -19,10 +20,6 @@ function escapeAttr(value) {
     .replaceAll('"', '&quot;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
-}
-
-function cooldownTotal(card) {
-  return Math.max(2, (Number(card?.cooldown) || 0) / 6);
 }
 
 function renderLockedSlot(index) {
@@ -43,14 +40,15 @@ function renderCardSlot(view, entry, handIndex) {
   const cd = view.engine.cooldowns[handIndex] ?? 0;
   const canDrag = view.canDragCard(handIndex);
   const selected = view.engine.placingActive && handIndex === view.engine.selectedHandIndex;
-  const craftQuality = resolveCraftQuality(instance?.craftQuality ?? 1);
-  const label = formatCraftCardName(instance?.craftQuality, card.name);
+  const craftQualityId = Number(instance?.craftQuality ?? 2);
+  const stars = Number(instance?.star ?? instance?.strengthLv ?? 0);
+  const craftQuality = resolveCraftQuality(craftQualityId);
+  const label = formatCraftCardName(craftQualityId, card.name);
   const qualityBg = getCardQualityBgPart(card.quality);
-  const starPart = getStrengthStarPart(instance?.strengthLv ?? 0);
+  const starPart = getStrengthStarPart(stars);
   const costIcon = usesFoodCost(card) ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun;
-  const totalCd = cooldownTotal(card);
-  const cdRatio = Math.max(0, Math.min(1, totalCd > 0 ? cd / totalCd : 0));
-  const strength = Number(instance?.strengthLv ?? 0);
+  const stats = calculateCardStats(card, craftQualityId, stars);
+  const cdRatio = Math.max(0, Math.min(1, stats.cd > 0 ? cd / stats.cd : 0));
 
   return `
     <button type="button"
@@ -69,7 +67,7 @@ function renderCardSlot(view, entry, handIndex) {
           <img src="${costIcon}" alt="" draggable="false" />
           <b>${Number(card.cost) || 0}</b>
         </span>
-        ${strength > 0 ? `<span class="slot-level">+${strength}</span>` : '<span class="slot-level">◆</span>'}
+        ${stars > 0 ? `<span class="slot-level">${stars}★</span>` : '<span class="slot-level">0★</span>'}
       </span>
       ${cd > 0 ? `<span class="slot-cd-mask" style="height:${(cdRatio * 100).toFixed(2)}%"></span><span class="slot-cd">${Math.ceil(cd)}</span>` : ''}
     </button>
