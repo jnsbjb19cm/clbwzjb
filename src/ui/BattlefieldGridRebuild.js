@@ -13,6 +13,14 @@ const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldGridRebuild');
 const TRANSPARENT_DRAG_IMAGE = document.createElement('canvas');
 TRANSPARENT_DRAG_IMAGE.width = 1;
 TRANSPARENT_DRAG_IMAGE.height = 1;
+TRANSPARENT_DRAG_IMAGE.setAttribute('aria-hidden', 'true');
+TRANSPARENT_DRAG_IMAGE.style.cssText = 'position:fixed;left:-4px;top:-4px;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1';
+
+function ensureTransparentDragImage() {
+  if (!TRANSPARENT_DRAG_IMAGE.isConnected && document.body) {
+    document.body.appendChild(TRANSPARENT_DRAG_IMAGE);
+  }
+}
 
 function zoneForCol(col) {
   if (col <= PLAYER_PLACE_MAX) return 'ally';
@@ -188,6 +196,7 @@ export function installBattlefieldGridRebuild() {
         ? event.target.closest('[data-hand-idx]')
         : null;
       if (!button || !event.dataTransfer || event.defaultPrevented) return;
+      ensureTransparentDragImage();
       event.dataTransfer.setDragImage(TRANSPARENT_DRAG_IMAGE, 0, 0);
       requestAnimationFrame(() => this.syncPlaceGridOverlay(root));
     });
@@ -200,6 +209,12 @@ export function installBattlefieldGridRebuild() {
       this.syncPlaceGridOverlay(root);
     });
   };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', ensureTransparentDragImage, { once: true });
+  } else {
+    ensureTransparentDragImage();
+  }
 
   window.__rebuildBattlefieldGrid = () => {
     document.querySelectorAll('.battlefield-wrap').forEach((wrap) => {
