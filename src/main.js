@@ -24,6 +24,7 @@ import { installBattleRoomPolish } from './ui/BattleRoomPolish.js';
 import { installBattleRoomCardPresentation } from './ui/BattleRoomCardPresentation.js';
 import { installBattleRoomStarAtlasPatch } from './ui/BattleRoomStarAtlasPatch.js';
 import { installBattleRoomStateGuard } from './ui/BattleRoomStateGuard.js';
+import { installBattleRoomModePatch } from './ui/BattleRoomModePatch.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -38,6 +39,7 @@ installBattleRoomPolish();
 installBattleRoomCardPresentation();
 installBattleRoomStarAtlasPatch();
 installBattleRoomStateGuard();
+installBattleRoomModePatch();
 
 const app = new App(document.getElementById('app'));
 app.mount();
