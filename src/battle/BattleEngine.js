@@ -298,18 +298,21 @@ export class BattleEngine {
     if (!this.canDeploy(lane, col, handIndex)) return false;
     const entry = this.deck[handIndex];
     const card = entry.card;
-    if (!this.trainingMode) {
-      const cost = this.getDeployCost(card);
-      this.sunlight -= cost.sun;
-      this.food -= cost.food;
-      this.cooldowns[handIndex] = Math.max(2, card.cooldown / 6);
-    }
     const instance =
       entry.instance ??
       (entry.bagIndex >= 0 ? this.cardInventory?.getSlots()[entry.bagIndex] : null) ??
       this.cardInventory?.findFirstInstance(card.id)?.slot ??
       null;
+    if (!this.trainingMode) {
+      const cost = this.getDeployCost(card);
+      this.sunlight -= cost.sun;
+      this.food -= cost.food;
+    }
     const unit = new BattleUnit({ card, lane, col, team: 'player', instance });
+    if (!this.trainingMode) {
+      // 部署冷却 = 单位实际冷却（card.json 已烘焙砍半值，含星级缩减，下限 6s）
+      this.cooldowns[handIndex] = unit.cardCooldown;
+    }
     unitAnimPlayer.resetClock(unit);
     this.initUnitSpawnFade(unit);
     this.units.push(unit);

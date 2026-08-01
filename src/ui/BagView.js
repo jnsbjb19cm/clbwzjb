@@ -5,7 +5,7 @@ import {
   getInstanceStatMultiplier,
   resolveCraftQuality,
 } from '../core/constants.js';
-import { roundBattleAmount, scaleBattleAtk, scaleBattleHp } from '../battle/BattleConfig.js';
+import { roundBattleAmount } from '../battle/BattleConfig.js';
 import { audio } from '../core/AudioManager.js';
 import { ItemUseSystem } from '../systems/ItemUseSystem.js';
 

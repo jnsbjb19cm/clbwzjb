@@ -5,7 +5,7 @@ import {
 } from '../core/constants.js';
 import {
   HAND_SLOT_COUNT, STARTER_DECK, TRAINING_STAGE_VALUE,
-  roundBattleAmount, scaleBattleAtk, scaleBattleHp,
+  roundBattleAmount,
 } from '../battle/BattleConfig.js';
 import { audio } from '../core/AudioManager.js';
 import stageInfoData from '../data/stageInfo.json';

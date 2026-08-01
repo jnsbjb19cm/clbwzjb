@@ -6,20 +6,14 @@ import pieceRewardJson from '../data/pieceReward.json';
 import stageInfoJson from '../data/stageInfo.json';
 import cardPartsAtlas from '../data/atlas/preload_cardParts.json';
 import card1Atlas from '../data/atlas/preload_card1.json';
-import { CARD_BALANCE_OVERRIDES } from '../data/cardBalanceOverrides.js';
 import { Card } from './Card.js';
-
-function applyBalanceOverride(raw) {
-  const override = CARD_BALANCE_OVERRIDES[Number(raw.card_id)];
-  return override ? { ...raw, ...override } : raw;
-}
 
 /**
  * 卡牌数据库 - 加载并索引所有游戏配置
  */
 export class CardDatabase {
   constructor() {
-    this.cards = cardsJson.map((raw) => new Card(applyBalanceOverride(raw)));
+    this.cards = cardsJson.map((raw) => new Card(raw));
     this.cardMap = new Map(this.cards.map((c) => [c.id, c]));
     this.evoTable = cardEvoJson;
     this.combineTable = combineCardJson;

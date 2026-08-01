@@ -1,6 +1,6 @@
 import { audio } from '../core/AudioManager.js';
 import { CARD_QUALITY, CARD_TYPE } from '../core/constants.js';
-import { formatBattleAmount, scaleBattleAtk, scaleBattleHp } from '../battle/BattleConfig.js';
+import { formatBattleAmount } from '../battle/BattleConfig.js';
 import { CardEvoSystem } from '../systems/CardEvoSystem.js';
 import { CombineSystem } from '../systems/CombineSystem.js';
 

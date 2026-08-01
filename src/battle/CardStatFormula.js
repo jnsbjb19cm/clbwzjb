@@ -1,5 +1,5 @@
 export const CRAFT_QUALITY_MULTIPLIER = Object.freeze({
-  1: 0.9,
+  1: 1.0,
   2: 1.0,
   3: 1.22,
   4: 1.5,

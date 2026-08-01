@@ -8,10 +8,10 @@ export const CRAFT_QUALITY = {
   5: { id: 5, name: '传说', color: '#ffb42d', baseLabel: '金' },
 };
 
-/** 品质倍率 P。 */
+/** 品质倍率 P（基础品质 0/1 对齐 card.json，1:1）。 */
 export const CRAFT_QUALITY_MULT = Object.freeze({
-  0: 0.9,
-  1: 0.9,
+  0: 1.0,
+  1: 1.0,
   2: 1.0,
   3: 1.22,
   4: 1.5,
