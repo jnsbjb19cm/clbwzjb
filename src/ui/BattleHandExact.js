@@ -22,6 +22,16 @@ function escapeAttr(value) {
     .replaceAll('>', '&gt;');
 }
 
+function resolveFunctionPart(card) {
+  const attackStyle = Number(card?.atkStyle ?? card?.atk_style ?? 0);
+  const type = Number(card?.type ?? card?.card_type ?? 1);
+  if (attackStyle === 1) return { part: 'cardType_2', label: '防御' };
+  if (type === 2) return { part: 'cardType_3', label: '辅助' };
+  if (type === 3) return { part: 'cardType_4', label: '陷阱' };
+  if (type === 4) return { part: 'cardType_7', label: '主动技能' };
+  return { part: 'cardType_1', label: '攻击' };
+}
+
 function renderLockedSlot(index) {
   return `
     <button type="button"
@@ -47,6 +57,7 @@ function renderCardSlot(view, entry, handIndex) {
   const qualityBg = getCardQualityBgPart(card.quality);
   const starPart = getStrengthStarPart(stars);
   const costIcon = usesFoodCost(card) ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun;
+  const functionMeta = resolveFunctionPart(card);
   const stats = calculateCardStats(card, craftQualityId, stars);
   const cdRatio = Math.max(0, Math.min(1, stats.cd > 0 ? cd / stats.cd : 0));
 
@@ -63,11 +74,13 @@ function renderCardSlot(view, entry, handIndex) {
         <img class="slot-stars" src="/sprites/parts/${starPart}.png" alt="" draggable="false" />
       </span>
       <span class="slot-meta">
-        <span class="slot-cost">
+        <span class="slot-cost" aria-label="消耗${Number(card.cost) || 0}">
           <img src="${costIcon}" alt="" draggable="false" />
           <b>${Number(card.cost) || 0}</b>
         </span>
-        ${stars > 0 ? `<span class="slot-level">${stars}★</span>` : '<span class="slot-level">0★</span>'}
+        <span class="slot-function" title="${functionMeta.label}" aria-label="${functionMeta.label}">
+          <img src="/sprites/parts/${functionMeta.part}.png" alt="" draggable="false" />
+        </span>
       </span>
       ${cd > 0 ? `<span class="slot-cd-mask" style="height:${(cdRatio * 100).toFixed(2)}%"></span><span class="slot-cd">${Math.ceil(cd)}</span>` : ''}
     </button>
@@ -86,7 +99,7 @@ export function installExactBattleHand() {
     const hand = root?.querySelector?.('#hand');
     if (!hand || !this.engine) return;
 
-    hand.classList.add('card-slots', 'video-battle-hand');
+    hand.classList.add('card-slots', 'video-battle-hand', 'transparent-battle-hand');
     hand.innerHTML = Array.from({ length: HAND_SLOT_COUNT }, (_, handIndex) => {
       const entry = this.engine.deck[handIndex];
       return entry ? renderCardSlot(this, entry, handIndex) : renderLockedSlot(handIndex);
