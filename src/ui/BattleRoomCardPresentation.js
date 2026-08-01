@@ -226,17 +226,34 @@ function bindHoverDetails() {
 }
 
 function patchDrawerPager() {
+  let scheduled = false;
+
   const update = () => {
+    scheduled = false;
     document.querySelectorAll('.game-room.room-rebuild .exact-drawer-pager').forEach((pager) => {
       const prev = pager.querySelector('[data-page="prev"]');
       const next = pager.querySelector('[data-page="next"]');
-      if (prev) prev.textContent = '上一页';
-      if (next) next.textContent = '下一页';
+      if (prev && prev.textContent !== '上一页') prev.textContent = '上一页';
+      if (next && next.textContent !== '下一页') next.textContent = '下一页';
     });
   };
+
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(update);
+  };
+
   update();
-  const observer = new MutationObserver(update);
+  const observer = new MutationObserver((records) => {
+    const addedPager = records.some((record) => Array.from(record.addedNodes).some((node) => {
+      if (!(node instanceof Element)) return false;
+      return node.matches?.('.exact-drawer-pager') || Boolean(node.querySelector?.('.exact-drawer-pager'));
+    }));
+    if (addedPager) schedule();
+  });
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  globalThis.__clbwzzzRoomPagerObserver = observer;
 }
 
 export function installBattleRoomCardPresentation() {
