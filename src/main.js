@@ -29,6 +29,7 @@ import { installBattleRoomStateGuard } from './ui/BattleRoomStateGuard.js';
 import { installBattleRoomModePatch } from './ui/BattleRoomModePatch.js';
 import { installBattleRoomDrawerBehaviorFix } from './ui/BattleRoomDrawerBehaviorFix.js';
 import { installBattleRoomToolCompact } from './ui/BattleRoomToolCompact.js';
+import { installBattleRoomEnemyGeometryFix } from './ui/BattleRoomEnemyGeometryFix.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -46,6 +47,7 @@ installBattleRoomStateGuard();
 installBattleRoomModePatch();
 installBattleRoomDrawerBehaviorFix();
 installBattleRoomToolCompact();
+installBattleRoomEnemyGeometryFix();
 
 const app = new App(document.getElementById('app'));
 app.mount();
