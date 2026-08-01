@@ -1,0 +1,245 @@
+/*
+ * 准备房最终镜像与卡牌对齐修复。
+ * 该文件必须最后加载，只覆盖准备房。
+ */
+
+/* 左右阵营使用同一尺寸；红方大槽位镜像到右上，底部两个槽位与蓝方等宽。 */
+.game-room.room-rebuild.room-polish .room-left-side,
+.game-room.room-rebuild.room-polish .room-right-side {
+  width: 36.8% !important;
+  height: 64.5% !important;
+  top: 3.45% !important;
+}
+.game-room.room-rebuild.room-polish .room-left-side {
+  left: 2.2% !important;
+  right: auto !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side {
+  left: auto !important;
+  right: 2.2% !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side .top-enemy {
+  left: auto !important;
+  right: 0 !important;
+  top: 0 !important;
+  width: 48.5% !important;
+  height: 58.5% !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side .enemy-slots-row {
+  left: 0 !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 40.2% !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 3.1% !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side .enemy-slot {
+  width: 100% !important;
+  height: 100% !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side .top-enemy .qmark {
+  font-size: 5.2em !important;
+}
+.game-room.room-rebuild.room-polish .room-right-side .enemy-slots-row .qmark {
+  font-size: 3.45em !important;
+}
+
+/* VS 固定到左右阵营中线，避免被右侧大槽位挤偏。 */
+.game-room.room-rebuild.room-polish .room-vs {
+  left: 39% !important;
+  top: 40.8% !important;
+  width: 22% !important;
+  height: 23% !important;
+  font-size: 5.05em !important;
+}
+
+/* PVE/BOSS：两个功能按钮与开始按钮采用完全独立坐标，禁止覆盖。 */
+.game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions {
+  left: 48.6% !important;
+  bottom: 10.45% !important;
+  width: 21.6% !important;
+  height: 19.4% !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 3.2% !important;
+}
+.game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions .dice-btn,
+.game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions .skill-btn {
+  display: flex !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+}
+.game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions .team-btn {
+  display: none !important;
+}
+.game-room.room-rebuild.room-polish.room-pve-like .room-ready-btn {
+  left: 71.6% !important;
+  bottom: 10.45% !important;
+  width: 16.9% !important;
+  height: 19.4% !important;
+}
+
+/* PVP 保留三项功能，开始按钮依然单独占位。 */
+.game-room.room-rebuild.room-polish.room-pvp-like .room-mid-actions {
+  left: 47.8% !important;
+  bottom: 10.45% !important;
+  width: 30.2% !important;
+  height: 19.4% !important;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 2.1% !important;
+}
+.game-room.room-rebuild.room-polish.room-pvp-like .room-ready-btn {
+  left: 79.2% !important;
+  bottom: 10.45% !important;
+  width: 18.5% !important;
+  height: 19.4% !important;
+}
+
+/* 关闭的抽屉不参与文档尺寸计算，消除准备房纵向溢出。 */
+.game-room.room-rebuild .card-drawer:not(.open),
+.game-room.room-rebuild #card-drawer:not(.open) {
+  display: none !important;
+}
+.game-room.room-rebuild .card-drawer.open,
+.game-room.room-rebuild #card-drawer.open {
+  display: block !important;
+}
+.game-room.room-rebuild {
+  overflow: hidden !important;
+}
+
+/* 卡牌常态：不显示等级字样，不显示“光/肉”文字，只显示图标和消耗数字。 */
+.game-room.room-rebuild .room-card-level-label {
+  display: none !important;
+}
+.game-room.room-rebuild .room-card-cost {
+  left: 3.5% !important;
+  bottom: 2.2% !important;
+  min-width: 34% !important;
+  height: 19% !important;
+  gap: .1em !important;
+  font-size: .72em !important;
+  line-height: 1 !important;
+}
+.game-room.room-rebuild .room-card-cost i {
+  position: relative !important;
+  width: 1.18em !important;
+  height: 1.18em !important;
+  flex: 0 0 1.18em !important;
+  overflow: hidden !important;
+  color: transparent !important;
+  font-size: 0 !important;
+}
+.game-room.room-rebuild .room-card-cost i::before,
+.game-room.room-rebuild .room-card-cost i::after {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none !important;
+}
+.game-room.room-rebuild .room-card-cost--sun i::before {
+  inset: 22% !important;
+  border-radius: 50% !important;
+  background: #ffe64f !important;
+  box-shadow: 0 0 0 .08em #8d7410, 0 0 .16em #fff49b !important;
+}
+.game-room.room-rebuild .room-card-cost--sun i::after {
+  inset: 7% !important;
+  background: repeating-conic-gradient(from 0deg, #d39e14 0 7deg, transparent 7deg 28deg) !important;
+  -webkit-mask: radial-gradient(circle, transparent 0 42%, #000 44%) !important;
+  mask: radial-gradient(circle, transparent 0 42%, #000 44%) !important;
+}
+.game-room.room-rebuild .room-card-cost--food i::before {
+  inset: 21% 18% 22% 23% !important;
+  border-radius: 60% 48% 58% 42% !important;
+  transform: rotate(-24deg) !important;
+  background: #f08a57 !important;
+  box-shadow: 0 0 0 .08em #6f2c1e !important;
+}
+.game-room.room-rebuild .room-card-cost--food i::after {
+  width: 35% !important;
+  height: 35% !important;
+  left: 6% !important;
+  top: 4% !important;
+  right: auto !important;
+  bottom: auto !important;
+  border-radius: 50% !important;
+  background: #f5e6bd !important;
+  box-shadow: 0 0 0 .07em #6f2c1e !important;
+}
+.game-room.room-rebuild .room-card-cost b {
+  min-width: 1.05em !important;
+  color: #f8f7d2 !important;
+  font-family: "Arial Black", "Microsoft YaHei UI", sans-serif !important;
+  font-size: 1em !important;
+  font-weight: 1000 !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 0 #161b0d, 1px 0 0 #161b0d, -1px 0 0 #161b0d !important;
+}
+
+/* 功能图标固定在右下角，不显示文字。 */
+.game-room.room-rebuild .room-card-type {
+  right: 3.2% !important;
+  bottom: 2.2% !important;
+  width: 19% !important;
+  height: 19% !important;
+}
+
+/* 星级使用固定顶部轨道，避免压到立绘和边框。 */
+.game-room.room-rebuild .room-card-stars-wrap {
+  left: 7% !important;
+  right: 7% !important;
+  top: 3.6% !important;
+  width: auto !important;
+  height: 10.5% !important;
+  display: flex !important;
+  align-items: center !important;
+  overflow: hidden !important;
+}
+.game-room.room-rebuild .room-card-stars {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 100% !important;
+  color: #f8e741 !important;
+  font-size: .46em !important;
+  letter-spacing: -.12em !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 0 #3d4611, 1px 0 0 #3d4611, -1px 0 0 #3d4611 !important;
+}
+.game-room.room-rebuild .drawer-card .room-card-stars {
+  font-size: .52em !important;
+}
+.game-room.room-rebuild .room-card-stars b {
+  margin-left: .22em !important;
+  font-size: .78em !important;
+  letter-spacing: 0 !important;
+}
+
+/* 卡牌立绘向下让出星级轨道，底部让出资源与功能图标。 */
+.game-room.room-rebuild .room-card-art,
+.game-room.room-rebuild .drawer-card .room-card-art {
+  left: 8% !important;
+  right: 8% !important;
+  top: 15% !important;
+  width: 84% !important;
+  height: 66% !important;
+}
+
+/* 翻页按钮加宽，中文完整显示。 */
+.game-room.room-rebuild .exact-drawer-pager {
+  width: 8.2% !important;
+  right: .65% !important;
+}
+.game-room.room-rebuild .drawer-cards {
+  right: 9.6% !important;
+}
+.game-room.room-rebuild .exact-drawer-pager button {
+  font-size: .72em !important;
+  line-height: 1.15 !important;
+  writing-mode: horizontal-tb !important;
+  white-space: normal !important;
+}
