@@ -19,6 +19,7 @@
     "verify:room": "node scripts/verify-room-rebuild.mjs",
     "verify:room-polish": "node scripts/verify-room-polish.mjs",
     "verify:room-cards": "node scripts/verify-room-cards.mjs",
+    "verify:room-final": "node scripts/verify-room-final-layout.mjs",
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev": "npm run build:data && npm run build:sprites && vite",
     "dev:client": "vite",
