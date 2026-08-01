@@ -21,6 +21,7 @@
     "verify:room-cards": "node scripts/verify-room-cards.mjs",
     "verify:room-final": "node scripts/verify-room-final-layout.mjs",
     "verify:room-tools": "node scripts/verify-room-tools.mjs",
+    "verify:battlefield": "node scripts/verify-battlefield-grid.mjs",
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev": "npm run build:data && npm run build:sprites && vite",
     "dev:client": "vite",
