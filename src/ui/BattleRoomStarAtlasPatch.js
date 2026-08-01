@@ -3,6 +3,7 @@ import { DeckSelectView } from './DeckSelectView.js';
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRoomStarAtlasPatch');
 const ATLAS_URL = '/resources/img/cardParts.png';
 const ATLAS_SIZE = 1024;
+const STAR_SLOT_COUNT = 6;
 
 function getStars(view, cardElement) {
   const bagIndex = Number(cardElement.dataset.idx ?? cardElement.dataset.bagIdx);
@@ -29,7 +30,6 @@ function frameStyle(frame) {
     `--atlas-size-y:${sizeY.toFixed(5)}%`,
     `--atlas-pos-x:${posX.toFixed(5)}%`,
     `--atlas-pos-y:${posY.toFixed(5)}%`,
-    `--star-ratio:${Math.max(.8, frame.width / Math.max(1, frame.height)).toFixed(4)}`,
   ].join(';');
 }
 
@@ -38,14 +38,18 @@ function decorateCard(view, cardElement) {
   if (!wrapper) return;
 
   const stars = getStars(view, cardElement);
-  const visibleStars = Math.min(6, stars);
-  const frame = getFrame(view, `single_star_${visibleStars}`);
-  if (!frame) return;
+  const filled = getFrame(view, 'single_star_1');
+  const empty = getFrame(view, 'single_star_0');
+  if (!filled || !empty) return;
 
-  wrapper.innerHTML = `
-    <span class="room-card-star-atlas room-atlas-sprite" style="${frameStyle(frame)}" aria-label="${stars}星"></span>
-    ${stars > 6 ? `<b class="room-card-star-extra">+${stars - 6}</b>` : ''}
-  `;
+  const visibleFilled = Math.min(STAR_SLOT_COUNT, stars);
+  wrapper.innerHTML = Array.from({ length: STAR_SLOT_COUNT }, (_, index) => {
+    const frame = index < visibleFilled ? filled : empty;
+    return `<span class="room-card-star-atlas room-atlas-sprite" style="${frameStyle(frame)}" aria-hidden="true"></span>`;
+  }).join('') + (stars > STAR_SLOT_COUNT
+    ? `<b class="room-card-star-extra" aria-label="${stars}星">+${stars - STAR_SLOT_COUNT}</b>`
+    : '');
+  wrapper.setAttribute('aria-label', `${stars}星`);
 
   const costIcon = cardElement.querySelector('.room-card-cost i');
   if (costIcon) costIcon.textContent = '';
