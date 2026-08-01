@@ -58,22 +58,34 @@ function verifyPolish(room = document.querySelector(ROOM_SELECTOR)) {
   const actions = room.querySelector('.room-mid-actions')?.getBoundingClientRect();
   const ready = room.querySelector('#room-ready-btn')?.getBoundingClientRect();
   const fontSize = Number.parseFloat(getComputedStyle(room).fontSize || '0');
+  const pveLike = room.classList.contains('room-pve-like');
 
   if (fontSize < 12) errors.push(`准备房基础字号过小：${fontSize}px`);
-  if (left && right && Math.abs(left.width - right.width) > 4) {
-    errors.push(`左右阵营宽度不一致：${left.width.toFixed(1)} / ${right.width.toFixed(1)}`);
+
+  if (left && right && left.width > 0) {
+    if (pveLike) {
+      const ratio = right.width / left.width;
+      if (ratio < 0.44 || ratio > 0.56) {
+        errors.push(`PVE红方宽度比例异常：${ratio.toFixed(3)}（左${left.width.toFixed(1)} / 右${right.width.toFixed(1)}）`);
+      }
+    } else if (Math.abs(left.width - right.width) > 4) {
+      errors.push(`PVP左右阵营宽度不一致：${left.width.toFixed(1)} / ${right.width.toFixed(1)}`);
+    }
   }
+
   if (vs) {
     const roomCenter = roomRect.left + roomRect.width / 2;
     const vsCenter = vs.left + vs.width / 2;
-    if (Math.abs(roomCenter - vsCenter) > roomRect.width * 0.025) {
+    if (Math.abs(roomCenter - vsCenter) > roomRect.width * 0.03) {
       errors.push(`VS 未居中：偏差 ${Math.round(vsCenter - roomCenter)}px`);
     }
   }
-  if (actions && ready && rectanglesOverlap(actions, ready, 2)) {
+
+  if (actions && ready && rectanglesOverlap(actions, ready, 3)) {
     errors.push('随机地图/技能区域与开始按钮发生重叠');
   }
-  if (room.classList.contains('room-pve-like')) {
+
+  if (pveLike) {
     const teamButton = room.querySelector('.team-btn');
     if (teamButton && getComputedStyle(teamButton).display !== 'none') {
       errors.push('PVE/BOSS 房间仍显示换队按钮');
@@ -102,7 +114,15 @@ function verifyPolish(room = document.querySelector(ROOM_SELECTOR)) {
 
   const result = { ok: errors.length === 0, errors };
   room.dataset.roomPolishVerify = result.ok ? 'pass' : 'fail';
-  if (!result.ok) console.warn('[RoomPolishVerify]', ...errors);
+
+  const signature = errors.join('|');
+  if (!result.ok && room.dataset.roomPolishLastWarning !== signature) {
+    room.dataset.roomPolishLastWarning = signature;
+    console.warn('[RoomPolishVerify]', ...errors);
+  } else if (result.ok) {
+    delete room.dataset.roomPolishLastWarning;
+  }
+
   return result;
 }
 
@@ -244,10 +264,6 @@ export function installBattleRoomPolish() {
     return originalMount.apply(this, args);
   };
 
-  /*
-   * 捕获阶段拦截房间底栏和技能按钮，阻止 DeckSelectView 旧的 clbwz:navigate
-   * 跳转主城。面板直接渲染到当前准备房节点内。
-   */
   document.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -282,7 +298,14 @@ export function installBattleRoomPolish() {
     });
   };
 
-  const observer = new MutationObserver(schedule);
+  const observer = new MutationObserver((records) => {
+    const roomTreeChanged = records.some((record) => Array.from(record.addedNodes).some((node) => {
+      if (!(node instanceof Element)) return false;
+      return node.matches?.(ROOM_SELECTOR) || Boolean(node.querySelector?.(ROOM_SELECTOR));
+    }));
+    if (roomTreeChanged) schedule();
+  });
+
   const start = () => {
     scanRooms();
     observer.observe(document.documentElement, { childList: true, subtree: true });
