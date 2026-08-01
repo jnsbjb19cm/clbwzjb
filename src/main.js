@@ -39,6 +39,7 @@ import { installBattlefieldGridRebuild } from './ui/BattlefieldGridRebuild.js';
 import { installBattlePvpBarrierSystem } from './ui/BattlePvpBarrierSystem.js';
 import { installReferenceSkillDock } from './ui/BattleSkillDock.js';
 import { installBattlefieldRuntimeAuditFix } from './ui/BattlefieldRuntimeAuditFix.js';
+import { installBattleDragCursorCompatibility } from './ui/BattleDragCursorCompatibility.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -61,6 +62,7 @@ installBattlefieldGridRebuild();
 installBattlePvpBarrierSystem();
 installReferenceSkillDock();
 installBattlefieldRuntimeAuditFix();
+installBattleDragCursorCompatibility();
 
 const app = new App(document.getElementById('app'));
 app.mount();
