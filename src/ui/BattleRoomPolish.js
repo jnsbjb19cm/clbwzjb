@@ -63,13 +63,8 @@ function verifyPolish(room = document.querySelector(ROOM_SELECTOR)) {
   if (fontSize < 12) errors.push(`准备房基础字号过小：${fontSize}px`);
 
   if (left && right && left.width > 0) {
-    if (pveLike) {
-      const ratio = right.width / left.width;
-      if (ratio < 0.44 || ratio > 0.56) {
-        errors.push(`PVE红方宽度比例异常：${ratio.toFixed(3)}（左${left.width.toFixed(1)} / 右${right.width.toFixed(1)}）`);
-      }
-    } else if (Math.abs(left.width - right.width) > 4) {
-      errors.push(`PVP左右阵营宽度不一致：${left.width.toFixed(1)} / ${right.width.toFixed(1)}`);
+    if (Math.abs(left.width - right.width) > 4) {
+      errors.push(`左右阵营宽度不一致：${left.width.toFixed(1)} / ${right.width.toFixed(1)}`);
     }
   }
 
@@ -87,7 +82,7 @@ function verifyPolish(room = document.querySelector(ROOM_SELECTOR)) {
 
   if (pveLike) {
     const teamButton = room.querySelector('.team-btn');
-    if (teamButton && getComputedStyle(teamButton).display !== 'none') {
+    if (teamButton && getComputedStyle(teamButton).display === 'none') {
       errors.push('PVE/BOSS 房间仍显示换队按钮');
     }
   }

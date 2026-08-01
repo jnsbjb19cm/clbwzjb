@@ -40,19 +40,21 @@ function applyEnemyGeometry(room, pveLike) {
     left: 'auto',
     right: '2.2%',
     top: '3.45%',
-    width: pveLike ? '18.2%' : '36.8%',
+    width: '36.8%',
     height: '64.5%',
     transform: 'none',
+    'pointer-events': 'none',
   });
 
   important(topEnemy, {
     position: 'absolute',
-    left: pveLike ? '0' : 'auto',
+    left: 'auto',
     right: '0',
     top: '0',
-    width: pveLike ? '100%' : '48.5%',
+    width: '48.5%',
     height: '58.5%',
     transform: 'none',
+    'pointer-events': 'auto',
   });
 
   important(enemyRow, {
@@ -65,11 +67,12 @@ function applyEnemyGeometry(room, pveLike) {
     height: '40.2%',
     display: 'grid',
     'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
-    gap: pveLike ? '4.2%' : '3.1%',
+    gap: '3.1%',
     transform: 'none',
+    'pointer-events': 'auto',
   });
 
-  right.querySelectorAll('.enemy-slot').forEach((slot) => important(slot, {
+  right.querySelectorAll('.enemy-slots-row > .enemy-slot').forEach((slot) => important(slot, {
     width: '100%',
     height: '100%',
     'min-width': '0',
@@ -86,17 +89,15 @@ function applyActionGeometry(room, pveLike) {
 
   important(actions, {
     position: 'absolute',
-    left: pveLike ? '48.6%' : '47.7%',
+    left: '48.6%',
     right: 'auto',
     top: 'auto',
     bottom: '10.5%',
-    width: pveLike ? '19.6%' : '29.5%',
+    width: '38%',
     height: '19.2%',
     display: 'grid',
-    'grid-template-columns': pveLike
-      ? 'repeat(2, minmax(0, 1fr))'
-      : 'repeat(3, minmax(0, 1fr))',
-    gap: pveLike ? '4%' : '2.5%',
+    'grid-template-columns': 'repeat(3, minmax(0, 1fr))',
+    gap: '2%',
     margin: '0',
     transform: 'none',
     overflow: 'visible',
@@ -118,15 +119,15 @@ function applyActionGeometry(room, pveLike) {
     transform: 'none',
   }));
 
-  important(team, { display: pveLike ? 'none' : 'flex' });
+  important(team, { display: 'flex' });
 
   important(ready, {
     position: 'absolute',
-    left: pveLike ? '69.7%' : '78.7%',
+    left: '88.2%',
     right: 'auto',
     top: 'auto',
     bottom: '10.5%',
-    width: pveLike ? '18.7%' : '19%',
+    width: '9.6%',
     height: '19.2%',
     margin: '0',
     transform: 'none',
@@ -207,7 +208,7 @@ function applyRoomState(room) {
 
   important(room.querySelector('.room-vs'), {
     position: 'absolute',
-    left: '39.2%',
+    left: '39.4%',
     top: '40.8%',
     width: '21.2%',
     height: '22.8%',

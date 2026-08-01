@@ -20,10 +20,10 @@ function applyEnemyGeometry(room) {
     setImportant(right, {
       position: 'absolute',
       left: 'auto',
-      right: '2.15%',
-      top: '3.55%',
-      width: '18.35%',
-      height: '64.1%',
+      right: '2.2%',
+      top: '3.45%',
+      width: '36.8%',
+      height: '64.5%',
       margin: '0',
       padding: '0',
       overflow: 'visible',
@@ -31,33 +31,36 @@ function applyEnemyGeometry(room) {
       background: 'none',
       transform: 'none',
       'z-index': '42',
+      'pointer-events': 'none',
     });
     setImportant(top, {
       position: 'absolute',
-      left: '0',
+      left: 'auto',
       right: '0',
       top: '0',
       bottom: 'auto',
-      width: '100%',
-      height: '58.2%',
+      width: '48.5%',
+      height: '58.5%',
       margin: '0',
       transform: 'none',
       'z-index': '2',
+      'pointer-events': 'auto',
     });
     setImportant(row, {
       position: 'absolute',
       left: '0',
       right: '0',
-      top: '61.1%',
+      top: '59.8%',
       bottom: 'auto',
       width: '100%',
-      height: '38.9%',
+      height: '40.2%',
       display: 'grid',
       'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
-      gap: '4.6%',
+      gap: '3.1%',
       margin: '0',
       transform: 'none',
       'z-index': '3',
+      'pointer-events': 'auto',
     });
   } else {
     setImportant(right, {
@@ -70,6 +73,7 @@ function applyEnemyGeometry(room) {
       margin: '0',
       transform: 'none',
       'z-index': '42',
+      'pointer-events': 'none',
     });
     setImportant(top, {
       position: 'absolute',
@@ -79,6 +83,7 @@ function applyEnemyGeometry(room) {
       width: '48.5%',
       height: '58.5%',
       transform: 'none',
+      'pointer-events': 'auto',
     });
     setImportant(row, {
       position: 'absolute',
@@ -92,10 +97,11 @@ function applyEnemyGeometry(room) {
       'grid-template-columns': 'repeat(2, minmax(0, 1fr))',
       gap: '3.1%',
       transform: 'none',
+      'pointer-events': 'auto',
     });
   }
 
-  right.querySelectorAll('.enemy-slot').forEach((slot) => setImportant(slot, {
+  right.querySelectorAll('.enemy-slots-row > .enemy-slot').forEach((slot) => setImportant(slot, {
     position: 'relative',
     inset: 'auto',
     width: '100%',
@@ -105,6 +111,7 @@ function applyEnemyGeometry(room) {
     margin: '0',
     transform: 'none',
     overflow: 'hidden',
+    'pointer-events': 'auto',
   }));
 }
 

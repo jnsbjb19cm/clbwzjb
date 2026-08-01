@@ -82,11 +82,14 @@
   min-height: 0 !important;
   padding: .55em !important;
   overflow: hidden !important;
+  align-items: stretch !important;
 }
 .game-room .room-tool-bag .bag-grid,
 .game-room .room-tool-bag .bag-detail {
   min-width: 0 !important;
   min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
   overflow: auto !important;
 }
 .game-room .room-tool-bag #bag-debug-btn,
@@ -146,13 +149,37 @@
   min-width: 0 !important;
   min-height: 0 !important;
   padding: .8em !important;
-  overflow: auto !important;
+  overflow: hidden !important;
   background: #103b52 !important;
 }
 .game-room .room-tool-smithy .smithy-body > * {
   max-width: none !important;
   min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  max-height: 100% !important;
   margin: 0 !important;
+}
+.game-room .room-tool-smithy .smithy-craft-layout {
+  grid-template-rows: minmax(0, 1fr) !important;
+  align-items: stretch !important;
+  overflow: hidden !important;
+}
+.game-room .room-tool-smithy .smithy-craft-layout > .smithy-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+.game-room .room-tool-smithy .smithy-craft-layout > .smithy-craft-side {
+  overflow: auto !important;
+}
+.game-room .room-tool-smithy .smithy-craft-layout .smithy-card-pick-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: auto !important;
 }
 .game-room .room-tool-smithy .smithy-layout,
 .game-room .room-tool-smithy .starup-layout {

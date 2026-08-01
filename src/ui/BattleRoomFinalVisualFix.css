@@ -1,13 +1,13 @@
 /* 最终房间视觉修正：红方列、卡牌底栏、抽屉筛选。最后加载。 */
 
-/* PVE/BOSS 红方使用独立窄列，三个槽位不再相互覆盖。 */
+/* PVE/BOSS 红方镜像蓝方容器，三个槽位不再相互覆盖。 */
 .game-room.room-state-guard.room-pve-like .room-right-side {
   position: absolute !important;
   left: auto !important;
-  right: 2.15% !important;
-  top: 3.55% !important;
-  width: 18.35% !important;
-  height: 64.1% !important;
+  right: 2.2% !important;
+  top: 3.45% !important;
+  width: 36.8% !important;
+  height: 64.5% !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow: visible !important;
@@ -15,6 +15,7 @@
   background: none !important;
   transform: none !important;
   z-index: 42 !important;
+  pointer-events: none !important;
 }
 .game-room.room-state-guard.room-pve-like .room-right-side::before,
 .game-room.room-state-guard.room-pve-like .room-right-side::after {
@@ -23,32 +24,33 @@
 }
 .game-room.room-state-guard.room-pve-like .room-right-side .top-enemy {
   position: absolute !important;
-  left: 0 !important;
+  left: auto !important;
   right: 0 !important;
   top: 0 !important;
   bottom: auto !important;
-  width: 100% !important;
-  height: 58.2% !important;
+  width: 48.5% !important;
+  height: 58.5% !important;
   margin: 0 !important;
   transform: none !important;
   z-index: 2 !important;
+  pointer-events: auto !important;
 }
 .game-room.room-state-guard.room-pve-like .room-right-side .enemy-slots-row {
   position: absolute !important;
   left: 0 !important;
   right: 0 !important;
-  top: 61.1% !important;
+  top: 59.8% !important;
   bottom: auto !important;
   width: 100% !important;
-  height: 38.9% !important;
+  height: 40.2% !important;
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 4.6% !important;
+  gap: 3.1% !important;
   margin: 0 !important;
   transform: none !important;
   z-index: 3 !important;
 }
-.game-room.room-state-guard.room-pve-like .room-right-side .enemy-slot {
+.game-room.room-state-guard.room-pve-like .room-right-side .enemy-slots-row > .enemy-slot {
   position: relative !important;
   inset: auto !important;
   width: 100% !important;
@@ -58,6 +60,7 @@
   margin: 0 !important;
   transform: none !important;
   overflow: hidden !important;
+  pointer-events: auto !important;
 }
 .game-room.room-state-guard.room-pve-like .room-right-side .top-enemy .qmark {
   font-size: 4.65em !important;
@@ -79,7 +82,7 @@
 .game-room .drawer-card {
   overflow: hidden !important;
 }
-.game-room .room-card-cost {
+.game-room.room-rebuild .room-card-cost {
   position: absolute !important;
   left: 2.4% !important;
   right: auto !important;
@@ -99,7 +102,7 @@
   text-shadow: 0 1px 0 #12170b, 1px 0 0 #12170b, -1px 0 0 #12170b !important;
   z-index: 12 !important;
 }
-.game-room .room-card-cost i {
+.game-room.room-rebuild .room-card-cost i {
   position: relative !important;
   display: block !important;
   width: 1.08em !important;
@@ -113,27 +116,27 @@
   color: transparent !important;
   background: none !important;
   box-shadow: none !important;
-  font-size: 0 !important;
+  font-size: 1em !important;
 }
-.game-room .room-card-cost i::before,
-.game-room .room-card-cost i::after {
+.game-room.room-rebuild .room-card-cost i::before,
+.game-room.room-rebuild .room-card-cost i::after {
   content: "" !important;
   position: absolute !important;
   pointer-events: none !important;
 }
-.game-room .room-card-cost--sun i::before {
+.game-room.room-rebuild .room-card-cost--sun i::before {
   inset: 19% !important;
   border-radius: 50% !important;
   background: radial-gradient(circle at 34% 30%, #fffbd1 0 18%, #ffe544 26% 62%, #df9f12 100%) !important;
   box-shadow: 0 0 0 .08em #71570c, 0 0 .1em #fff8a2 !important;
 }
-.game-room .room-card-cost--sun i::after {
+.game-room.room-rebuild .room-card-cost--sun i::after {
   inset: 1% !important;
   background: repeating-conic-gradient(from 0deg, #d99d16 0 7deg, transparent 7deg 29deg) !important;
   -webkit-mask: radial-gradient(circle, transparent 0 43%, #000 45%) !important;
   mask: radial-gradient(circle, transparent 0 43%, #000 45%) !important;
 }
-.game-room .room-card-cost--food i::before {
+.game-room.room-rebuild .room-card-cost--food i::before {
   left: 22% !important;
   top: 18% !important;
   width: 61% !important;
@@ -143,7 +146,7 @@
   background: linear-gradient(145deg, #ffb07b, #df5d3c 58%, #8e2a24) !important;
   box-shadow: 0 0 0 .08em #5a221b !important;
 }
-.game-room .room-card-cost--food i::after {
+.game-room.room-rebuild .room-card-cost--food i::after {
   left: 4% !important;
   top: 4% !important;
   width: 38% !important;
@@ -152,7 +155,7 @@
   background: #f3e7c4 !important;
   box-shadow: 0 0 0 .07em #5a221b !important;
 }
-.game-room .room-card-cost b {
+.game-room.room-rebuild .room-card-cost b {
   display: inline-block !important;
   min-width: 1em !important;
   margin: 0 !important;
@@ -160,7 +163,7 @@
   font: inherit !important;
   color: inherit !important;
 }
-.game-room .room-card-type {
+.game-room.room-rebuild .room-card-type {
   position: absolute !important;
   left: auto !important;
   right: 2.3% !important;
@@ -172,6 +175,16 @@
   min-height: 0 !important;
   margin: 0 !important;
   z-index: 12 !important;
+}
+.game-room.room-rebuild .drawer-card > .room-card-cost,
+.game-room.room-rebuild .deck-slot-item > .room-card-cost {
+  left: 2.4% !important;
+  right: auto !important;
+}
+.game-room.room-rebuild .drawer-card > .room-card-type,
+.game-room.room-rebuild .deck-slot-item > .room-card-type {
+  left: auto !important;
+  right: 2.3% !important;
 }
 .game-room .room-card-level-label,
 .game-room .drawer-card .room-card-level-label {

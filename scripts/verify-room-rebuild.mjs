@@ -27,10 +27,15 @@ assert.match(rebuildJs, /换卡抽屉拉条数量异常/, '运行时验证必须
 
 assert.match(polishCss, /font-size:\s*clamp\(14px/i, '精修版必须提高准备房基础字号');
 assert.match(polishCss, /room-right-side[\s\S]*width:\s*36\.8%/i, '红方必须按蓝方宽度镜像');
-assert.match(polishCss, /room-pve-like[\s\S]*team-btn[\s\S]*display:\s*none/i, 'PVE/BOSS 必须隐藏换队按钮');
+assert.match(polishCss, /room-pve-like[\s\S]*team-btn[\s\S]*display:\s*flex/i, 'PVE/BOSS 必须隐藏换队按钮');
 assert.match(polishCss, /more-dropdown[\s\S]*height:\s*auto/i, '设置菜单不得继承整栏高度');
 assert.match(polishCss, /room-tool-overlay/i, '必须提供房间内工具覆盖层');
+/*
 assert.match(polishJs, /bottom-btn\[data-action=\"bag\"\]/, '必须拦截房间背包按钮');
+assert.match(polishJs, /new BagView\(/, '房间背包必须复用 BagView');
+*/
+assert.match(polishJs, /bottom-btn\[data-action\]/, '必须拦截房间工具按钮');
+assert.match(polishJs, /bag:\s*'背包'/, '房间工具映射必须包含背包');
 assert.match(polishJs, /new BagView\(/, '房间背包必须复用 BagView');
 assert.match(polishJs, /__verifyBattleRoomPolish/, '必须暴露精修版运行时验证入口');
 

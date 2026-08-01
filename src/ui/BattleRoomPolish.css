@@ -82,12 +82,12 @@
 .game-room.room-polish .exact-room-chat-form { height: 18.5% !important; }
 
 /* PVE/BOSS 只显示随机地图和技能；开始按钮独立占右侧，不再互相覆盖。 */
-.game-room.room-polish.room-pve-like .team-btn { display: none !important; }
+.game-room.room-polish.room-pve-like .team-btn { display: flex !important; }
 .game-room.room-polish.room-pve-like .room-mid-actions {
-  left: 49.7% !important;
-  width: 20.8% !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 2.2% !important;
+  left: 48.6% !important;
+  width: 38% !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 2% !important;
 }
 .game-room.room-polish.room-pve-like .room-ready-btn {
   left: 71.6% !important;

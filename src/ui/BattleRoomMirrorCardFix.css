@@ -22,18 +22,20 @@
   height: 64.5% !important;
 }
 
-/* PVE/BOSS：参考图中的红方为窄列，上方大问号、下方两个小问号。 */
+/* PVE/BOSS：红方容器镜像蓝方，上方主槽靠右、下方两个槽位平铺。 */
 .game-room.room-rebuild.room-polish.room-pve-like .room-right-side {
   left: auto !important;
   right: 2.2% !important;
   top: 3.45% !important;
-  width: 18.2% !important;
+  width: 36.8% !important;
   height: 64.5% !important;
 }
 .game-room.room-rebuild.room-polish.room-pve-like .room-right-side .top-enemy {
   position: absolute !important;
-  inset: 0 0 auto 0 !important;
-  width: 100% !important;
+  left: auto !important;
+  right: 0 !important;
+  top: 0 !important;
+  width: 48.5% !important;
   height: 58.5% !important;
 }
 .game-room.room-rebuild.room-polish.room-pve-like .room-right-side .enemy-slots-row {
@@ -45,7 +47,7 @@
   height: 40.2% !important;
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 4.2% !important;
+  gap: 3.1% !important;
 }
 
 /* PVP：红方三名玩家镜像蓝方。 */
@@ -75,7 +77,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   gap: 3.1% !important;
 }
-.game-room.room-rebuild.room-polish .room-right-side .enemy-slot {
+.game-room.room-rebuild.room-polish .room-right-side .enemy-slots-row > .enemy-slot {
   width: 100% !important;
   height: 100% !important;
   min-width: 0 !important;
@@ -90,7 +92,7 @@
 
 /* VS 对齐中部空白区域。 */
 .game-room.room-rebuild.room-polish .room-vs {
-  left: 39.2% !important;
+  left: 39.4% !important;
   top: 40.8% !important;
   width: 21.2% !important;
   height: 22.8% !important;
@@ -122,20 +124,20 @@
 .game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions {
   left: 48.6% !important;
   bottom: 10.5% !important;
-  width: 19.6% !important;
+  width: 38% !important;
   height: 19.2% !important;
   display: grid !important;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 4% !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 2% !important;
 }
 .game-room.room-rebuild.room-polish.room-pve-like .room-mid-actions .team-btn {
-  display: none !important;
+  display: flex !important;
 }
 .game-room.room-rebuild.room-polish.room-pve-like .room-ready-btn {
   position: absolute !important;
-  left: 69.7% !important;
+  left: 88.2% !important;
   bottom: 10.5% !important;
-  width: 18.7% !important;
+  width: 9.6% !important;
   height: 19.2% !important;
   margin: 0 !important;
   transform: none !important;
@@ -143,19 +145,19 @@
 
 /* PVP：三项功能和开始按钮同样分离。 */
 .game-room.room-rebuild.room-polish.room-pvp-like .room-mid-actions {
-  left: 47.7% !important;
+  left: 48.6% !important;
   bottom: 10.5% !important;
-  width: 29.5% !important;
+  width: 38% !important;
   height: 19.2% !important;
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 2.5% !important;
+  gap: 2% !important;
 }
 .game-room.room-rebuild.room-polish.room-pvp-like .room-ready-btn {
   position: absolute !important;
-  left: 78.7% !important;
+  left: 88.2% !important;
   bottom: 10.5% !important;
-  width: 19% !important;
+  width: 9.6% !important;
   height: 19.2% !important;
   margin: 0 !important;
   transform: none !important;

@@ -26,8 +26,8 @@ assert.match(compactCss, /room-tool-smithy[\s\S]*smithy-page/, '打造必须使�
 assert.match(compactCss, /room-tool-bag[\s\S]*bag-page/, '背包必须使用房间专用布局');
 assert.match(compactCss, /room-tool-hero[\s\S]*talent-page/, '人物技能必须使用房间专用布局');
 
-assert.match(visualCss, /room-pve-like \.room-right-side/, 'PVE红方必须使用独立窄列');
-assert.match(visualCss, /top:\s*61\.1%/, '红方底部两个槽位必须与顶部槽位分离');
+assert.match(visualCss, /room-pve-like \.room-right-side/, 'PVE红方必须使用独立镜像布局');
+assert.match(visualCss, /top:\s*59\.8%/, '红方底部两个槽位必须与顶部槽位分离');
 assert.match(visualCss, /room-card-cost/, '卡牌左下必须有资源消耗区');
 assert.match(visualCss, /room-card-type/, '卡牌右下必须有功能图标区');
 assert.match(visualCss, /drawer-card\[hidden\]/, '筛选后的卡牌必须真正隐藏');

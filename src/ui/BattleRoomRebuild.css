@@ -180,6 +180,7 @@ body:has(.game-room.room-rebuild) {
   left: 20.65% !important;
   top: 14.65% !important;
   width: 59.2% !important;
+  max-width: none !important;
   height: 22.65% !important;
   padding: .72% .8% .8% !important;
   border: .22em solid var(--gold-3) !important;
