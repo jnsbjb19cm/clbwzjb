@@ -104,7 +104,7 @@ body.battle-immersive .battlefield-grid-v2 .place-grid-cell {
   transition: background .1s ease, border-color .1s ease, box-shadow .1s ease !important;
 }
 
-/* 可放置：透明，仅保留原图风格的暖色边框。 */
+/* 可放置：透明，只显示暖色边框。 */
 body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-ok {
   border-color: rgba(240, 162, 44, .96) !important;
   background: rgba(255, 255, 255, .035) !important;
@@ -128,7 +128,7 @@ body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-ok.place-hover
   display: none !important;
 }
 
-/* 敌方、缓冲柱、非法位置与已占用位置统一为红色。 */
+/* 不可放置或已占用：只显示红色底色，不显示禁止图标、文字或斜纹。 */
 body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-forbidden,
 body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied {
   border-color: rgba(236, 144, 48, .92) !important;
@@ -139,9 +139,13 @@ body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied {
     inset 0 0 13px rgba(255, 220, 220, .18) !important;
 }
 
-body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied {
-  background:
-    repeating-linear-gradient(135deg, rgba(138, 31, 31, .73) 0 9px, rgba(224, 81, 81, .68) 9px 18px) !important;
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-forbidden::before,
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-forbidden::after,
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied::before,
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
 }
 
 body.battle-immersive .battlefield-grid-v2 .place-grid-cell.skill-target-ok {
@@ -155,37 +159,87 @@ body.battle-immersive .battlefield-grid-v2 .place-grid-cell.skill-target-hover {
   box-shadow: inset 0 0 12px rgba(255,255,255,.32), 0 0 10px rgba(64,194,255,.42) !important;
 }
 
-/* 中间 2×5 柱子/障碍层：有专用素材时可给 --battle-obstacle-image 设置URL。 */
+/* 中间2×5实体只在PVP存在；PVE/BOSS/训练场完全不显示。 */
 body.battle-immersive .battlefield-grid-v2 .battle-obstacle-layer {
   position: absolute !important;
   inset: 0 !important;
   z-index: 12 !important;
-  display: grid !important;
+  display: none !important;
   grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
   grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
   gap: clamp(1px, .2vw, 3px) !important;
   pointer-events: none !important;
 }
 
+body.battle-immersive .battlefield-grid-v2.pvp-barriers-active .battle-obstacle-layer:not(.hidden) {
+  display: grid !important;
+}
+
 body.battle-immersive .battlefield-grid-v2 .battle-obstacle {
+  position: relative;
   align-self: stretch;
   justify-self: stretch;
   margin: 3% 5%;
-  border-radius: 12% 12% 18% 18%;
-  background-image: var(--battle-obstacle-image, linear-gradient(90deg, rgba(183,221,237,.80), rgba(238,252,255,.93) 42%, rgba(112,172,203,.83) 76%, rgba(67,126,163,.78)));
-  background-position: center;
-  background-size: contain;
-  background-repeat: no-repeat;
-  box-shadow:
-    inset 0 0 0 1px rgba(255,255,255,.55),
-    inset -8px 0 12px rgba(31,96,139,.24),
-    0 4px 8px rgba(16,51,75,.30);
-  opacity: .9;
+  border-radius: 14% 14% 18% 18%;
+  opacity: .96;
+  transition: opacity .16s ease, filter .16s ease;
 }
 
-/* 放置提示出现前不显示任何棋盘色块。 */
-body.battle-immersive .battlefield-grid-v2:not(:has(.battle-placement-layer.placement-active)) .battle-obstacle-layer {
-  opacity: .92;
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle-core {
+  position: absolute;
+  inset: 0 0 9%;
+  border: 1px solid rgba(226, 251, 255, .78);
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg,
+      rgba(210, 245, 236, .82) 0%,
+      rgba(136, 214, 204, .68) 32%,
+      rgba(235, 255, 244, .88) 50%,
+      rgba(101, 189, 188, .70) 76%,
+      rgba(58, 134, 154, .76) 100%);
+  box-shadow:
+    inset 0 0 16px rgba(255,255,255,.42),
+    inset -8px 0 12px rgba(31,96,139,.20),
+    0 4px 8px rgba(16,51,75,.30);
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle[data-team='player'] .battle-obstacle-core {
+  filter: hue-rotate(-10deg) saturate(.92);
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle[data-team='enemy'] .battle-obstacle-core {
+  filter: hue-rotate(18deg) saturate(1.06);
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle-hp {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 1%;
+  height: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(38, 20, 18, .72);
+  border-radius: 999px;
+  background: rgba(42, 18, 18, .78);
+  box-shadow: 0 1px 2px rgba(0,0,0,.48);
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle-hp > i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #69dd77, #b8f36c);
+  transition: width .12s linear;
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle[data-team='enemy'] .battle-obstacle-hp > i {
+  background: linear-gradient(90deg, #f36f79, #ffb06e);
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle.destroyed {
+  opacity: 0;
+  filter: grayscale(1);
 }
 
 @media (max-width: 900px) {
