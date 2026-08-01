@@ -11,6 +11,7 @@ import './ui/BattleRoomCardPresentation.css';
 import './ui/BattleRoomReferenceFix.css';
 import './ui/BattleRoomMirrorCardFix.css';
 import './ui/BattleRoomStarAtlasPatch.css';
+import './ui/BattleRoomStateGuard.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -22,6 +23,7 @@ import { installBattleRoomRebuild } from './ui/BattleRoomRebuild.js';
 import { installBattleRoomPolish } from './ui/BattleRoomPolish.js';
 import { installBattleRoomCardPresentation } from './ui/BattleRoomCardPresentation.js';
 import { installBattleRoomStarAtlasPatch } from './ui/BattleRoomStarAtlasPatch.js';
+import { installBattleRoomStateGuard } from './ui/BattleRoomStateGuard.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -35,6 +37,7 @@ installBattleRoomRebuild();
 installBattleRoomPolish();
 installBattleRoomCardPresentation();
 installBattleRoomStarAtlasPatch();
+installBattleRoomStateGuard();
 
 const app = new App(document.getElementById('app'));
 app.mount();
