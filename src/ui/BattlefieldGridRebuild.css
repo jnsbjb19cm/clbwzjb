@@ -1,0 +1,195 @@
+/* 1672×940参考比例：棋盘约 left 8.97%, top 25.85%, width 81.94%, height 60.11%。 */
+body.battle-immersive .game-container.battlefield-grid-system .battlefield-wrap.battlefield-grid-v2 {
+  position: absolute !important;
+  left: 8.97% !important;
+  top: 25.85% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 81.94% !important;
+  height: 60.11% !important;
+  overflow: hidden !important;
+  isolation: isolate;
+  border-radius: 1.1% !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-stack,
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-base {
+  z-index: 0 !important;
+  background-image: var(--bg-base) !important;
+  background-position: center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-map {
+  z-index: 1 !important;
+  background-image: var(--bg-map) !important;
+  background-position: center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  opacity: 1 !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-left-column,
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-right-column {
+  z-index: 4 !important;
+  background-repeat: no-repeat !important;
+  background-size: auto 100% !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-left-column {
+  background-image: var(--bg-left) !important;
+  background-position: left center !important;
+}
+
+body.battle-immersive .game-container.battlefield-grid-system .bg-layer-right-column {
+  background-image: var(--bg-right) !important;
+  background-position: right center !important;
+}
+
+/* 旧Canvas内部格子位于 y=81..486；把这一段裁切并拉伸到新棋盘区域。 */
+body.battle-immersive .battlefield-grid-v2 .battle-canvas.battle-unit-health-layer {
+  position: absolute !important;
+  left: 0 !important;
+  top: -19.98% !important;
+  width: 100.12% !important;
+  height: 173.19% !important;
+  max-width: none !important;
+  max-height: none !important;
+  z-index: 20 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-placement-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 40 !important;
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
+  gap: clamp(1px, .2vw, 3px) !important;
+  width: 100% !important;
+  height: 100% !important;
+  opacity: 1 !important;
+  pointer-events: none !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-placement-layer.hidden {
+  display: none !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  border: 2px solid transparent !important;
+  border-radius: clamp(4px, .7vw, 11px) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  pointer-events: none !important;
+  transition: background .1s ease, border-color .1s ease, box-shadow .1s ease !important;
+}
+
+/* 可放置：透明，仅保留原图风格的暖色边框。 */
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-ok {
+  border-color: rgba(240, 162, 44, .96) !important;
+  background: rgba(255, 255, 255, .035) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.10),
+    inset 0 0 10px rgba(255,255,255,.04) !important;
+}
+
+/* 当前落点：像参考图仙人掌脚下的蓝色格。 */
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-ok.place-hover {
+  border-color: rgba(244, 174, 53, 1) !important;
+  background:
+    linear-gradient(180deg, rgba(104, 218, 255, .68), rgba(28, 155, 226, .56)) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(236, 253, 255, .38),
+    inset 0 0 16px rgba(255,255,255,.28),
+    0 0 10px rgba(30, 179, 242, .34) !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-ok.place-hover::after {
+  display: none !important;
+}
+
+/* 敌方、缓冲柱、非法位置与已占用位置统一为红色。 */
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-forbidden,
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied {
+  border-color: rgba(236, 144, 48, .92) !important;
+  background:
+    linear-gradient(180deg, rgba(239, 111, 111, .72), rgba(198, 59, 59, .64)) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 225, 225, .16),
+    inset 0 0 13px rgba(255, 220, 220, .18) !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.place-occupied {
+  background:
+    repeating-linear-gradient(135deg, rgba(138, 31, 31, .73) 0 9px, rgba(224, 81, 81, .68) 9px 18px) !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.skill-target-ok {
+  border-color: rgba(118, 205, 248, .70) !important;
+  background: rgba(61, 184, 242, .18) !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .place-grid-cell.skill-target-hover {
+  border-color: #d9f7ff !important;
+  background: rgba(53, 190, 255, .48) !important;
+  box-shadow: inset 0 0 12px rgba(255,255,255,.32), 0 0 10px rgba(64,194,255,.42) !important;
+}
+
+/* 中间 2×5 柱子/障碍层：有专用素材时可给 --battle-obstacle-image 设置URL。 */
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 12 !important;
+  display: grid !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
+  gap: clamp(1px, .2vw, 3px) !important;
+  pointer-events: none !important;
+}
+
+body.battle-immersive .battlefield-grid-v2 .battle-obstacle {
+  align-self: stretch;
+  justify-self: stretch;
+  margin: 3% 5%;
+  border-radius: 12% 12% 18% 18%;
+  background-image: var(--battle-obstacle-image, linear-gradient(90deg, rgba(183,221,237,.80), rgba(238,252,255,.93) 42%, rgba(112,172,203,.83) 76%, rgba(67,126,163,.78)));
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.55),
+    inset -8px 0 12px rgba(31,96,139,.24),
+    0 4px 8px rgba(16,51,75,.30);
+  opacity: .9;
+}
+
+/* 放置提示出现前不显示任何棋盘色块。 */
+body.battle-immersive .battlefield-grid-v2:not(:has(.battle-placement-layer.placement-active)) .battle-obstacle-layer {
+  opacity: .92;
+}
+
+@media (max-width: 900px) {
+  body.battle-immersive .battlefield-grid-v2 .place-grid-cell {
+    border-width: 1px !important;
+  }
+}
