@@ -14,6 +14,8 @@ import './ui/BattleRoomStarAtlasPatch.css';
 import './ui/BattleRoomStateGuard.css';
 import './ui/BattleRoomToolCompact.css';
 import './ui/BattleRoomFinalVisualFix.css';
+import './ui/BattlefieldGridRebuild.css';
+import './ui/BattleHandTransparentFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -30,6 +32,7 @@ import { installBattleRoomModePatch } from './ui/BattleRoomModePatch.js';
 import { installBattleRoomDrawerBehaviorFix } from './ui/BattleRoomDrawerBehaviorFix.js';
 import { installBattleRoomToolCompact } from './ui/BattleRoomToolCompact.js';
 import { installBattleRoomEnemyGeometryFix } from './ui/BattleRoomEnemyGeometryFix.js';
+import { installBattlefieldGridRebuild } from './ui/BattlefieldGridRebuild.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -48,6 +51,7 @@ installBattleRoomModePatch();
 installBattleRoomDrawerBehaviorFix();
 installBattleRoomToolCompact();
 installBattleRoomEnemyGeometryFix();
+installBattlefieldGridRebuild();
 
 const app = new App(document.getElementById('app'));
 app.mount();
