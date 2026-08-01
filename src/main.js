@@ -12,6 +12,8 @@ import './ui/BattleRoomReferenceFix.css';
 import './ui/BattleRoomMirrorCardFix.css';
 import './ui/BattleRoomStarAtlasPatch.css';
 import './ui/BattleRoomStateGuard.css';
+import './ui/BattleRoomToolCompact.css';
+import './ui/BattleRoomFinalVisualFix.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -25,6 +27,8 @@ import { installBattleRoomCardPresentation } from './ui/BattleRoomCardPresentati
 import { installBattleRoomStarAtlasPatch } from './ui/BattleRoomStarAtlasPatch.js';
 import { installBattleRoomStateGuard } from './ui/BattleRoomStateGuard.js';
 import { installBattleRoomModePatch } from './ui/BattleRoomModePatch.js';
+import { installBattleRoomDrawerBehaviorFix } from './ui/BattleRoomDrawerBehaviorFix.js';
+import { installBattleRoomToolCompact } from './ui/BattleRoomToolCompact.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -40,6 +44,8 @@ installBattleRoomCardPresentation();
 installBattleRoomStarAtlasPatch();
 installBattleRoomStateGuard();
 installBattleRoomModePatch();
+installBattleRoomDrawerBehaviorFix();
+installBattleRoomToolCompact();
 
 const app = new App(document.getElementById('app'));
 app.mount();
