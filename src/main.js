@@ -15,6 +15,7 @@ import './ui/BattleRoomStateGuard.css';
 import './ui/BattleRoomToolCompact.css';
 import './ui/BattleRoomFinalVisualFix.css';
 import './ui/BattlefieldGridRebuild.css';
+import './ui/BattlefieldHpAlignment.css';
 import './ui/BattleHandTransparentFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
