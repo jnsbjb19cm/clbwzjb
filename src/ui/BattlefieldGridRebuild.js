@@ -28,6 +28,15 @@ function zoneForCol(col) {
   return 'enemy';
 }
 
+function isPvpMode(view) {
+  return Boolean(
+    view?.pvpMode
+    || view?.battleMode === 'pvp'
+    || view?.engine?.pvpMode
+    || view?.engine?.battleMode === 'pvp',
+  );
+}
+
 function createGridMarkup() {
   const cells = [];
   for (let lane = 0; lane < LANES; lane += 1) {
@@ -42,7 +51,57 @@ function createGridMarkup() {
 
 function isOccupied(engine, lane, col) {
   const units = engine?.getUnitsAt?.(lane, col) ?? [];
-  return units.some((unit) => unit?.alive && Math.abs(Number(unit.col) - col) < 0.48);
+  return units.some(
+    (unit) => unit?.alive
+      && !unit?.isPvpBarrier
+      && Math.abs(Number(unit.col) - col) < 0.48,
+  );
+}
+
+function createPvpBarrierMarkup() {
+  const obstacles = [];
+  for (let lane = 0; lane < LANES; lane += 1) {
+    for (const col of BUFFER_COLS) {
+      obstacles.push(`
+        <span class="battle-obstacle" data-lane="${lane}" data-col="${col}" style="grid-row:${lane + 1};grid-column:${col + 1}">
+          <span class="battle-obstacle-core" aria-hidden="true"></span>
+          <span class="battle-obstacle-hp" aria-hidden="true"><i></i></span>
+        </span>
+      `);
+    }
+  }
+  return obstacles.join('');
+}
+
+function syncPvpBarrierLayer(view, root) {
+  const wrap = root?.querySelector?.('.battlefield-wrap');
+  const layer = wrap?.querySelector?.('.battle-obstacle-layer');
+  if (!wrap || !layer) return;
+
+  const pvp = isPvpMode(view);
+  wrap.classList.toggle('pvp-barriers-active', pvp);
+  layer.classList.toggle('hidden', !pvp);
+  if (!pvp) return;
+
+  view.engine?.ensurePvpBarriers?.();
+  for (const element of layer.querySelectorAll('.battle-obstacle')) {
+    const lane = Number(element.dataset.lane);
+    const col = Number(element.dataset.col);
+    const barrier = view.engine?.units?.find(
+      (unit) => unit?.isPvpBarrier
+        && unit.alive
+        && unit.lane === lane
+        && Math.round(unit.col) === col,
+    );
+    const hp = Number(barrier?.hp ?? 0);
+    const maxHp = Math.max(1, Number(barrier?.maxHp ?? 1));
+    const ratio = Math.max(0, Math.min(1, hp / maxHp));
+    element.classList.toggle('destroyed', !barrier);
+    element.dataset.team = barrier?.team ?? (col === BUFFER_COLS[0] ? 'player' : 'enemy');
+    element.title = barrier ? `${barrier.name} ${Math.ceil(hp)}/${Math.ceil(maxHp)}` : '壁垒已摧毁';
+    const fill = element.querySelector('.battle-obstacle-hp > i');
+    if (fill) fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+  }
 }
 
 function installBattlefieldLayers(view, root) {
@@ -63,6 +122,7 @@ function installBattlefieldLayers(view, root) {
 
   const bg = resolveBattleBackground(view.engine?.stage, {
     trainingMode: view.trainingMode,
+    pvpMode: isPvpMode(view),
     useMap: true,
   });
   game.style.setProperty('--bg-left', `url('${bg.leftColumnUrl}')`);
@@ -77,19 +137,13 @@ function installBattlefieldLayers(view, root) {
   let obstacleLayer = wrap.querySelector('.battle-obstacle-layer');
   if (!obstacleLayer) {
     obstacleLayer = document.createElement('div');
-    obstacleLayer.className = 'battle-obstacle-layer';
+    obstacleLayer.className = 'battle-obstacle-layer hidden';
     obstacleLayer.setAttribute('aria-hidden', 'true');
-    const obstacles = [];
-    for (let lane = 0; lane < LANES; lane += 1) {
-      for (const col of BUFFER_COLS) {
-        obstacles.push(
-          `<span class="battle-obstacle" data-lane="${lane}" data-col="${col}" style="grid-row:${lane + 1};grid-column:${col + 1}"></span>`,
-        );
-      }
-    }
-    obstacleLayer.innerHTML = obstacles.join('');
+    obstacleLayer.innerHTML = createPvpBarrierMarkup();
     wrap.insertBefore(obstacleLayer, canvas);
   }
+
+  syncPvpBarrierLayer(view, root);
 }
 
 export function installBattlefieldGridRebuild() {
@@ -133,20 +187,22 @@ export function installBattlefieldGridRebuild() {
     const handIndex = this.engine?.selectedHandIndex;
     const card = this.engine?.selectedCard;
     if (!card || !Number.isInteger(handIndex)) return 'place-forbidden';
-    if (isOccupied(this.engine, lane, col)) return 'place-occupied';
     if (BUFFER_COLS.includes(col) || col < PLAYER_PLACE_MIN || col > PLAYER_PLACE_MAX) {
       return 'place-forbidden';
     }
     if ((Number(card.moveSpeed) || 0) > 0 && col > PLAYER_MOVABLE_MAX_COL) {
       return 'place-forbidden';
     }
+
     try {
-      return this.engine.canDeploy?.(lane, col, handIndex, { silent: true })
-        ? 'place-ok'
-        : 'place-forbidden';
+      if (this.engine.canDeploy?.(lane, col, handIndex, { silent: true })) {
+        return 'place-ok';
+      }
     } catch {
       return 'place-forbidden';
     }
+
+    return isOccupied(this.engine, lane, col) ? 'place-occupied' : 'place-forbidden';
   };
 
   BattleView.prototype.syncPlaceGridOverlay = function syncLayeredPlacementGrid(root) {
@@ -163,6 +219,7 @@ export function installBattlefieldGridRebuild() {
     overlay.classList.toggle('placement-active', show);
     overlay.classList.toggle('skill-placement-active', skillTarget);
     overlay.setAttribute('aria-hidden', show ? 'false' : 'true');
+    syncPvpBarrierLayer(this, root);
 
     if (!show) return;
 
