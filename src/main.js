@@ -17,6 +17,7 @@ import './ui/BattleRoomFinalVisualFix.css';
 import './ui/BattlefieldGridRebuild.css';
 import './ui/BattlefieldHpAlignment.css';
 import './ui/BattleHandTransparentFinal.css';
+import './ui/BattleSkillDock.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -34,6 +35,8 @@ import { installBattleRoomDrawerBehaviorFix } from './ui/BattleRoomDrawerBehavio
 import { installBattleRoomToolCompact } from './ui/BattleRoomToolCompact.js';
 import { installBattleRoomEnemyGeometryFix } from './ui/BattleRoomEnemyGeometryFix.js';
 import { installBattlefieldGridRebuild } from './ui/BattlefieldGridRebuild.js';
+import { installBattlePvpBarrierSystem } from './ui/BattlePvpBarrierSystem.js';
+import { installReferenceSkillDock } from './ui/BattleSkillDock.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -53,6 +56,8 @@ installBattleRoomDrawerBehaviorFix();
 installBattleRoomToolCompact();
 installBattleRoomEnemyGeometryFix();
 installBattlefieldGridRebuild();
+installBattlePvpBarrierSystem();
+installReferenceSkillDock();
 
 const app = new App(document.getElementById('app'));
 app.mount();
