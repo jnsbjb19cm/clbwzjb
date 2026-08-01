@@ -9,6 +9,7 @@ import './ui/BattleRoomPolish.css';
 import './ui/BattleRoomPolishFinal.css';
 import './ui/BattleRoomCardPresentation.css';
 import './ui/BattleRoomReferenceFix.css';
+import './ui/BattleRoomMirrorCardFix.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
