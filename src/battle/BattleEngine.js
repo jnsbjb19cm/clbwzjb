@@ -82,6 +82,8 @@ export class BattleEngine {
     this.projectiles = [];
     this.floats = [];
     this.deployEffects = [];
+    this.skillFx = [];
+    this.impactFx = [];
     this.deck = this.buildDeck(deckSlotIndices);
     this.selectedHandIndex = null;
     this.placingActive = false;
@@ -359,6 +361,7 @@ export class BattleEngine {
       this.updateProjectiles(dt);
       this.updateFloats(dt);
       this.updateDeployEffects(dt);
+      this.updateFx(dt);
       return;
     }
 
@@ -407,6 +410,7 @@ export class BattleEngine {
     this.updateProjectiles(dt);
     this.updateFloats(dt);
     this.updateDeployEffects(dt);
+    this.updateFx(dt);
     this.units = this.units.filter(
       (u) => u.alive || (u._deathUntil && this.time < u._deathUntil),
     );
@@ -705,6 +709,8 @@ export class BattleEngine {
       ? baseHitCol
       : (opts.hitCol ?? getProjectileHitFrac(unit.team, target.col));
     const resolveCol = isBaseShot ? baseHitCol : (opts.resolveCol ?? hitCol);
+    // 子弹在攻击动画的出手帧（releaseFrame）才发射，与动画动作同步
+    const releaseDelay = unitAnimPlayer.resolveAttackReleaseDelay(unit);
     this.projectiles.push(
       new Projectile({
         owner: unit.team,
@@ -720,6 +726,7 @@ export class BattleEngine {
         sourceUid: unit.uid,
         sourceRes: unit.res,
         icon: trajectory === 'parabola' ? '🥥' : '●',
+        delay: releaseDelay,
       }),
     );
   }
@@ -727,7 +734,26 @@ export class BattleEngine {
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
       if (p.done) continue;
+      const prevX = p.x;
       p.update(dt);
+      // 直线子弹飞行途中逐格碰撞：命中路径上第一个敌方单位，避免错误穿透
+      if (!p.done && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase) {
+        const dir = p.owner === 'player' ? 1 : -1;
+        const lo = Math.min(prevX, p.x);
+        const hi = Math.max(prevX, p.x);
+        for (const u of this.units) {
+          if (u.team === p.owner || !u.alive || u.isLowTarget?.()) continue;
+          if (Math.abs(u.lane - p.lane) > 0.01) continue;
+          const front = dir > 0 ? u.col - 0.5 : u.col + 0.5;
+          if (hi >= front && lo <= front && (p.x - prevX) * dir >= 0) {
+            p.x = front;
+            p.resolveCol = front;
+            p.collidedUnit = u;
+            p.done = true;
+            break;
+          }
+        }
+      }
       if (p.done) resolveProjectileHit(p, this);
     }
     this.projectiles = this.projectiles.filter((p) => !p.done);
@@ -841,6 +867,38 @@ export class BattleEngine {
     if (unit.specialEffect === 1 && unit.team === 'player') {
       // 自爆类预留
     }
+  }
+
+  /** 技能释放特效（由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制） */
+  pushSkillEffect(kind, target, radius, skillId, duration) {
+    if (!target || target.lane == null || target.col == null) return;
+    this.skillFx.push({
+      kind,
+      lane: target.lane,
+      col: target.col,
+      radius: Number(radius) || 0,
+      skillId,
+      t: 0,
+      duration: Math.max(0.2, Number(duration) || 0.9),
+    });
+  }
+
+  /** 子弹命中特效（命中点扩散闪光） */
+  spawnImpactFx(lane, col, amount) {
+    this.impactFx.push({
+      lane,
+      col,
+      amount: Number(amount) || 0,
+      t: 0,
+      life: 0.26,
+    });
+  }
+
+  updateFx(dt) {
+    for (const fx of this.skillFx) fx.t += dt;
+    this.skillFx = this.skillFx.filter((fx) => fx.t < fx.duration);
+    for (const fx of this.impactFx) fx.t += dt;
+    this.impactFx = this.impactFx.filter((fx) => fx.t < fx.life);
   }
 
   spawnFloat(lane, col, amount) {

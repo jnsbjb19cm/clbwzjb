@@ -30,10 +30,12 @@
 .game-room.room-rebuild .room-card-stars-wrap {
   position: absolute !important;
   z-index: 4 !important;
-  left: 5% !important;
-  top: 2.5% !important;
-  max-width: 90% !important;
+  left: 0 !important;
+  top: 0 !important;
+  padding: .6% 1.5% !important;
+  max-width: 100% !important;
   white-space: nowrap !important;
+  box-sizing: border-box !important;
 }
 .game-room.room-rebuild .room-card-stars {
   color: #f6f06b !important;
@@ -119,9 +121,9 @@
 .game-room.room-rebuild .drawer-card .room-card-cost { font-size: .68em !important; }
 .game-room.room-rebuild .drawer-card .room-card-type { width: 20% !important; }
 
-/* 等级背景的容错色：图集未加载时仍保持等级区别，1级为灰白。 */
-.game-room.room-rebuild .card-level-1 { background-color: #d6dcda !important; }
-.game-room.room-rebuild .card-level-2 { background-color: #b8d2dc !important; }
+/* 等级背景色（方案1：蒙版式等级底色，星星从左上角排布） */
+.game-room.room-rebuild .card-level-1 { background-color: #a9b1ad !important; }
+.game-room.room-rebuild .card-level-2 { background-color: #83b56e !important; }
 .game-room.room-rebuild .card-level-3 { background-color: #83b7d7 !important; }
 .game-room.room-rebuild .card-level-4 { background-color: #9386c4 !important; }
 .game-room.room-rebuild .card-level-5 { background-color: #d3a452 !important; }

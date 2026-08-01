@@ -21,6 +21,7 @@ import {
 } from '../core/constants.js';
 import { SpriteAtlas, calcFootAnchor } from '../core/SpriteAtlas.js';
 import { isEffectivelyFlying, unitAnimPlayer } from './UnitAnimPlayer.js';
+import { skillAnimPlayer } from './SkillAnimPlayer.js';
 import {
   backColPortraitShiftX,
   CARD_FACE_OVERLAY,
@@ -460,6 +461,7 @@ export class BattleRenderer {
 
   drawProjectiles(ctx, engine) {
     for (const p of engine.projectiles) {
+      if (!p.launched) continue; // 未到动画出手帧的子弹不绘制
       const drawX = colFracToX(p.x);
       const drawY = laneFracToY(p.y, p.arcOffset ?? 0);
       const img = (p.sourceRes != null ? this.bulletCache.get(p.sourceRes) : null)
@@ -531,11 +533,50 @@ export class BattleRenderer {
     this.ensureSprites(engine);
     this.drawDeployEffects(ctx, engine);
     this.drawUnits(ctx, engine);
+    this.drawSkillFx(ctx, engine);
+    this.drawImpactFx(ctx, engine);
     this.drawFloats(ctx, engine);
 
     if (engine.status !== 'playing') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(0, 0, width, height);
+    }
+  }
+
+  /** 技能释放动画（skill_anim 图集，skillAnimPlayer 绘制） */
+  drawSkillFx(ctx, engine) {
+    for (const fx of engine.skillFx) {
+      const cx = cellCenterX(fx.col);
+      const cy = cellCenterY(fx.lane);
+      const remain = 1 - fx.t / fx.duration;
+      const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain * 4);
+      const size = CELL_W * (fx.radius > 0.1 ? 1.9 : 1.35);
+      skillAnimPlayer.draw(ctx, fx.skillId, cx, cy, size, fx.t, alpha, false);
+    }
+  }
+
+  /** 子弹命中特效：命中点扩散闪光 */
+  drawImpactFx(ctx, engine) {
+    for (const fx of engine.impactFx) {
+      const p = fx.t / fx.life;
+      const cx = cellCenterX(fx.col);
+      const cy = cellCenterY(fx.lane);
+      const radius = CELL_W * (0.12 + 0.42 * p);
+      const alpha = Math.max(0, 1 - p);
+      const color = fx.amount >= 0 ? '255, 214, 90' : '255, 96, 96';
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${color}, 0.9)`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.globalAlpha *= 0.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.55, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${color}, 0.55)`;
+      ctx.fill();
+      ctx.restore();
     }
   }
 }

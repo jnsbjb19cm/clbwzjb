@@ -44,8 +44,10 @@ import {
   TRAINING_STAGE_VALUE,
 } from '../battle/BattleConfig.js';
 import { adjustMeleeAtk, isMeleeCard } from '../battle/BattleConfig.js';
+import { calculateCardStats } from '../battle/CardStatFormula.js';
 import { resolveBattleBackground, COLUMN_RIGHT_W } from '../battle/BattleBackground.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
+import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
 import {
   formatCraftCardName,
   getCardQualityBgPart,
@@ -309,6 +311,7 @@ export class BattleView {
     this.renderSkillPanel(root);
     this.syncHud(root);
     audio.playBgm('battle', { fade: true });
+    skillAnimPlayer.preload(this.engine.skillLoadout ?? []);
     this.startLoop();
   }
 
@@ -641,6 +644,45 @@ export class BattleView {
         return `<span class="base-float" style="left:${x}px;top:${y}px;color:${color};opacity:${alpha}">${text}</span>`;
       })
       .join('');
+  }
+
+  syncCooldownOverlay(root) {
+    const hand = root?.querySelector?.('#hand');
+    if (!hand || !this.engine) return;
+    for (const btn of hand.querySelectorAll('[data-hand-idx]')) {
+      const i = Number(btn.dataset.handIdx);
+      const entry = this.engine.deck?.[i];
+      const cd = this.engine.cooldowns?.[i] ?? 0;
+      if (cd > 0 && entry?.card) {
+        let mask = btn.querySelector('.slot-cd-mask');
+        let num = btn.querySelector('.slot-cd');
+        if (!mask) {
+          mask = document.createElement('span');
+          mask.className = 'slot-cd-mask';
+          btn.appendChild(mask);
+        }
+        if (!num) {
+          num = document.createElement('span');
+          num.className = 'slot-cd';
+          btn.appendChild(num);
+        }
+        const stats = calculateCardStats(
+          entry.card,
+          entry.instance?.craftQuality ?? 2,
+          entry.instance?.star ?? entry.instance?.strengthLv ?? 0,
+        );
+        const maxCd = Math.max(1e-6, stats.cd);
+        const ratio = Math.max(0, Math.min(1, cd / maxCd));
+        mask.style.height = `${(ratio * 100).toFixed(2)}%`;
+        num.textContent = String(Math.ceil(cd));
+        const canDrag = this.canDragCard(i);
+        btn.classList.toggle('unavailable', !canDrag);
+        btn.draggable = String(canDrag);
+      } else {
+        btn.querySelector('.slot-cd-mask')?.remove();
+        btn.querySelector('.slot-cd')?.remove();
+      }
+    }
   }
 
   buildPlaceGridOverlay(root) {
@@ -1112,6 +1154,7 @@ export class BattleView {
 
       if (this.viewRoot) {
         this.renderHand(this.viewRoot);
+        this.syncCooldownOverlay(this.viewRoot);
         this.renderCardInfo(this.viewRoot);
         this.syncHud(this.viewRoot);
         this.syncPlaceGridOverlay(this.viewRoot);

@@ -4,7 +4,6 @@ import {
   JUNGLE_ASSETS,
   usesFoodCost,
 } from '../battle/BattleConfig.js';
-import { calculateCardStats } from '../battle/CardStatFormula.js';
 import {
   formatCraftCardName,
   getCardQualityBgPart,
@@ -47,7 +46,6 @@ function renderLockedSlot(index) {
 
 function renderCardSlot(view, entry, handIndex) {
   const { card, instance } = entry;
-  const cd = view.engine.cooldowns[handIndex] ?? 0;
   const canDrag = view.canDragCard(handIndex);
   const selected = view.engine.placingActive && handIndex === view.engine.selectedHandIndex;
   const craftQualityId = Number(instance?.craftQuality ?? 2);
@@ -58,8 +56,6 @@ function renderCardSlot(view, entry, handIndex) {
   const starPart = getStrengthStarPart(stars);
   const costIcon = usesFoodCost(card) ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun;
   const functionMeta = resolveFunctionPart(card);
-  const stats = calculateCardStats(card, craftQualityId, stars);
-  const cdRatio = Math.max(0, Math.min(1, stats.cd > 0 ? cd / stats.cd : 0));
 
   return `
     <button type="button"
@@ -82,7 +78,6 @@ function renderCardSlot(view, entry, handIndex) {
           <img src="/sprites/parts/${functionMeta.part}.png" alt="" draggable="false" />
         </span>
       </span>
-      ${cd > 0 ? `<span class="slot-cd-mask" style="height:${(cdRatio * 100).toFixed(2)}%"></span><span class="slot-cd">${Math.ceil(cd)}</span>` : ''}
     </button>
   `;
 }
