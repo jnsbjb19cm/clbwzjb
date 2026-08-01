@@ -69,30 +69,30 @@ export function installBattlePvpBarrierSystem() {
     const pvp = Boolean(this.pvpMode || this.battleMode === 'pvp');
     if (!pvp) {
       this.units = (this.units ?? []).filter((unit) => !unit?.isPvpBarrier);
+      this._pvpBarriersInitialized = false;
       return [];
     }
 
-    const barriers = [];
-    for (let lane = 0; lane < LANES; lane += 1) {
-      const specs = [
-        { col: BUFFER_COLS[0], team: 'player' },
-        { col: BUFFER_COLS[1], team: 'enemy' },
-      ];
-      for (const spec of specs) {
-        let barrier = this.units.find(
-          (unit) => unit?.isPvpBarrier
-            && unit.lane === lane
-            && Math.round(unit.col) === spec.col
-            && unit.team === spec.team,
-        );
-        if (!barrier) {
-          barrier = makeBarrier(lane, spec.col, spec.team);
-          this.units.push(barrier);
+    if (!this._pvpBarriersInitialized) {
+      for (let lane = 0; lane < LANES; lane += 1) {
+        const specs = [
+          { col: BUFFER_COLS[0], team: 'player' },
+          { col: BUFFER_COLS[1], team: 'enemy' },
+        ];
+        for (const spec of specs) {
+          const exists = this.units.some(
+            (unit) => unit?.isPvpBarrier
+              && unit.lane === lane
+              && Math.round(unit.col) === spec.col
+              && unit.team === spec.team,
+          );
+          if (!exists) this.units.push(makeBarrier(lane, spec.col, spec.team));
         }
-        barriers.push(barrier);
       }
+      this._pvpBarriersInitialized = true;
     }
-    return barriers;
+
+    return this.units.filter((unit) => unit?.isPvpBarrier && unit.alive);
   };
 
   const originalComputeUnitLayout = BattleRenderer.prototype.computeUnitLayout;
