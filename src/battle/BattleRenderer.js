@@ -25,7 +25,6 @@ import { skillAnimPlayer } from './SkillAnimPlayer.js';
 import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
-import effect1AtlasData from '../data/atlas/preload_effect1.json' with { type: 'json' };
 
 // 技能动画位置（skillPosition.xml）：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
 const SKILL_FX_POS = new Map();
@@ -38,11 +37,6 @@ const BATTLE_NUM_RECTS = new Map();
 for (const s of battleAtlasData.sprites ?? []) {
   if (/^number_[rg]_/.test(s.name)) BATTLE_NUM_RECTS.set(s.name, s);
 }
-
-// 命中撕裂特效（effect1.atf：tear_effect_0001~0036，正牌击打特效）
-const TEAR_FRAMES = (effect1AtlasData.sprites ?? [])
-  .filter((s) => /^tear_effect_\d+$/.test(s.name))
-  .sort((a, b) => a.name.localeCompare(b.name));
 import {
   backColPortraitShiftX,
   CARD_FACE_OVERLAY,
@@ -218,30 +212,8 @@ export class BattleRenderer {
     this.bulletAnimLoading = new Map();
     this.battleAtlasImage = null;
     this.battleAtlasLoading = null;
-    this.effect1Image = null;
-    this.effect1Loading = null;
     this.hoverLane = -1;
     this.hoverCol = -1;
-  }
-
-  /** 加载 effect1 图集（命中撕裂特效） */
-  requestEffect1Atlas() {
-    if (this.effect1Image) return Promise.resolve(this.effect1Image);
-    if (this.effect1Loading) return this.effect1Loading;
-    this.effect1Loading = new Promise((resolve) => {
-      const image = new Image();
-      image.onload = () => {
-        this.effect1Image = image;
-        this.effect1Loading = null;
-        resolve(image);
-      };
-      image.onerror = () => {
-        this.effect1Loading = null;
-        resolve(null);
-      };
-      image.src = '/atlas/effect1.png';
-    });
-    return this.effect1Loading;
   }
 
   /** 加载战斗图集（伤害数字精灵等） */
@@ -846,7 +818,10 @@ export class BattleRenderer {
         if (digits.length) {
           const digitW = 13 * 1.15;
           const digitH = 18 * 1.15;
-          const signW = (signRect ? (signRect.frameWidth ?? signRect.width) : 10) * 1.15;
+          // 加减号按原生宽高比缩小绘制（不拉伸到数字高度）
+          const signScale = 1.15 * 0.7;
+          const signW = (signRect ? (signRect.width ?? 11) : 11) * signScale;
+          const signH = (signRect ? (signRect.height ?? 8) : 8) * signScale;
           let dx = cx - ((digits.length * digitW + signW) / 2);
           let drawn = 0;
           if (signRect) {
@@ -854,7 +829,7 @@ export class BattleRenderer {
             ctx.globalAlpha = alpha;
             ctx.drawImage(
               atlasImg, signRect.x, signRect.y, signRect.width, signRect.height,
-              dx, cy - digitH / 2, signW, digitH,
+              dx, cy - signH / 2, signW, signH,
             );
             ctx.restore();
             dx += signW;
@@ -929,28 +904,35 @@ export class BattleRenderer {
     }
   }
 
-  /** 命中特效：正牌 tear_effect 撕裂序列（慢放，替换方框/过快问题） */
+  /** 命中特效：原版 Bullet baoza 弹道爆炸（慢放 0.55x，0.45s 寿命） */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
-      const img = this.effect1Image;
-      if (!img || !TEAR_FRAMES.length) {
-        void this.requestEffect1Atlas();
+      // 弹道爆炸：优先用原版 Bullet baoza 序列帧
+      if (fx.res != null) {
+        const pack = this.bulletAnims.get(String(fx.res));
+        if (pack?.meta?.animations?.baoza) {
+          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false);
+          continue;
+        }
+        void this.requestBulletAnim(fx.res);
+      }
+      if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
+        void this.requestEffectAtlas();
         continue;
       }
       const progress = Math.max(0, Math.min(0.999, fx.t / fx.life));
-      const frame = TEAR_FRAMES[Math.floor(progress * TEAR_FRAMES.length)];
+      const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
       const fullW = frame.frameWidth ?? frame.width;
       const fullH = frame.frameHeight ?? frame.height;
-      // 撕裂特效 407×199 横向大图，缩放适配单元格
-      const scale = (CELL_W * 1.35) / Math.max(fullW, fullH, 1);
+      const scale = (CELL_W * 0.82) / Math.max(fullW, fullH, 1);
       const drawX = cx - fullW * scale / 2 - (frame.frameX ?? 0) * scale;
       const drawY = cy - fullH * scale / 2 - (frame.frameY ?? 0) * scale;
       ctx.save();
-      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.2);
+      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.8);
       ctx.drawImage(
-        img,
+        this.effectAtlasImage,
         frame.x, frame.y, frame.width, frame.height,
         drawX, drawY, frame.width * scale, frame.height * scale,
       );
