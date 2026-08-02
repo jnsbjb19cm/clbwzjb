@@ -1,7 +1,6 @@
 /*
- * backup-202608023 战斗场定点修复。
- * 只处理：全屏、单位/格子对齐、顶部卡槽、拖拽预览。
- * 1248×832 仍是唯一逻辑坐标，视口使用独立 X/Y 缩放铺满屏幕。
+ * backup-202608023 战斗场参考图复原层。
+ * 只处理：全屏、12×5格子颜色、单位/格子层级、顶部卡槽、拖拽预览。
  */
 body.battle-immersive,
 body.battle-immersive .app-shell-X,
@@ -34,15 +33,11 @@ body.battle-immersive .battle-game-wrap > .game-container.battlefield-fullscreen
   border: 0 !important;
   border-radius: 0 !important;
   overflow: hidden !important;
-  transform:
-    scale(var(--battle-scale-x, 1), var(--battle-scale-y, 1)) !important;
+  transform: scale(var(--battle-scale-x, 1), var(--battle-scale-y, 1)) !important;
   transform-origin: 0 0 !important;
 }
 
-/*
- * Canvas恢复为FIELD_W×FIELD_H对应的战场矩形。
- * 删除旧版对Canvas单独裁切、上移和173.19%拉伸，否则单位会脱离格子。
- */
+/* 战场、单位Canvas、格子层全部使用同一个 FIELD 坐标系。 */
 body.battle-immersive .game-container.battlefield-fullscreen-repair .battlefield-wrap.battlefield-grid-v2 {
   position: absolute !important;
   left: var(--field-left, 135px) !important;
@@ -53,22 +48,26 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair .battlefield
   height: auto !important;
   overflow: visible !important;
   border-radius: 0 !important;
+  isolation: isolate !important;
 }
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair .battlefield-wrap .battle-canvas.battle-unit-health-layer {
   position: absolute !important;
   inset: 0 !important;
-  left: 0 !important;
-  top: 0 !important;
   width: 100% !important;
   height: 100% !important;
   max-width: none !important;
   max-height: none !important;
+  z-index: 20 !important;
   transform: none !important;
   transform-origin: 0 0 !important;
+  pointer-events: auto !important;
 }
 
-/* 放置格只覆盖BattleConfig中的真实棋盘，不再覆盖整个战场Canvas。 */
+/*
+ * 格子必须位于单位Canvas下方。旧实现 z-index:40 会把红/橙蒙版盖到单位上，
+ * 导致人物发红、半透明，看起来像“卡牌错位”。
+ */
 body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-placement-layer {
   position: absolute !important;
   inset: auto !important;
@@ -77,27 +76,118 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-plac
   right: auto !important;
   bottom: auto !important;
   width: var(--battle-grid-w, 977px) !important;
-  height: var(--battle-grid-h, 574px) !important;
+  height: var(--battle-grid-h, 405px) !important;
+  z-index: 8 !important;
   display: grid !important;
   grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
   grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
   gap: var(--battle-grid-gap, 3px) !important;
   transform: none !important;
   transform-origin: 0 0 !important;
+  pointer-events: none !important;
 }
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-placement-layer.hidden {
   display: none !important;
 }
 
-/* 顶部卡槽按参考图恢复为居中的资源栏+10个等宽槽。 */
+/* 图2：统一金橙色边框，不再使用当前绿色边框。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  box-sizing: border-box !important;
+  border: 3px solid rgba(247, 170, 42, .98) !important;
+  border-radius: 8px !important;
+  opacity: 1 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,255,255,.12),
+    inset 0 0 13px rgba(255,255,255,.08) !important;
+}
+
+/* 左5列：参考图浅蓝冰面。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-ally,
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-ally.place-ok {
+  background:
+    linear-gradient(180deg, rgba(155, 224, 255, .72), rgba(61, 165, 224, .62)) !important;
+}
+
+/* 中间2列：PVP冰柱下方的淡冰色底。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-obstacle {
+  background:
+    linear-gradient(180deg, rgba(210, 239, 255, .72), rgba(103, 179, 229, .60)) !important;
+}
+
+/* 右5列：参考图红色敌方格。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-enemy,
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-enemy.place-forbidden,
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-enemy.place-occupied {
+  background:
+    linear-gradient(180deg, rgba(255, 132, 139, .78), rgba(210, 66, 77, .70)) !important;
+}
+
+/* 己方范围内真正不可放置的格子才显示红色，不再显示橙色。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-ally.place-forbidden,
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.zone-ally.place-occupied {
+  background:
+    linear-gradient(180deg, rgba(249, 128, 132, .78), rgba(202, 59, 67, .70)) !important;
+}
+
+/* 当前鼠标落点：蓝色高亮，人物仍绘制在它上面。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell.place-ok.place-hover {
+  border-color: #ffe070 !important;
+  background:
+    linear-gradient(180deg, rgba(129, 231, 255, .96), rgba(35, 166, 230, .88)) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(243, 254, 255, .58),
+    inset 0 0 18px rgba(255,255,255,.35),
+    0 0 12px rgba(53, 196, 255, .75) !important;
+}
+
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell::before,
+body.battle-immersive .game-container.battlefield-fullscreen-repair .place-grid-cell::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* PVP中间2×5冰柱位于格子层之上、单位层之下。 */
+body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-obstacle-layer {
+  z-index: 12 !important;
+}
+
+body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-obstacle {
+  margin: 2px 4px !important;
+  border-radius: 10px !important;
+}
+
+body.battle-immersive .game-container.battlefield-fullscreen-repair .battle-obstacle-core {
+  inset: 0 0 7% !important;
+  border: 1px solid rgba(240, 253, 255, .96) !important;
+  border-radius: 10px !important;
+  background:
+    linear-gradient(90deg,
+      rgba(221, 248, 255, .96) 0%,
+      rgba(111, 192, 239, .92) 28%,
+      rgba(238, 253, 255, .98) 52%,
+      rgba(89, 157, 220, .92) 78%,
+      rgba(49, 103, 181, .90) 100%) !important;
+  box-shadow:
+    inset 0 0 18px rgba(255,255,255,.65),
+    inset -8px 0 12px rgba(24,82,154,.24),
+    0 3px 6px rgba(11,46,94,.45) !important;
+}
+
+/* 顶部卡槽按图2恢复为居中的资源栏 + 10个等宽卡槽。 */
 body.battle-immersive .game-container.battlefield-fullscreen-repair .top-ui {
   position: absolute !important;
   left: 50% !important;
   right: auto !important;
-  top: 4px !important;
-  width: 874px !important;
-  height: 106px !important;
+  top: 0 !important;
+  width: 820px !important;
+  height: 102px !important;
   max-width: none !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -107,10 +197,10 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair .top-ui {
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair .top-ui .slots-container {
   position: absolute !important;
-  left: 132px !important;
-  right: 6px !important;
-  top: 7px !important;
-  bottom: 7px !important;
+  left: 128px !important;
+  right: 4px !important;
+  top: 5px !important;
+  bottom: 5px !important;
   width: auto !important;
   height: auto !important;
   margin: 0 !important;
@@ -135,8 +225,6 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair #hand {
 body.battle-immersive .game-container.battlefield-fullscreen-repair #hand .deck-slot {
   position: relative !important;
   inset: auto !important;
-  left: auto !important;
-  top: auto !important;
   width: auto !important;
   min-width: 0 !important;
   max-width: none !important;
@@ -145,22 +233,20 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair #hand .deck-
   max-height: 92px !important;
   margin: 0 !important;
   transform: none !important;
-  transform-origin: center !important;
   overflow: hidden !important;
 }
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair #hand .deck-slot.selected {
   z-index: 12 !important;
-  transform: none !important;
-  border-color: #d8f8ff !important;
-  outline: 2px solid #3bc8ff !important;
+  border-color: #e6fbff !important;
+  outline: 2px solid #36caff !important;
   outline-offset: -2px !important;
   background:
-    linear-gradient(180deg, rgba(132, 224, 255, .52), rgba(31, 140, 204, .34)),
+    linear-gradient(180deg, rgba(134, 228, 255, .58), rgba(23, 137, 205, .42)),
     rgba(47, 86, 105, .30) !important;
   box-shadow:
-    inset 0 0 0 2px rgba(238, 253, 255, .44),
-    0 0 11px rgba(50, 198, 255, .90) !important;
+    inset 0 0 0 2px rgba(241, 254, 255, .58),
+    0 0 12px rgba(49, 200, 255, .96) !important;
 }
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair #hand .slot-face {
@@ -183,16 +269,16 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair #hand .slot-
   height: 18px !important;
 }
 
-/* Ghost位于带缩放的game-container内，因此必须使用逻辑坐标的absolute定位。 */
+/* Ghost使用逻辑坐标绝对定位，鼠标位于预览正中心，不再偏到右下格。 */
 body.battle-immersive .game-container.battlefield-fullscreen-repair #drag-ghost {
   position: absolute !important;
   z-index: 100000 !important;
-  width: 104px !important;
-  min-width: 104px !important;
-  height: 118px !important;
+  width: 92px !important;
+  min-width: 92px !important;
+  height: 92px !important;
   margin: 0 !important;
   padding: 0 !important;
-  transform: translate(-50%, -76%) !important;
+  transform: translate(-50%, -50%) !important;
   transform-origin: center !important;
   border: 0 !important;
   outline: 0 !important;
@@ -211,8 +297,13 @@ body.battle-immersive .game-container.battlefield-fullscreen-repair #drag-ghost 
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair #drag-ghost-canvas {
   display: block !important;
-  width: 104px !important;
-  height: 104px !important;
+  width: 92px !important;
+  height: 92px !important;
+  filter: drop-shadow(0 5px 4px rgba(0,0,0,.55)) !important;
+}
+
+body.battle-immersive .game-container.battlefield-fullscreen-repair #drag-ghost-label {
+  display: none !important;
 }
 
 body.battle-immersive .game-container.battlefield-fullscreen-repair #drag-ghost.hidden {
