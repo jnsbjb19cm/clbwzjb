@@ -426,6 +426,77 @@ async function bakeGlobalArmature(name, atlasPath, sprites, armByName, { canvasS
   console.log(`  baked ${name}（全局特效）`);
 }
 
+/** 烘焙弹道骨架（Bullet{res}：yidong 飞行 + baoza 爆炸），输出 bullets/anim/{res}.json/png */
+async function bakeBulletArmatures(atlasPath, sprites, armByName) {
+  const names = [...armByName.keys()].filter((n) => /^Bullet\d+$/.test(n));
+  const BULLET_OUT = path.join(ROOT, 'assets/sprites/bullets/anim');
+  fs.mkdirSync(BULLET_OUT, { recursive: true });
+  let count = 0;
+  for (const name of names) {
+    const num = name.replace('Bullet', '');
+    const arm = parseArmature(armByName.get(name), name);
+    const displayNames = collectAllDisplayNames(arm, armByName);
+    const spriteMap = await buildSpriteMap(atlasPath, sprites, displayNames);
+    if (spriteMap.size < 1) continue;
+    const canvasSize = 72;
+    const anchorY = 0.5;
+    const baked = {};
+    for (const animName of ['yidong', 'baoza']) {
+      const animDef = arm.animations?.[animName];
+      if (!animDef) continue;
+      const frameIdxs = bakeAnimationFrames(arm, animName, spriteMap, 1);
+      const frames = [];
+      for (const fi of frameIdxs) {
+        const canvas = createCanvas(canvasSize, canvasSize);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvasSize, canvasSize);
+        ctx.save();
+        ctx.translate(canvasSize / 2, canvasSize * anchorY);
+        renderFrame(ctx, arm, animName, fi, spriteMap, {
+          armByName,
+          armName: name,
+          skipShadow: true,
+          skipBullet: false,
+        });
+        ctx.restore();
+        const buf = await chromaFrameBuffer(canvas.toBuffer('image/png'));
+        const bounds = await measurePngBounds(buf);
+        if (!bounds || bounds.opaque < 20) continue;
+        frames.push({ buf, bounds });
+      }
+      if (frames.length) baked[animName] = { frames, animDef };
+    }
+    if (!baked.yidong && !baked.baoza) continue;
+    const total = (baked.yidong?.frames.length ?? 0) + (baked.baoza?.frames.length ?? 0);
+    const sheet = createCanvas(canvasSize, canvasSize * total);
+    const sctx = sheet.getContext('2d');
+    const rects = {};
+    let row = 0;
+    for (const [key, data] of Object.entries(baked)) {
+      rects[key] = [];
+      for (const fr of data.frames) {
+        const img = await loadImage(fr.buf);
+        sctx.drawImage(img, 0, row * canvasSize, canvasSize, canvasSize);
+        rects[key].push({ x: 0, y: row * canvasSize, w: canvasSize, h: canvasSize, bounds: fr.bounds });
+        row += 1;
+      }
+    }
+    const meta = { res: num, frameW: canvasSize, frameH: canvasSize, animations: {} };
+    for (const [key, data] of Object.entries(baked)) {
+      meta.animations[key] = {
+        frameRate: Math.max(4, FRAME_RATE * (data.animDef?.scale ?? 1)),
+        frames: rects[key],
+        loop: key === 'yidong',
+        duration: Math.max(0.01, (data.animDef?.duration ?? 1) / 24),
+      };
+    }
+    fs.writeFileSync(path.join(BULLET_OUT, `${num}.png`), sheet.toBuffer('image/png'));
+    fs.writeFileSync(path.join(BULLET_OUT, `${num}.json`), JSON.stringify(meta, null, 2));
+    count += 1;
+  }
+  console.log(`  bullets 弹道烘焙 ${count} 个 -> assets/sprites/bullets/anim/`);
+}
+
 async function main() {
   const atlasPath = imagePath('soldier');
   if (!atlasPath) {
@@ -533,6 +604,9 @@ async function main() {
   for (const name of ['vertigo', 'freeze', 'bump']) {
     await bakeGlobalArmature(name, atlasPath, soldierAtlas.sprites, armByName);
   }
+
+  // 弹道骨架（yidong 飞行 + baoza 爆炸）
+  await bakeBulletArmatures(atlasPath, soldierAtlas.sprites, armByName);
 }
 
 main().catch((e) => {

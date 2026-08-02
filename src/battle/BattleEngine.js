@@ -751,6 +751,7 @@ export class BattleEngine {
       if (p.done) continue;
       const prevX = p.x;
       p.update(dt);
+      if (p.launched) p.flightT = (p.flightT ?? 0) + dt;
       // 即使本帧已经飞到终点，也必须先做整段扫掠碰撞；否则大 dt 会直接越过目标。
       if (p.launched && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase) {
         const dir = p.owner === 'player' ? 1 : -1;
@@ -908,12 +909,13 @@ export class BattleEngine {
     });
   }
 
-  /** 子弹命中特效（命中点扩散闪光） */
-  spawnImpactFx(lane, col, amount) {
+  /** 子弹命中特效（命中点扩散闪光；有对应弹道 baoza 爆炸动画时优先播放） */
+  spawnImpactFx(lane, col, amount, res = null) {
     this.impactFx.push({
       lane,
       col,
       amount: Number(amount) || 0,
+      res: res != null ? String(res) : null,
       t: 0,
       life: 0.26,
     });

@@ -28,6 +28,7 @@ export class Projectile {
     this.delay = Math.max(0, Number(delay) || 0);
     this.launched = this.delay <= 0;
     this.progress = 0;
+    this.flightT = 0;
     this.done = false;
     this.x = startCol;
     this.y = lane;
@@ -101,7 +102,7 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   if (proj.targetBase) {
     const dmg = engine.damageBase(proj.targetBase, proj.damage);
     const side = proj.targetBase === 'enemy' ? 'player' : 'enemy';
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     if (dmg > 0) engine.spawnFloat(proj.hitLane, engine.getOpponentBaseEdgeCol(side), -dmg);
     return;
   }
@@ -117,14 +118,14 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
 
   // 正式战斗统一交给 BattleEngine 结算，保证溅射目标也经过特性、状态和死亡链路。
   if (primary && typeof engine.resolveProjectileImpact === 'function') {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     engine.resolveProjectileImpact(proj, primary);
     return;
   }
 
   // 无 BattleEngine 的兼容回退。
   if (primary && proj.attackPattern && proj.attackPattern.kind !== 'all') {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     for (const vic of splashVictims(proj, primary, engine)) {
       if (!vic.alive) continue;
       const a = vic.takeDamage(proj.damage, engine.time);
@@ -135,7 +136,7 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   }
 
   if (primary) {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     const a = primary.takeDamage(proj.damage, engine.time);
     if (a > 0) engine.spawnFloat(primary.lane, primary.col, -a);
     if (!primary.alive) engine.onUnitDeath(primary);
@@ -145,11 +146,11 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   const dc = Math.round(proj.resolveCol ?? proj.hitCol);
   const dl = Math.round(proj.hitLane);
   if (proj.owner === 'player' && dc >= 11) {
-    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     const d = engine.damageBase('enemy', proj.damage);
     if (d > 0) engine.spawnFloat(dl, engine.getOpponentBaseEdgeCol('player'), -d);
   } else if (proj.owner === 'enemy' && dc <= 0) {
-    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage);
+    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
     const d = engine.damageBase('player', proj.damage);
     if (d > 0) engine.spawnFloat(dl, engine.getOpponentBaseEdgeCol('enemy'), -d);
   }

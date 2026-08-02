@@ -194,8 +194,63 @@ export class BattleRenderer {
     this.effectAtlasLoading = null;
     this.fxPacks = new Map();
     this.fxLoading = new Map();
+    this.bulletAnims = new Map();
+    this.bulletAnimLoading = new Map();
     this.hoverLane = -1;
     this.hoverCol = -1;
+  }
+
+  /** 加载弹道动画包（Bullet{res}：yidong 飞行 + baoza 爆炸） */
+  requestBulletAnim(res) {
+    const key = String(res);
+    if (this.bulletAnims.has(key)) return Promise.resolve(this.bulletAnims.get(key));
+    if (this.bulletAnimLoading.has(key)) return this.bulletAnimLoading.get(key);
+    const bust = 'bullet-20260802';
+    const pending = Promise.all([
+      fetch(`/sprites/bullets/anim/${key}.json?v=${bust}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = `/sprites/bullets/anim/${key}.png?v=${bust}`;
+      }),
+    ]).then(([meta, sheet]) => {
+      const pack = meta && sheet ? { meta, sheet } : null;
+      this.bulletAnims.set(key, pack);
+      this.bulletAnimLoading.delete(key);
+      return pack;
+    });
+    this.bulletAnimLoading.set(key, pending);
+    return pending;
+  }
+
+  /** 绘制弹道动画包的一帧（yidong/baoza），未加载时发起请求并返回 false */
+  drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false) {
+    const anim = pack?.meta?.animations?.[animKey];
+    if (!anim || !anim.frames?.length) return false;
+    const rate = anim.frameRate || 12;
+    const dur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
+    const t = (Math.max(0, elapsed) % dur);
+    const fi = Math.min(anim.frames.length - 1, Math.max(0, Math.floor(t * rate)));
+    const frame = anim.frames[fi];
+    const b = frame.bounds;
+    const w = b.right - b.left + 1;
+    const h = b.bottom - b.top + 1;
+    const scale = size / Math.max(w, h, 1);
+    const dx = cx - ((b.left + b.right + 1) / 2) * scale;
+    const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
+    ctx.save();
+    if (flipX) {
+      ctx.translate(dx + frame.w * scale, dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(pack.sheet, frame.x, frame.y, frame.w, frame.h, 0, 0, frame.w * scale, frame.h * scale);
+    } else {
+      ctx.drawImage(pack.sheet, frame.x, frame.y, frame.w, frame.h, dx, dy, frame.w * scale, frame.h * scale);
+    }
+    ctx.restore();
+    return true;
   }
 
   /** 加载全局状态特效包（vertigo 眩晕云 / freeze 冰冻 / bump 碰撞） */
@@ -644,6 +699,21 @@ export class BattleRenderer {
       if (!p.launched) continue; // 未到动画出手帧的子弹不绘制
       const drawX = colFracToX(p.x);
       const drawY = laneFracToY(p.y, p.arcOffset ?? 0);
+
+      // 弹道动画：优先用原版 Bullet yidong 序列帧
+      if (p.sourceRes != null) {
+        const pack = this.bulletAnims.get(String(p.sourceRes));
+        if (pack?.meta?.animations?.yidong) {
+          const size = p.trajectory === 'parabola' ? 30 : 24;
+          this.drawBulletAnimFrame(
+            ctx, pack, 'yidong', drawX, drawY, size,
+            p.flightT ?? 0, p.owner === 'enemy',
+          );
+          continue;
+        }
+        void this.requestBulletAnim(p.sourceRes);
+      }
+
       const img = (p.sourceRes != null ? this.bulletCache.get(p.sourceRes) : null)
         ?? this.bulletCache.get('default');
       const size = p.trajectory === 'parabola' ? 28 : 22;
@@ -747,14 +817,23 @@ export class BattleRenderer {
   /** 子弹命中特效：使用原版 effect.png 的 ball-flicker 序列。 */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
+      const cx = cellCenterX(fx.col);
+      const cy = cellCenterY(fx.lane);
+      // 弹道爆炸：优先用原版 Bullet baoza 序列帧
+      if (fx.res != null) {
+        const pack = this.bulletAnims.get(String(fx.res));
+        if (pack?.meta?.animations?.baoza) {
+          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false);
+          continue;
+        }
+        void this.requestBulletAnim(fx.res);
+      }
       if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
         void this.requestEffectAtlas();
         continue;
       }
       const progress = Math.max(0, Math.min(0.999, fx.t / fx.life));
       const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
-      const cx = cellCenterX(fx.col);
-      const cy = cellCenterY(fx.lane);
       const fullW = frame.frameWidth ?? frame.width;
       const fullH = frame.frameHeight ?? frame.height;
       const scale = (CELL_W * 0.82) / Math.max(fullW, fullH, 1);
