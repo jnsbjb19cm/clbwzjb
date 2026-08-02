@@ -14,6 +14,7 @@ body.battle-immersive .battle-game-wrap > .game-container {
   right: auto !important;
   bottom: auto !important;
   margin: 0 !important;
+  z-index: 2 !important;
   transform: translateX(-50%) scale(var(--battle-scale, 1)) !important;
   transform-origin: top center !important;
   overflow: hidden !important;

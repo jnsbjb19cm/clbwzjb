@@ -168,6 +168,7 @@ export class BattleView {
       `--bg-base:url('${bg.baseUrl}')`,
       `--bg-grass:url('${bg.baseUrl}')`,
       `--bg-map:url('${bg.mapUrl}')`,
+      `--bg-left:url('${bg.leftColumnUrl}')`,
       `--bg-right:url('${bg.rightColumnUrl}')`,
       `--top-bar-bg:url('${BATTLE_UI_PARTS.topBarBg}')`,
       `--card-bar-bg:url('${BATTLE_UI_PARTS.cardBarBg}')`,
@@ -200,12 +201,14 @@ export class BattleView {
           <span class="res-hud res-food">🍖 <b id="battle-food-hud">${training ? '∞' : this.engine.food}</b></span>
           <button id="restart-btn" class="btn-sm" type="button">重新开始</button>
         </div>
-        <div class="battle-game-wrap battle-scene">
-          <div class="game-container" style="${bgStyle}">
+        <div class="battle-game-wrap battle-scene" style="${bgStyle}">
+          <!-- 左右柱：锚定在战斗容器边缘（wrap 层），不随战场缩放 -->
+          <div class="bg-layer bg-layer-left-column" aria-hidden="true"></div>
+          ${bg.showRightColumn ? '<div class="bg-layer bg-layer-right-column" aria-hidden="true"></div>' : ''}
+          <div class="game-container">
             <div class="bg-stack" aria-hidden="true">
               <div class="bg-layer bg-layer-base"></div>
               <div class="bg-layer bg-layer-map"></div>
-              ${bg.showRightColumn ? '<div class="bg-layer bg-layer-right-column"></div>' : ''}
             </div>
 
             <div class="top-ui">
@@ -1224,8 +1227,8 @@ export class BattleView {
     if (!wrap || !gc) return;
     const availW = wrap.clientWidth;
     const availH = Math.max(0, wrap.clientHeight);
-    // contain shows the full 1248x832 battle surface without clipping slots or base UI.
-    const scale = Math.min(availW / GAME_W, availH / GAME_H);
+    // 高度铺满（全屏无上下留白）；宽屏时两侧空隙由左右柱填充（柱锚定在 wrap 边缘不溢出）
+    const scale = availH / GAME_H;
     gc.style.setProperty('--battle-scale', String(scale));
   }
 

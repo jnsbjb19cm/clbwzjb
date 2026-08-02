@@ -266,10 +266,9 @@ body.battle-immersive .bg-layer-map {
   display: none !important;
 }
 
-/* 左右柱：铺满侧边、随场景切换（column1/ice/rock/mushroom），不遮住战场中部 */
-body.battle-immersive .bg-layer-left-column,
-body.battle-immersive .bg-layer-right-column {
-  display: block !important;
+/* 左右柱：锚定在 wrap 边缘（全屏侧边、随场景切换），不随战场缩放、不溢出 */
+body.battle-immersive .battle-game-wrap > .bg-layer-left-column,
+body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
   position: absolute !important;
   top: 0 !important;
   bottom: 0 !important;
@@ -277,17 +276,20 @@ body.battle-immersive .bg-layer-right-column {
   max-width: 24% !important;
   background-size: 100% 100% !important;
   background-repeat: no-repeat !important;
-  z-index: 3 !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
 }
 
-body.battle-immersive .bg-layer-left-column {
+body.battle-immersive .battle-game-wrap > .bg-layer-left-column {
   left: 0 !important;
+  right: auto !important;
   background-image: var(--bg-left) !important;
   background-position: left center !important;
 }
 
-body.battle-immersive .bg-layer-right-column {
+body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
   right: 0 !important;
+  left: auto !important;
   background-image: var(--bg-right) !important;
   background-position: right center !important;
 }
