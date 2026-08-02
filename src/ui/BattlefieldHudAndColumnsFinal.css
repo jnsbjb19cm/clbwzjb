@@ -1,0 +1,183 @@
+/*
+ * 战斗场最终交互层：冰柱贴到视口最外侧；放置格采用透明/蓝色悬停/红色禁放；
+ * 战斗中隐藏大厅导航，只保留战场内的放置、技能、退出。
+ */
+
+/* 透明素材本身带有外侧留白，向视口外推约四分之一宽度，令实体柱贴边。 */
+body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column {
+  left: 0 !important;
+  right: auto !important;
+  transform: translateX(-26%) !important;
+}
+
+body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column {
+  right: 0 !important;
+  left: auto !important;
+  transform: translateX(26%) !important;
+}
+
+/* 可放置格内部完全透明，只保留黄色边框，让冰面背景直接透出。 */
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-ally.place-ok,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok:not(.skill-target-hover) {
+  background: transparent !important;
+}
+
+/* 鼠标当前指向、即将放置的单格才显示参考图中的蓝色。 */
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok.place-hover,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok.skill-target-hover {
+  background:
+    linear-gradient(180deg, rgba(99, 216, 255, .80), rgba(40, 157, 220, .72)) !important;
+  box-shadow:
+    inset 0 0 0 2px #f2a12a,
+    inset 0 0 0 4px rgba(236, 253, 255, .88),
+    inset 0 0 22px rgba(164, 236, 255, .58),
+    0 0 13px rgba(43, 192, 255, .82) !important;
+}
+
+/* 不可放置格保持红色，并允许冰面纹理轻微透出。 */
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-forbidden,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-occupied,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-forbidden,
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-enemy:not(.skill-target-ok) {
+  background:
+    linear-gradient(180deg, rgba(246, 104, 110, .76), rgba(202, 55, 67, .70)) !important;
+}
+
+/* 战斗中彻底移除大厅/地图/背包/铁匠铺等全局导航。 */
+body.battle-immersive .bottom-nav,
+body.battle-immersive .bottom-nav-X,
+body.battle-immersive .battle-dock-hidden-final {
+  display: none !important;
+}
+
+/* 战场内只保留三个动作，并放到右下角战斗区域内。 */
+body.battle-immersive .battle-action-dock-final {
+  position: absolute !important;
+  right: 26px !important;
+  bottom: 22px !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 120 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 8px 10px !important;
+  border: 1px solid rgba(141, 220, 246, .66) !important;
+  border-radius: 16px !important;
+  background: rgba(7, 31, 49, .66) !important;
+  box-shadow: 0 4px 12px rgba(2, 18, 31, .40) !important;
+  pointer-events: auto !important;
+}
+
+body.battle-immersive .battle-action-dock-final .fab-btn {
+  min-width: 74px !important;
+  height: 38px !important;
+  padding: 0 14px !important;
+  border: 1px solid rgba(184, 235, 252, .80) !important;
+  border-radius: 12px !important;
+  color: #eefbff !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  line-height: 36px !important;
+  text-align: center !important;
+  background: linear-gradient(180deg, rgba(53, 140, 183, .95), rgba(18, 78, 118, .96)) !important;
+  text-shadow: 0 1px 2px #0a2637 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .30),
+    0 2px 4px rgba(0, 0, 0, .32) !important;
+}
+
+body.battle-immersive .battle-action-dock-final #battle-place.active {
+  color: #08324a !important;
+  background: linear-gradient(180deg, #8de7ff, #36b9ec) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(239, 253, 255, .90),
+    0 0 12px rgba(64, 201, 255, .88) !important;
+}
+
+body.battle-immersive .battle-action-dock-final #battle-back {
+  background: linear-gradient(180deg, rgba(229, 110, 89, .96), rgba(155, 47, 47, .98)) !important;
+}
+
+/* 大厅及其覆盖模块：把全局功能收回右下角，采用参考大厅的圆形功能组布局。 */
+body:not(.battle-immersive) .bottom-nav,
+body:not(.battle-immersive) .bottom-nav-X {
+  position: fixed !important;
+  right: 16px !important;
+  bottom: 14px !important;
+  left: auto !important;
+  top: auto !important;
+  z-index: 500 !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  width: auto !important;
+  max-width: calc(100vw - 24px) !important;
+  margin: 0 !important;
+  padding: 7px 9px !important;
+  border: 1px solid rgba(244, 221, 130, .74) !important;
+  border-radius: 30px !important;
+  background: rgba(20, 45, 27, .76) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .42) !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+}
+
+body:not(.battle-immersive) .bottom-nav-btn,
+body:not(.battle-immersive) .bottom-nav-btn-X {
+  flex: 0 0 46px !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  height: 46px !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  border: 2px solid #d7b750 !important;
+  border-radius: 50% !important;
+  color: #fff6bf !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 42px !important;
+  white-space: nowrap !important;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(117, 185, 71, .96), rgba(37, 94, 40, .98) 68%, rgba(17, 52, 24, 1)) !important;
+  text-shadow: 0 1px 2px #102614 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .36),
+    0 2px 5px rgba(0, 0, 0, .42) !important;
+}
+
+body:not(.battle-immersive) .bottom-nav-btn.active,
+body:not(.battle-immersive) .bottom-nav-btn:hover,
+body:not(.battle-immersive) .bottom-nav-btn-X.active,
+body:not(.battle-immersive) .bottom-nav-btn-X:hover {
+  color: #ffffff !important;
+  border-color: #fff0a4 !important;
+  background:
+    radial-gradient(circle at 35% 30%, rgba(153, 224, 91, 1), rgba(53, 132, 47, 1) 70%, rgba(23, 70, 30, 1)) !important;
+  transform: translateY(-2px) !important;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.battle-immersive .battle-action-dock-final {
+    right: 14px !important;
+    bottom: 12px !important;
+    gap: 6px !important;
+    padding: 6px 7px !important;
+  }
+
+  body.battle-immersive .battle-action-dock-final .fab-btn {
+    min-width: 62px !important;
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 13px !important;
+    line-height: 32px !important;
+  }
+}
