@@ -70,3 +70,11 @@
 
 ### 20. 战场拉伸非等比变形（动画压缩/坐标错位/图像重影）
 - **修改**：`src/ui/BattleView.js` `fitBattleScale`（canvas 与 place-grid-overlay 统一按 FIELD 尺寸 `transform: scale()` 等比 contain 居中；`--battle-scale` 置 1 避免双重缩放）。根因：canvas 固定 978×702 被 CSS 100% 拉伸到 battlefield-wrap（宽高比不同）→ 非等比变形
+
+## 2026-08-02（第五轮补充）
+
+### 21. 拖拽卡牌显示浏览器默认虚线框 + 卡牌幽灵错位
+- **修改**：`src/ui/BattleView.js` `dragstart`（`setDragImage` 改用同步可用的 1×1 透明 canvas——之前 `new Image()` 异步加载 data URI 未就绪，浏览器 fallback 默认虚线框）；`dragover`（#drag-ghost 按 canvas 实际显示矩形映射战场坐标，不再用 game-container rect/GAME_W 导致与战场缩放不一致）
+
+### 22. 战场格子错位 + 图像过小（等比缩放重构）
+- **修改**：`src/ui/BattleView.js` `fitBattleScale`（canvas 属性 = battlefield-wrap 显示尺寸 1:1 无拉伸；网格 place-grid-overlay 同尺寸 + `transform: scale(s)`；渲染器 `fieldScale`）；`src/battle/BattleRenderer.js` `draw()`（2D `setTransform(fieldScale)` 等比放大战场）；`pointerToCell`（按 fieldScale 反推格子，点击/悬停与实际战场一致）

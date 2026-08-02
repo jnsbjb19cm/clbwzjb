@@ -905,7 +905,13 @@ export class BattleRenderer {
   draw(engine) {
     const ctx = this.ctx;
     const { width, height } = this.canvas;
+    const s = this.fieldScale || 1;
+    // 战场等比放大（fieldScale 由 fitBattleScale 按 wrap/FIELD contain 计算）：
+    // canvas 属性 = battlefield-wrap 显示尺寸（1:1 无拉伸），2D setTransform 等比放大战场，
+    // 与 place-grid 网格（同 scale）像素对齐，动画不压缩、坐标不位移。
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
+    if (s !== 1) ctx.setTransform(s, 0, 0, s, 0, 0);
 
     this.ensureSprites(engine);
     this.drawDeployEffects(ctx, engine);
@@ -917,8 +923,9 @@ export class BattleRenderer {
 
     if (engine.status !== 'playing') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, width / s, height / s);
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   /** 技能释放动画：按 skillPosition 定位（2 全屏 / 4 格左右 / 1、5、6 单格），全体技能覆盖全场。 */

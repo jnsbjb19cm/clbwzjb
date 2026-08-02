@@ -940,9 +940,11 @@ export class BattleView {
       e.dataTransfer.setData('text/hand-idx', String(handIndex));
       e.dataTransfer.setData('text/plain', String(handIndex));
       e.dataTransfer.effectAllowed = 'copy';
-      const transparentDragImage = new Image();
-      transparentDragImage.src =
-        'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+      // 用同步可用的 1×1 透明 canvas 替换浏览器默认拖拽图标（虚线框/加号）。
+      // 之前用 new Image() 加载 data URI 是异步的，调用 setDragImage 时未就绪 → 浏览器显示默认拖拽 UI。
+      const transparentDragImage = document.createElement('canvas');
+      transparentDragImage.width = 1;
+      transparentDragImage.height = 1;
       e.dataTransfer.setDragImage(transparentDragImage, 0, 0);
       const entry = this.engine.deck[handIndex];
       const card = entry?.card;
@@ -972,15 +974,15 @@ export class BattleView {
       if (this.dragHandIndex == null || !ghost) return;
       const hoverLane = this.renderer?.hoverLane ?? -1;
       const hoverCol = this.renderer?.hoverCol ?? -1;
-      const gameContainer = root.querySelector('.game-container');
-      if (gameContainer && hoverLane >= 0 && hoverCol >= 0) {
-        const gcRect = gameContainer.getBoundingClientRect();
-        const scaleX = gcRect.width / GAME_W;
-        const scaleY = gcRect.height / GAME_H;
+      const canvasEl = root.querySelector('#battle-canvas');
+      if (canvasEl && hoverLane >= 0 && hoverCol >= 0) {
+        // 按 canvas 实际显示矩形映射战场坐标（与渲染器 fieldScale 缩放一致），
+        // 避免与 game-container 缩放不一致导致卡牌幽灵出现在错误位置
+        const cr = canvasEl.getBoundingClientRect();
         const cx = FIELD_LEFT + cellCenterX(hoverCol);
         const cy = FIELD_TOP + cellCenterY(hoverLane);
-        ghost.style.left = `${gcRect.left + cx * scaleX}px`;
-        ghost.style.top = `${gcRect.top + cy * scaleY}px`;
+        ghost.style.left = `${cr.left + (cx / FIELD_W) * cr.width}px`;
+        ghost.style.top = `${cr.top + (cy / FIELD_H) * cr.height}px`;
       } else {
         ghost.style.left = `${e.clientX}px`;
         ghost.style.top = `${e.clientY}px`;
@@ -1062,10 +1064,11 @@ export class BattleView {
 
   pointerToCell(e, canvas) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = FIELD_W / rect.width;
-    const scaleY = FIELD_H / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+    // 渲染器 2D setTransform(fieldScale)：战场坐标 bx → canvas 像素 bx*s。
+    // 反推：bx = (clientX - rect.left) * canvas.width / (rect.width * s)
+    const s = this.renderer?.fieldScale || 1;
+    const x = (e.clientX - rect.left) * (canvas.width / (rect.width * s));
+    const y = (e.clientY - rect.top) * (canvas.height / (rect.height * s));
     return {
       col: pointerToCol(x),
       lane: pointerToLane(y),
@@ -1236,30 +1239,28 @@ export class BattleView {
     if (!wrap || !gc) return;
     // game-container 不再额外缩放（战场内部等比处理，避免双重缩放）
     gc.style.setProperty('--battle-scale', '1');
-    // 战场画布+网格：按 FIELD 尺寸等比 contain 居中（1:1 无拉伸）。
-    // 之前 canvas 固定 978×702 被 CSS 100% 拉伸到 battlefield-wrap（宽高比不同）
-    // → 非等比变形（动画压缩、坐标错位、图像重影）。这里统一 transform scale 等比居中。
+    // canvas 属性 = 战场显示尺寸（1:1 无拉伸），渲染器按 fieldScale 等比放大战场：
+    // 网格（place-grid-overlay）同 scale → 战场与格子像素对齐，无压缩、无坐标位移
     const stage = root.querySelector('.battlefield-wrap');
     const canvas = root.querySelector('#battle-canvas');
     const grid = root.querySelector('#place-grid-overlay');
     if (stage && canvas) {
-      const stageW = stage.clientWidth;
-      const stageH = stage.clientHeight;
+      const stageW = Math.max(1, stage.clientWidth);
+      const stageH = Math.max(1, stage.clientHeight);
+      canvas.width = stageW;
+      canvas.height = stageH;
       const scale = Math.min(stageW / FIELD_W, stageH / FIELD_H);
-      const w = FIELD_W * scale;
-      const h = FIELD_H * scale;
-      const left = Math.max(0, (stageW - w) / 2);
-      const top = Math.max(0, (stageH - h) / 2);
-      const style = {
-        width: `${FIELD_W}px`,
-        height: `${FIELD_H}px`,
-        left: `${left}px`,
-        top: `${top}px`,
-        transform: `scale(${scale})`,
-        transformOrigin: '0 0',
-      };
-      Object.assign(canvas.style, style);
-      if (grid) Object.assign(grid.style, style);
+      if (this.renderer) this.renderer.fieldScale = scale;
+      if (grid) {
+        Object.assign(grid.style, {
+          left: '0px',
+          top: '0px',
+          width: `${stageW}px`,
+          height: `${stageH}px`,
+          transform: `scale(${scale})`,
+          transformOrigin: '0 0',
+        });
+      }
     }
   }
 
