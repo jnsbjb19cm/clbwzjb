@@ -23,6 +23,20 @@ import { SpriteAtlas, calcFootAnchor } from '../core/SpriteAtlas.js';
 import { isEffectivelyFlying, unitAnimPlayer } from './UnitAnimPlayer.js';
 import { skillAnimPlayer } from './SkillAnimPlayer.js';
 import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
+import skillPosData from '../data/skillPosition.json' with { type: 'json' };
+import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
+
+// 技能动画位置（skillPosition.xml）：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
+const SKILL_FX_POS = new Map();
+for (const row of skillPosData) {
+  if (row.position != null) SKILL_FX_POS.set(Number(row.cardId), Number(row.position));
+}
+
+// 伤害/治疗数字精灵（battle.atf：number_r_* 红=扣血，number_g_* 绿=回血）
+const BATTLE_NUM_RECTS = new Map();
+for (const s of battleAtlasData.sprites ?? []) {
+  if (/^number_[rg]_/.test(s.name)) BATTLE_NUM_RECTS.set(s.name, s);
+}
 import {
   backColPortraitShiftX,
   CARD_FACE_OVERLAY,
@@ -196,8 +210,30 @@ export class BattleRenderer {
     this.fxLoading = new Map();
     this.bulletAnims = new Map();
     this.bulletAnimLoading = new Map();
+    this.battleAtlasImage = null;
+    this.battleAtlasLoading = null;
     this.hoverLane = -1;
     this.hoverCol = -1;
+  }
+
+  /** 加载战斗图集（伤害数字精灵等） */
+  requestBattleAtlas() {
+    if (this.battleAtlasImage) return Promise.resolve(this.battleAtlasImage);
+    if (this.battleAtlasLoading) return this.battleAtlasLoading;
+    this.battleAtlasLoading = new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        this.battleAtlasImage = image;
+        this.battleAtlasLoading = null;
+        resolve(image);
+      };
+      image.onerror = () => {
+        this.battleAtlasLoading = null;
+        resolve(null);
+      };
+      image.src = '/atlas/battle.png';
+    });
+    return this.battleAtlasLoading;
   }
 
   /** 加载弹道动画包（Bullet{res}：yidong 飞行 + baoza 爆炸） */
@@ -763,11 +799,39 @@ export class BattleRenderer {
   drawFloats(ctx, engine) {
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
+    const atlasImg = this.battleAtlasImage;
+    if (!atlasImg) void this.requestBattleAtlas();
     for (const f of engine.floats) {
       if (this.isBaseFloat(f.col)) continue;
       const alpha = Math.min(1, f.life);
       const cx = fracColToCenterX(f.col);
       const cy = cellCenterY(f.lane) + f.y * 20;
+
+      // 伤害/治疗数字精灵：红=扣血，绿=回血
+      if (atlasImg) {
+        const prefix = f.amount > 0 ? 'g' : 'r';
+        const digits = String(Math.round(Math.abs(f.amount))).split('');
+        if (digits.length) {
+          const digitW = 13 * 1.15;
+          const digitH = 18 * 1.15;
+          let dx = cx - (digits.length * digitW) / 2;
+          let drawn = 0;
+          for (const ch of digits) {
+            const rect = BATTLE_NUM_RECTS.get(`number_${prefix}_${ch}`);
+            if (!rect) continue;
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(
+              atlasImg, rect.x, rect.y, rect.width, rect.height,
+              dx, cy - digitH / 2, digitW, digitH,
+            );
+            ctx.restore();
+            dx += digitW;
+            drawn += 1;
+          }
+          if (drawn) continue;
+        }
+      }
       ctx.fillStyle = f.amount > 0
         ? `rgba(74,222,128,${alpha})`
         : `rgba(248,113,113,${alpha})`;
@@ -794,14 +858,16 @@ export class BattleRenderer {
     }
   }
 
-  /** 技能释放动画：单格技能按格绘制，全体技能按完整战场覆盖绘制。 */
+  /** 技能释放动画：按 skillPosition 定位（2 全屏 / 4 格左右 / 1、5、6 单格），全体技能覆盖全场。 */
   drawSkillFx(ctx, engine) {
     for (const fx of engine.skillFx ?? engine.skillEffects ?? []) {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
       const remain = 1 - fx.t / fx.duration;
       const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain * 4);
-      const fullScreen = fx.fullScreen || FULL_SCREEN_SKILL_KINDS.has(fx.kind);
+      const fullScreen = fx.fullScreen
+        || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
+        || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
         skillAnimPlayer.drawCover(
           ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
@@ -810,6 +876,12 @@ export class BattleRenderer {
         continue;
       }
       const size = CELL_W * Math.max(1.35, 1.35 + fx.radius * 1.35);
+      // pos=4（格左右）：目标格左右两侧各播一份（如冰刺突袭）
+      if (SKILL_FX_POS.get(Number(fx.skillId)) === 4) {
+        skillAnimPlayer.draw(ctx, fx.skillId, cx - CELL_W * 0.85, cy, size * 0.9, fx.t, alpha, fx.loop === true);
+        skillAnimPlayer.draw(ctx, fx.skillId, cx + CELL_W * 0.85, cy, size * 0.9, fx.t, alpha, fx.loop === true);
+        continue;
+      }
       skillAnimPlayer.draw(ctx, fx.skillId, cx, cy, size, fx.t, alpha, fx.loop === true);
     }
   }
