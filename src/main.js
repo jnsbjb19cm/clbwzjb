@@ -26,6 +26,7 @@ import './ui/BattlefieldReferenceGridFinal.css';
 import './ui/BattlefieldMinimalHudFinal.css';
 import './ui/MainCityBottomNavFinal.css';
 import './ui/BattlefieldCombatPresentationFinal.css';
+import './ui/BattleHandCooldownFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
