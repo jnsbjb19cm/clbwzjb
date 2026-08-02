@@ -438,7 +438,8 @@ async function bakeBulletArmatures(atlasPath, sprites, armByName) {
     const displayNames = collectAllDisplayNames(arm, armByName);
     const spriteMap = await buildSpriteMap(atlasPath, sprites, displayNames);
     if (spriteMap.size < 1) continue;
-    const canvasSize = 72;
+    // 画布 160：baoza 爆炸会向外扩张，72 会把爆炸裁掉（Bullet17/58 边界撞到 0/71）
+    const canvasSize = 160;
     const anchorY = 0.5;
     const baked = {};
     for (const animName of ['yidong', 'baoza']) {

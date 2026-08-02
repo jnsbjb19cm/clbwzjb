@@ -241,7 +241,7 @@ export class BattleRenderer {
     const key = String(res);
     if (this.bulletAnims.has(key)) return Promise.resolve(this.bulletAnims.get(key));
     if (this.bulletAnimLoading.has(key)) return this.bulletAnimLoading.get(key);
-    const bust = 'bullet-20260802';
+    const bust = 'bullet-20260802b';
     const pending = Promise.all([
       fetch(`/sprites/bullets/anim/${key}.json?v=${bust}`)
         .then((r) => (r.ok ? r.json() : null))
@@ -263,13 +263,14 @@ export class BattleRenderer {
   }
 
   /** 绘制弹道动画包的一帧（yidong/baoza），未加载时发起请求并返回 false */
-  drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false) {
+  drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false, alpha = 1, loop = true) {
     const anim = pack?.meta?.animations?.[animKey];
     if (!anim || !anim.frames?.length) return false;
     const rate = anim.frameRate || 12;
     const dur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
-    // 弹道动画放慢到 ~55%（原版帧率高，直接播太快）
-    const t = (Math.max(0, elapsed * 0.55) % dur);
+    // 弹道动画放慢到 ~55%（原版帧率高，直接播太快）；baoza 不循环（播完停末帧淡出）
+    const raw = Math.max(0, elapsed * 0.55);
+    const t = loop ? (raw % dur) : Math.min(dur - 0.001, raw);
     const fi = Math.min(anim.frames.length - 1, Math.max(0, Math.floor(t * rate)));
     const frame = anim.frames[fi];
     const b = frame.bounds;
@@ -279,6 +280,7 @@ export class BattleRenderer {
     const dx = cx - ((b.left + b.right + 1) / 2) * scale;
     const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
     ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     if (flipX) {
       ctx.translate(dx + frame.w * scale, dy);
       ctx.scale(-1, 1);
@@ -909,11 +911,18 @@ export class BattleRenderer {
     for (const fx of engine.impactFx) {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
-      // 弹道爆炸：优先用原版 Bullet baoza 序列帧
+      // 弹道爆炸：优先用原版 Bullet baoza 序列帧（按动画实际时长推进，播完淡出不冻结/不截断）
       if (fx.res != null) {
         const pack = this.bulletAnims.get(String(fx.res));
         if (pack?.meta?.animations?.baoza) {
-          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false);
+          const anim = pack.meta.animations.baoza;
+          const rate = anim.frameRate || 12;
+          const animDur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
+          const slowDur = animDur / 0.55; // 与 drawBulletAnimFrame 的 0.55x 一致
+          const alpha = fx.t >= slowDur
+            ? Math.max(0, 1 - (fx.t - slowDur) / 0.15)
+            : 1;
+          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false, alpha, false);
           continue;
         }
         void this.requestBulletAnim(fx.res);

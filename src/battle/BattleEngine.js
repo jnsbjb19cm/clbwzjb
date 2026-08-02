@@ -909,7 +909,7 @@ export class BattleEngine {
     });
   }
 
-  /** 子弹命中特效（命中点撕裂特效，tear_effect 慢放） */
+  /** 子弹命中特效（命中点 baoza 爆炸；寿命放宽以容纳长动画，渲染端播完淡出） */
   spawnImpactFx(lane, col, amount, res = null) {
     this.impactFx.push({
       lane,
@@ -917,7 +917,7 @@ export class BattleEngine {
       amount: Number(amount) || 0,
       res: res != null ? String(res) : null,
       t: 0,
-      life: 0.45,
+      life: 2,
     });
   }
 
