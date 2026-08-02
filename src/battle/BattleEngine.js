@@ -606,8 +606,6 @@ export class BattleEngine {
   tryAttack(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
-    // 攻击动画未播完不发起下一次攻击：保证攻击之间有一次完整动画间隔（攻击后摇）
-    if (unit._attackAnimUntil && this.time < unit._attackAnimUntil) return false;
     unit.atkTimer -= TICK_INTERVAL;
     if (unit.atkTimer > 0) return false;
 
@@ -644,8 +642,8 @@ export class BattleEngine {
       this.fireProjectile(unit, target, dmg, { trajectory: traj, targetUid: target.uid });
     } else {
       unitAnimPlayer.triggerAttack(unit, this);
-      // 近战命中：目标点生成命中特效（无弹道 baoza 的单位走扩散环回退）
-      this.spawnImpactFx(target.lane, target.col, dmg, unit.res);
+      // 近战命中：目标点受击球闪（不传 res，避免误用弹道 baoza）
+      this.spawnImpactFx(target.lane, target.col, dmg);
       // 首次攻击特殊动画并击晕（烘焙了 secondAttackStatus 的单位，如飞鞋怪）
       if (!unit._firstAttackDone && unitAnimPlayer.hasAnimState(unit.res, 'secondAttackStatus')) {
         unit._firstAttackDone = true;
