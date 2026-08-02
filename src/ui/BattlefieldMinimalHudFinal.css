@@ -3,7 +3,10 @@
  * 战斗时移除城市底部导航，只保留退出、技能、放置三个按钮。
  */
 
-/* 透明素材本身有留白，因此将容器继续向视口外推，让可见柱体贴住屏幕边缘。 */
+/*
+ * 透明柱素材左右都有较宽留白。扩大承载层并继续向视口外侧移动，
+ * 让真正可见的冰柱主体贴住屏幕边缘，而不是只让透明图片边界贴边。
+ */
 body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-wide > .bg-layer-left-column,
@@ -12,7 +15,7 @@ body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-l
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-right-column {
-  width: clamp(300px, 24vw, 480px) !important;
+  width: clamp(420px, 31vw, 620px) !important;
   height: 100dvh !important;
   background-size: auto 100% !important;
   z-index: 46 !important;
@@ -22,7 +25,7 @@ body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-wide > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-left-column {
-  left: clamp(-118px, -5.3vw, -72px) !important;
+  left: clamp(-260px, -10.8vw, -165px) !important;
   right: auto !important;
   background-position: left center !important;
 }
@@ -31,28 +34,37 @@ body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-wide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-right-column {
-  right: clamp(-118px, -5.3vw, -72px) !important;
+  right: clamp(-260px, -10.8vw, -165px) !important;
   left: auto !important;
   background-position: right center !important;
 }
 
 /* 普通可放置格内部完全透明，只显示黄色边框与真实冰面。 */
 body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok,
 body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-ally.place-ok {
   background: transparent !important;
+  background-color: transparent !important;
 }
 
 /* 鼠标当前指向且即将放置的格子，才显示参考图中的蓝色高亮。 */
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok.place-hover,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok.skill-target-hover {
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok.place-hover {
   background:
-    linear-gradient(180deg, rgba(183, 238, 255, .91), rgba(54, 167, 226, .84)) !important;
+    linear-gradient(180deg, rgba(183, 238, 255, .92), rgba(54, 167, 226, .86)) !important;
   box-shadow:
     inset 0 0 0 2px #f2a12a,
-    inset 0 0 0 4px rgba(241, 254, 255, .78),
-    inset 0 0 20px rgba(131, 228, 255, .46),
-    0 0 13px rgba(52, 198, 255, .82) !important;
+    inset 0 0 0 4px rgba(241, 254, 255, .80),
+    inset 0 0 20px rgba(131, 228, 255, .48),
+    0 0 13px rgba(52, 198, 255, .84) !important;
+}
+
+/* 技能目标格继续按技能状态显示；技能当前目标也使用同一蓝色。 */
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok {
+  background: rgba(78, 188, 231, .08) !important;
+}
+
+body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok.skill-target-hover {
+  background:
+    linear-gradient(180deg, rgba(183, 238, 255, .92), rgba(54, 167, 226, .86)) !important;
 }
 
 /* 不可放置、敌方与已占用格保持参考图中的红色。 */
@@ -61,7 +73,7 @@ body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-occupied,
 body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-forbidden,
 body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-enemy:not(.skill-target-ok) {
   background:
-    linear-gradient(180deg, rgba(248, 119, 119, .76), rgba(204, 58, 69, .70)) !important;
+    linear-gradient(180deg, rgba(248, 119, 119, .78), rgba(204, 58, 69, .72)) !important;
 }
 
 /* 战斗界面不再显示地图、任务、战斗、铁匠铺、商城等城市导航。 */
@@ -71,39 +83,14 @@ body.battle-immersive .bottom-nav {
   pointer-events: none !important;
 }
 
-/* 移除整块底部 HUD 背景、卡牌说明和战斗统计，只保留三个操作按钮。 */
+/* 三个操作按钮已经被移动进 battle-game-wrap，旧底部 HUD 完全移除。 */
 body.battle-immersive .battle-immersive-dock {
-  position: fixed !important;
-  inset: auto 0 0 auto !important;
-  width: 0 !important;
-  height: 0 !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  max-width: 0 !important;
-  max-height: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  overflow: visible !important;
-  z-index: 160 !important;
-  pointer-events: none !important;
-}
-
-body.battle-immersive .battle-immersive-dock .immersive-card-info,
-body.battle-immersive .battle-immersive-dock .immersive-dock-meta {
   display: none !important;
 }
 
-body.battle-immersive .battle-immersive-dock .immersive-dock-actions {
-  display: contents !important;
-}
-
-/* 三个按钮直接悬浮在战斗场地右下区域，不再占用网页底栏。 */
-body.battle-immersive .battle-fab {
-  position: fixed !important;
-  right: clamp(92px, 7.5vw, 148px) !important;
+body.battle-immersive .battle-fab.battle-field-controls {
+  position: absolute !important;
+  right: clamp(18px, 2vw, 36px) !important;
   bottom: clamp(14px, 2.2vh, 28px) !important;
   display: flex !important;
   flex-direction: row !important;
@@ -113,15 +100,15 @@ body.battle-immersive .battle-fab {
   height: auto !important;
   margin: 0 !important;
   padding: 0 !important;
-  z-index: 180 !important;
+  z-index: 220 !important;
   pointer-events: auto !important;
 }
 
-body.battle-immersive .battle-fab .fab-btn {
+body.battle-immersive .battle-fab.battle-field-controls .fab-btn {
   min-width: 72px !important;
   height: 38px !important;
   padding: 0 15px !important;
-  border: 2px solid rgba(124, 210, 230, .82) !important;
+  border: 2px solid rgba(124, 210, 230, .84) !important;
   border-radius: 9px !important;
   color: #f4ffff !important;
   font-size: 16px !important;
@@ -129,15 +116,15 @@ body.battle-immersive .battle-fab .fab-btn {
   line-height: 34px !important;
   text-align: center !important;
   background:
-    linear-gradient(180deg, rgba(34, 92, 112, .94), rgba(10, 45, 61, .95)) !important;
+    linear-gradient(180deg, rgba(34, 92, 112, .95), rgba(10, 45, 61, .96)) !important;
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,.24),
     0 3px 7px rgba(2, 20, 31, .42) !important;
   text-shadow: 0 1px 2px #000 !important;
 }
 
-body.battle-immersive .battle-fab .fab-btn:hover,
-body.battle-immersive .battle-fab .fab-btn.active {
+body.battle-immersive .battle-fab.battle-field-controls .fab-btn:hover,
+body.battle-immersive .battle-fab.battle-field-controls .fab-btn.active {
   border-color: #e5fbff !important;
   background:
     linear-gradient(180deg, rgba(65, 177, 215, .98), rgba(17, 95, 128, .98)) !important;
@@ -151,13 +138,18 @@ body.battle-immersive #settings-panel {
 }
 
 @media (max-width: 1000px), (max-height: 650px) {
-  body.battle-immersive .battle-fab {
-    right: clamp(70px, 6vw, 100px) !important;
+  body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
+  body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column {
+    width: clamp(340px, 34vw, 470px) !important;
+  }
+
+  body.battle-immersive .battle-fab.battle-field-controls {
+    right: 12px !important;
     bottom: 10px !important;
     gap: 7px !important;
   }
 
-  body.battle-immersive .battle-fab .fab-btn {
+  body.battle-immersive .battle-fab.battle-field-controls .fab-btn {
     min-width: 62px !important;
     height: 34px !important;
     padding: 0 11px !important;
