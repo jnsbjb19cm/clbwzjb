@@ -1,42 +1,33 @@
 import { BattleView } from './BattleView.js';
+import { BattleRenderer } from '../battle/BattleRenderer.js';
 import {
+  COLS,
   FIELD_H,
   FIELD_LEFT,
   FIELD_TOP,
   FIELD_W,
   GAME_H,
   GAME_W,
-  GRID_BODY_H,
   GRID_BODY_W,
   GRID_GAP,
   GRID_ORIGIN_X,
-  GRID_ORIGIN_Y,
+  LANES,
+  PLAYER_PLACE_MAX,
+  PLAYER_PLACE_MIN,
 } from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldFullscreenRepair');
-const POINTER_DRAG_THRESHOLD = 7;
+const POINTER_DRAG_THRESHOLD = 6;
 
-const NATIVE_DRAG_MASK = document.createElement('canvas');
-NATIVE_DRAG_MASK.width = 1;
-NATIVE_DRAG_MASK.height = 1;
-NATIVE_DRAG_MASK.setAttribute('aria-hidden', 'true');
-NATIVE_DRAG_MASK.style.cssText = [
-  'position:fixed',
-  'left:1px',
-  'top:1px',
-  'display:block',
-  'width:1px',
-  'height:1px',
-  'opacity:.001',
-  'pointer-events:none',
-  'z-index:2147483647',
-].join(';');
-NATIVE_DRAG_MASK.getContext('2d')?.clearRect(0, 0, 1, 1);
+/* 图2使用窄而高的矩形格，不是由横向宽度锁死的正方形。 */
+const REFERENCE_GRID_Y = 105;
+const REFERENCE_GRID_W = GRID_BODY_W;
+const REFERENCE_GRID_H = 574;
+const REFERENCE_CELL_H =
+  (REFERENCE_GRID_H - GRID_GAP * (LANES - 1)) / LANES;
 
-function ensureNativeDragMask() {
-  if (!NATIVE_DRAG_MASK.isConnected && document.body) {
-    document.body.appendChild(NATIVE_DRAG_MASK);
-  }
+function referenceCellTop(lane) {
+  return REFERENCE_GRID_Y + lane * (REFERENCE_CELL_H + GRID_GAP);
 }
 
 function installGeometry(root) {
@@ -47,9 +38,9 @@ function installGeometry(root) {
 
   game.classList.add('battlefield-fullscreen-repair', 'battlefield-reference-exact');
   game.style.setProperty('--battle-grid-x', `${GRID_ORIGIN_X}px`);
-  game.style.setProperty('--battle-grid-y', `${GRID_ORIGIN_Y}px`);
-  game.style.setProperty('--battle-grid-w', `${GRID_BODY_W}px`);
-  game.style.setProperty('--battle-grid-h', `${GRID_BODY_H}px`);
+  game.style.setProperty('--battle-grid-y', `${REFERENCE_GRID_Y}px`);
+  game.style.setProperty('--battle-grid-w', `${REFERENCE_GRID_W}px`);
+  game.style.setProperty('--battle-grid-h', `${REFERENCE_GRID_H}px`);
   game.style.setProperty('--battle-grid-gap', `${GRID_GAP}px`);
 
   wrap.dataset.logicalWidth = String(FIELD_W);
@@ -76,7 +67,6 @@ function updateFullscreenScale(root) {
 
 function moveGhostToPointer(event, root = document) {
   if (!document.body.classList.contains('battle-immersive')) return;
-
   const game = root.querySelector?.('.game-container.battlefield-fullscreen-repair')
     ?? document.querySelector('.game-container.battlefield-fullscreen-repair');
   const ghost = root.querySelector?.('#drag-ghost:not(.hidden)')
@@ -88,9 +78,38 @@ function moveGhostToPointer(event, root = document) {
 
   const logicalX = ((event.clientX - rect.left) / rect.width) * GAME_W;
   const logicalY = ((event.clientY - rect.top) / rect.height) * GAME_H;
-
   ghost.style.setProperty('left', `${logicalX}px`, 'important');
   ghost.style.setProperty('top', `${logicalY}px`, 'important');
+}
+
+function pointerToReferenceCell(event, root) {
+  const overlay = root?.querySelector?.('#place-grid-overlay');
+  if (!(overlay instanceof HTMLElement)) return { lane: -1, col: -1 };
+  const rect = overlay.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { lane: -1, col: -1 };
+
+  const rx = event.clientX - rect.left;
+  const ry = event.clientY - rect.top;
+  if (rx < 0 || ry < 0 || rx >= rect.width || ry >= rect.height) {
+    return { lane: -1, col: -1 };
+  }
+
+  return {
+    col: Math.max(0, Math.min(COLS - 1, Math.floor((rx / rect.width) * COLS))),
+    lane: Math.max(0, Math.min(LANES - 1, Math.floor((ry / rect.height) * LANES))),
+  };
+}
+
+function addZoneClasses(root) {
+  const overlay = root?.querySelector?.('#place-grid-overlay');
+  if (!overlay) return;
+  for (const cell of overlay.querySelectorAll('.place-grid-cell')) {
+    const col = Number(cell.dataset.col);
+    cell.classList.remove('zone-ally', 'zone-obstacle', 'zone-enemy');
+    if (col <= 4) cell.classList.add('zone-ally');
+    else if (col <= 6) cell.classList.add('zone-obstacle');
+    else cell.classList.add('zone-enemy');
+  }
 }
 
 function disableNativeHandDrag(root) {
@@ -104,18 +123,10 @@ function disableNativeHandDrag(root) {
   }
 }
 
-function getPointerCell(view, event) {
-  try {
-    return view.pointerToCell?.(event) ?? { lane: -1, col: -1 };
-  } catch {
-    return { lane: -1, col: -1 };
-  }
-}
-
 function startPointerDrag(view, root, state, event) {
   const entry = view.engine?.deck?.[state.handIndex];
   const card = entry?.card;
-  if (!card) return false;
+  if (!card || !view.canDragCard?.(state.handIndex)) return false;
 
   state.dragging = true;
   view.dropSucceeded = false;
@@ -126,8 +137,6 @@ function startPointerDrag(view, root, state, event) {
   view.engine.lastDeployError = '';
 
   const ghost = root.querySelector('#drag-ghost');
-  const label = root.querySelector('#drag-ghost-label');
-  if (label) label.textContent = card.name;
   view.startDragGhostAnim?.(card.spriteRes);
   ghost?.classList.remove('hidden');
 
@@ -138,6 +147,7 @@ function startPointerDrag(view, root, state, event) {
   view.renderCardInfo?.(root);
   view.renderSkillPanel?.(root);
   view.syncPlaceGridOverlay?.(root);
+  addZoneClasses(root);
   disableNativeHandDrag(root);
   moveGhostToPointer(event, root);
   document.body.classList.add('battle-pointer-dragging');
@@ -146,17 +156,22 @@ function startPointerDrag(view, root, state, event) {
 
 function updatePointerDrag(view, root, event) {
   moveGhostToPointer(event, root);
-  const { lane, col } = getPointerCell(view, event);
+  const { lane, col } = pointerToReferenceCell(event, root);
   view.renderer?.setHover(lane, col);
   view.syncPlaceGridOverlay?.(root);
+  addZoneClasses(root);
 }
 
 async function finishPointerDrag(view, root, state, event, cancelled = false) {
   if (!state.dragging) return;
 
   if (!cancelled) {
-    const { lane, col } = getPointerCell(view, event);
-    if (lane >= 0 && col >= 0) {
+    const { lane, col } = pointerToReferenceCell(event, root);
+    if (
+      lane >= 0 &&
+      col >= PLAYER_PLACE_MIN &&
+      col <= PLAYER_PLACE_MAX
+    ) {
       view.dropSucceeded = await view.tryDeployAt?.(
         root,
         lane,
@@ -172,6 +187,7 @@ async function finishPointerDrag(view, root, state, event, cancelled = false) {
   root.querySelector('#drag-ghost')?.classList.add('hidden');
   view.renderer?.setHover(-1, -1);
   view.syncPlaceGridOverlay?.(root);
+  addZoneClasses(root);
   document.body.classList.remove('battle-pointer-dragging');
 }
 
@@ -184,6 +200,11 @@ function installPointerDragging(view, root) {
 
   let state = null;
   let suppressClickUntil = 0;
+
+  const onNativeDragStart = (event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
 
   const onPointerDown = (event) => {
     if (event.button !== 0) return;
@@ -224,32 +245,26 @@ function installPointerDragging(view, root) {
     updatePointerDrag(view, root, event);
   };
 
-  const onPointerUp = async (event) => {
+  const endPointerDrag = async (event, cancelled) => {
     if (!state || event.pointerId !== state.pointerId) return;
     const finished = state;
     state = null;
-
     if (!finished.dragging) return;
+
     event.preventDefault();
     suppressClickUntil = performance.now() + 450;
-    await finishPointerDrag(view, root, finished, event, false);
+    await finishPointerDrag(view, root, finished, event, cancelled);
   };
 
-  const onPointerCancel = async (event) => {
-    if (!state || event.pointerId !== state.pointerId) return;
-    const finished = state;
-    state = null;
-    if (!finished.dragging) return;
-    suppressClickUntil = performance.now() + 450;
-    await finishPointerDrag(view, root, finished, event, true);
-  };
-
+  const onPointerUp = (event) => void endPointerDrag(event, false);
+  const onPointerCancel = (event) => void endPointerDrag(event, true);
   const onClickCapture = (event) => {
     if (performance.now() >= suppressClickUntil) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
 
+  hand.addEventListener('dragstart', onNativeDragStart, true);
   hand.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointermove', onPointerMove, { passive: false });
   window.addEventListener('pointerup', onPointerUp, { passive: false });
@@ -257,6 +272,7 @@ function installPointerDragging(view, root) {
   hand.addEventListener('click', onClickCapture, true);
 
   view.__fullscreenPointerCleanup = () => {
+    hand.removeEventListener('dragstart', onNativeDragStart, true);
     hand.removeEventListener('pointerdown', onPointerDown);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
@@ -268,7 +284,28 @@ function installPointerDragging(view, root) {
 export function installBattlefieldFullscreenRepair() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
-  ensureNativeDragMask();
+
+  /* 把五条单位行同步拉到完整574px棋盘高度。 */
+  const originalComputeUnitLayout = BattleRenderer.prototype.computeUnitLayout;
+  BattleRenderer.prototype.computeUnitLayout = function computeReferenceLayout(
+    engine,
+    unit,
+  ) {
+    const layout = originalComputeUnitLayout.call(this, engine, unit);
+    if (!layout) return layout;
+
+    const targetTop = referenceCellTop(unit.lane);
+    const targetBottom = targetTop + REFERENCE_CELL_H;
+    const shiftY = targetBottom - layout.cellBottom;
+    layout.cellTop = targetTop;
+    layout.cellBottom = targetBottom;
+    layout.cy = targetTop + REFERENCE_CELL_H / 2;
+    layout.portraitY += shiftY;
+    layout.laneFootY += shiftY;
+    layout.footY += shiftY;
+    layout.barY += shiftY;
+    return layout;
+  };
 
   BattleView.prototype.fitBattleScale = function fitBattleExactlyToViewport(root) {
     installGeometry(root);
@@ -280,12 +317,27 @@ export function installBattlefieldFullscreenRepair() {
     const result = await originalRenderBattle.call(this, root);
     installGeometry(root);
     updateFullscreenScale(root);
-    disableNativeHandDrag(root);
+    addZoneClasses(root);
+    installPointerDragging(this, root);
     requestAnimationFrame(() => {
       updateFullscreenScale(root);
       disableNativeHandDrag(root);
+      addZoneClasses(root);
     });
     return result;
+  };
+
+  const originalPointerToCell = BattleView.prototype.pointerToCell;
+  BattleView.prototype.pointerToCell = function pointerToFullHeightGrid(event, canvas) {
+    const mapped = pointerToReferenceCell(event, this.viewRoot);
+    if (mapped.lane >= 0 && mapped.col >= 0) return mapped;
+    return originalPointerToCell.call(this, event, canvas);
+  };
+
+  const originalSyncGrid = BattleView.prototype.syncPlaceGridOverlay;
+  BattleView.prototype.syncPlaceGridOverlay = function syncReferenceGrid(root) {
+    originalSyncGrid.call(this, root);
+    addZoneClasses(root);
   };
 
   const originalRenderHand = BattleView.prototype.renderHand;
@@ -295,9 +347,9 @@ export function installBattlefieldFullscreenRepair() {
     return result;
   };
 
-  const originalSyncCooldownOverlay = BattleView.prototype.syncCooldownOverlay;
+  const originalSyncCooldown = BattleView.prototype.syncCooldownOverlay;
   BattleView.prototype.syncCooldownOverlay = function syncCooldownWithoutNativeDrag(root) {
-    const result = originalSyncCooldownOverlay.call(this, root);
+    const result = originalSyncCooldown.call(this, root);
     disableNativeHandDrag(root);
     return result;
   };
@@ -307,20 +359,6 @@ export function installBattlefieldFullscreenRepair() {
     originalBindEvents.call(this, root);
     installPointerDragging(this, root);
   };
-
-  /* 旧浏览器兜底；正常情况下 pointer drag 已使 native dragstart 不再发生。 */
-  window.addEventListener('dragstart', (event) => {
-    if (!event.dataTransfer) return;
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target?.closest('#hand [data-hand-idx]')) return;
-    ensureNativeDragMask();
-    try {
-      event.dataTransfer.setDragImage(NATIVE_DRAG_MASK, 0, 0);
-      event.dataTransfer.effectAllowed = 'move';
-    } catch {
-      // ignore
-    }
-  });
 
   window.addEventListener('resize', () => {
     const page = document.querySelector('.battle-immersive-page');
@@ -336,10 +374,8 @@ export function installBattlefieldFullscreenRepair() {
     const canvas = document.querySelector('#battle-canvas');
     const hand = document.querySelector('#hand');
     const ghost = document.querySelector('#drag-ghost');
-    const draggableCards = [...document.querySelectorAll('#hand [data-hand-idx]')]
-      .filter((item) => item.draggable || item.getAttribute('draggable') === 'true');
-
     const rect = (element) => element?.getBoundingClientRect?.() ?? null;
+
     return {
       viewport: rect(viewport),
       game: rect(game),
@@ -352,16 +388,15 @@ export function installBattlefieldFullscreenRepair() {
         game: `${GAME_W}x${GAME_H}`,
         field: `${FIELD_W}x${FIELD_H}`,
         fieldOffset: `${FIELD_LEFT},${FIELD_TOP}`,
-        grid: `${GRID_BODY_W.toFixed(2)}x${GRID_BODY_H.toFixed(2)}`,
-        gridOffset: `${GRID_ORIGIN_X},${GRID_ORIGIN_Y}`,
+        grid: `${REFERENCE_GRID_W.toFixed(2)}x${REFERENCE_GRID_H.toFixed(2)}`,
+        gridOffset: `${GRID_ORIGIN_X},${REFERENCE_GRID_Y}`,
+        cellHeight: REFERENCE_CELL_H.toFixed(2),
       },
-      zones: {
-        ally: '0-4',
-        obstacle: '5-6',
-        enemy: '7-11',
-      },
-      nativeDragDisabled: draggableCards.length === 0,
-      nativeDragMaskMounted: NATIVE_DRAG_MASK.isConnected,
+      nativeHtmlDragDisabled:
+        [...(hand?.querySelectorAll?.('[data-hand-idx]') ?? [])].every(
+          (card) => card.draggable === false,
+        ),
+      zones: { ally: '0-4', obstacle: '5-6', enemy: '7-11' },
       repaired: Boolean(game),
     };
   };
