@@ -616,11 +616,9 @@ export class UnitAnimPlayer {
     const isAerialPack = !!pack.meta.flying;
     const useFullFrame = isAerialPack
       || (state === 'attacking' && FULL_FRAME_ATTACK_RES.has(resNum(unit)));
-    // 不可移动单位攻击时锚定统一边界：动作帧左右延伸不再让单位整体漂移（问题1）
-    const immovableAttack = state === 'attacking' && !unit.isMovable?.() && pack.meta.uniformBounds;
-    const drawBounds = immovableAttack
-      ? pack.meta.uniformBounds
-      : getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
+    // 攻击状态中心锚定（下方 dx 处理）：逐帧边界保留攻击动作，单位中心不漂移
+    const attackAnchor = state === 'attacking';
+    const drawBounds = getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
     if (!drawBounds) return false;
 
     const fw = pack.meta.frameW;
@@ -645,7 +643,16 @@ export class UnitAnimPlayer {
     const dh = srcH * scale;
     const stableLeft = boxX + (boxW - scaleW * scale) / 2;
     const stableTop = boxY + (boxH - scaleH * scale) / 2;
-    const dx = stableLeft + (drawBounds.left - scaleBounds.left) * scale;
+    // 攻击状态中心锚定：动作帧左右延伸保留（攻击可见），但单位中心不漂移（不晃动）
+    let dx;
+    if (attackAnchor) {
+      const sb = scaleBounds;
+      const srcW = drawBounds.right - drawBounds.left + 1;
+      const scaleW = sb.right - sb.left + 1;
+      dx = stableLeft + (scaleW - srcW) * scale / 2;
+    } else {
+      dx = stableLeft + (drawBounds.left - scaleBounds.left) * scale;
+    }
     const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
     const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
     const footPad = pack.meta.footOpaqueInset ?? 0;

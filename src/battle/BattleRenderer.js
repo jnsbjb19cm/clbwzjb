@@ -263,13 +263,13 @@ export class BattleRenderer {
   }
 
   /** 绘制弹道动画包的一帧（yidong/baoza），未加载时发起请求并返回 false */
-  drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false, alpha = 1, loop = true) {
+  drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false, alpha = 1, loop = true, slowFactor = 0.55) {
     const anim = pack?.meta?.animations?.[animKey];
     if (!anim || !anim.frames?.length) return false;
     const rate = anim.frameRate || 12;
     const dur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
-    // 弹道动画放慢到 ~55%（原版帧率高，直接播太快）；baoza 不循环（播完停末帧淡出）
-    const raw = Math.max(0, elapsed * 0.55);
+    // 弹道动画放慢（原版帧率高，直接播太快）；默认 ~55%
+    const raw = Math.max(0, elapsed * slowFactor);
     const t = loop ? (raw % dur) : Math.min(dur - 0.001, raw);
     const fi = Math.min(anim.frames.length - 1, Math.max(0, Math.floor(t * rate)));
     const frame = anim.frames[fi];
@@ -280,6 +280,8 @@ export class BattleRenderer {
     const dx = cx - ((b.left + b.right + 1) / 2) * scale;
     const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
     ctx.save();
+    // 对于命中特效（baoza）关闭图像平滑以减少放大后的模糊感
+    try { ctx.imageSmoothingEnabled = (animKey === 'baoza') ? false : true; } catch (e) {}
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     if (flipX) {
       ctx.translate(dx + frame.w * scale, dy);
@@ -918,34 +920,58 @@ export class BattleRenderer {
           const anim = pack.meta.animations.baoza;
           const rate = anim.frameRate || 12;
           const animDur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
-          const slowDur = animDur / 0.55; // 与 drawBulletAnimFrame 的 0.55x 一致
-          const alpha = fx.t >= slowDur
-            ? Math.max(0, 1 - (fx.t - slowDur) / 0.15)
-            : 1;
-          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false, alpha, false);
+          // 默认 tuning
+          let usedSlow = 0.52;
+          let drawSlow = 0.55;
+          let size = CELL_W * 1.05;
+          let alphaMul = 1;
+
+          // per-res visual tuning
+          const IMPACT_TUNING = new Map([
+            // 寒冰椰子：碎裂时贴图过重，降低 alpha
+            [17, { alpha: 0.72 }],
+            // 极·寒冰椰子：碎裂贴图更重 → 更透明
+            [54, { alpha: 0.5 }],
+            // 仙人掌：碎裂看着过糊且过长，缩小并加快（更快播放）
+            [4, { scale: 0.75, slow: 1.3, alpha: 0.9 }],
+            [25, { scale: 0.75, slow: 1.3, alpha: 0.9 }],
+            // 花生射手：略微减弱 alpha 以降低模糊感
+            [1, { alpha: 0.72 }],
+            [18, { alpha: 0.8 }],
+            // 南瓜投手：播放时间过长，加快
+            [9, { slow: 0.6 }],
+          ]);
+
+          const tune = IMPACT_TUNING.get(Number(fx.res));
+          if (tune) {
+            if (tune.scale) size *= tune.scale;
+            if (tune.slow != null) { usedSlow = tune.slow; drawSlow = tune.slow; }
+            if (tune.alpha != null) alphaMul = tune.alpha;
+          }
+
+          const slowDur = animDur / Math.max(0.0001, usedSlow);
+          const alpha = (fx.t >= slowDur
+            ? Math.max(0, 1 - (fx.t - slowDur) / 0.12)
+            : 1) * alphaMul;
+
+          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, size, fx.t, false, alpha, false, drawSlow);
           continue;
         }
         void this.requestBulletAnim(fx.res);
       }
-      if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
-        void this.requestEffectAtlas();
-        continue;
+      // 无弹道爆炸包（如近战命中）：扩散环回退，保证每次命中都有可见特效
+      {
+        const progress = Math.max(0, Math.min(1, fx.t / 0.32));
+        const radius = CELL_W * (0.14 + 0.34 * progress);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - progress) * 0.75;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = '#e8f3ff';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
       }
-      const progress = Math.max(0, Math.min(0.999, fx.t / fx.life));
-      const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
-      const fullW = frame.frameWidth ?? frame.width;
-      const fullH = frame.frameHeight ?? frame.height;
-      const scale = (CELL_W * 0.82) / Math.max(fullW, fullH, 1);
-      const drawX = cx - fullW * scale / 2 - (frame.frameX ?? 0) * scale;
-      const drawY = cy - fullH * scale / 2 - (frame.frameY ?? 0) * scale;
-      ctx.save();
-      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.8);
-      ctx.drawImage(
-        this.effectAtlasImage,
-        frame.x, frame.y, frame.width, frame.height,
-        drawX, drawY, frame.width * scale, frame.height * scale,
-      );
-      ctx.restore();
     }
   }
 }
