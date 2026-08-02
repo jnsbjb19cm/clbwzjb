@@ -1,11 +1,11 @@
 /*
- * 战斗场最终收口：冰柱贴视口最左/最右；放置格内部按状态显示；
+ * 战斗场最终收口：冰柱完整贴住视口最左/最右；放置格只按状态着色；
  * 战斗时移除城市底部导航，只保留退出、技能、放置三个按钮。
  */
 
 /*
- * 透明柱素材左右都有较宽留白。扩大承载层并继续向视口外侧移动，
- * 让真正可见的冰柱主体贴住屏幕边缘，而不是只让透明图片边界贴边。
+ * 柱子透明素材按整屏高度等比显示。素材两侧带透明留白，因此只做小幅外移；
+ * 不能再使用上一版约 -10.8vw 的偏移，否则柱身会被裁到屏幕外，只剩顶部和柱脚。
  */
 body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column,
@@ -15,9 +15,13 @@ body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-l
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-right-column {
-  width: clamp(420px, 31vw, 620px) !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: clamp(390px, 24vw, 570px) !important;
   height: 100dvh !important;
+  transform: none !important;
   background-size: auto 100% !important;
+  background-repeat: no-repeat !important;
   z-index: 46 !important;
 }
 
@@ -25,7 +29,7 @@ body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-wide > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-left-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-left-column {
-  left: clamp(-260px, -10.8vw, -165px) !important;
+  left: clamp(-118px, -4.8vw, -58px) !important;
   right: auto !important;
   background-position: left center !important;
 }
@@ -34,20 +38,73 @@ body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-wide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-ultrawide > .bg-layer-right-column,
 body.battle-immersive .battle-fullscreen-final.battle-viewport-compact > .bg-layer-right-column {
-  right: clamp(-260px, -10.8vw, -165px) !important;
+  right: clamp(-118px, -4.8vw, -58px) !important;
   left: auto !important;
   background-position: right center !important;
 }
 
-/* 普通可放置格内部完全透明，只显示黄色边框与真实冰面。 */
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-ally.place-ok {
+/*
+ * 彻底去掉旧棋盘的橙色底板。透明格必须直接透出冰面，而不是透出橙色容器。
+ * 使用更高选择器优先级覆盖 BattlefieldIceSceneFinal.css 中的 #f3a426 底色。
+ */
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair.battle-fullscreen-final-stage
+  .battle-placement-layer,
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair.battle-fullscreen-final-stage
+  #place-grid-overlay {
   background: transparent !important;
   background-color: transparent !important;
+  background-image: none !important;
 }
 
-/* 鼠标当前指向且即将放置的格子，才显示参考图中的蓝色高亮。 */
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok.place-hover {
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair.battle-fullscreen-final-stage
+  .battle-placement-layer {
+  gap: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* 所有格子先清空底色，只保留黄色边框；具体颜色只由后面的状态规则添加。 */
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell {
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow:
+    inset 0 0 0 2px #f2a12a,
+    inset 0 0 0 3px rgba(255, 226, 134, .18) !important;
+}
+
+/* 普通可放置格：内部完全透明，只显示黄色格子边框与真实冰面。 */
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.place-ok,
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.zone-ally.place-ok {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* 鼠标当前指向且即将放置的单格，才显示参考图中的蓝色高亮。 */
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.place-ok.place-hover {
   background:
     linear-gradient(180deg, rgba(183, 238, 255, .92), rgba(54, 167, 226, .86)) !important;
   box-shadow:
@@ -58,20 +115,38 @@ body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-ok.place-h
 }
 
 /* 技能目标格继续按技能状态显示；技能当前目标也使用同一蓝色。 */
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok {
-  background: rgba(78, 188, 231, .08) !important;
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.skill-target-ok {
+  background: transparent !important;
 }
 
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-ok.skill-target-hover {
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.skill-target-ok.skill-target-hover {
   background:
     linear-gradient(180deg, rgba(183, 238, 255, .92), rgba(54, 167, 226, .86)) !important;
 }
 
 /* 不可放置、敌方与已占用格保持参考图中的红色。 */
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-forbidden,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.place-occupied,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.skill-target-forbidden,
-body.battle-immersive .battle-fullscreen-final .place-grid-cell.zone-enemy:not(.skill-target-ok) {
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.place-forbidden,
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.place-occupied,
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.skill-target-forbidden,
+body.battle-immersive
+  .battle-fullscreen-final
+  .game-container.battlefield-fullscreen-repair
+  .place-grid-cell.zone-enemy:not(.skill-target-ok) {
   background:
     linear-gradient(180deg, rgba(248, 119, 119, .78), rgba(204, 58, 69, .72)) !important;
 }
@@ -140,7 +215,7 @@ body.battle-immersive #settings-panel {
 @media (max-width: 1000px), (max-height: 650px) {
   body.battle-immersive .battle-fullscreen-final > .bg-layer-left-column,
   body.battle-immersive .battle-fullscreen-final > .bg-layer-right-column {
-    width: clamp(340px, 34vw, 470px) !important;
+    width: clamp(330px, 25vw, 430px) !important;
   }
 
   body.battle-immersive .battle-fab.battle-field-controls {
