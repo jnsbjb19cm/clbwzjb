@@ -1,4 +1,12 @@
-import { GAME_H, GAME_W } from '../battle/BattleConfig.js';
+import {
+  FIELD_H,
+  FIELD_W,
+  GAME_H,
+  GAME_W,
+  GRID_BODY_H,
+  GRID_BODY_W,
+  GRID_BOX_TOP_FIELD_Y,
+} from '../battle/BattleConfig.js';
 import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleLayoutPass');
@@ -77,6 +85,36 @@ export function installBattleLayoutPass() {
     const availableHeight = Math.max(1, wrap.clientHeight - 12);
     const scale = Math.max(0.35, Math.min(availableWidth / GAME_W, availableHeight / GAME_H));
     game.style.setProperty('--battle-scale', String(scale));
+
+    // 战场画布 1:1（消除拉伸变形）：canvas 属性 = battlefield-wrap 显示尺寸，
+    // 渲染器按 fieldScale 等比放大战场网格（GRID_BODY 区域），网格 overlay 同 scale 同偏移 → 格子像素对齐、正方形、不压缩
+    const stage = root?.querySelector?.('.battlefield-wrap');
+    const canvas = root?.querySelector?.('#battle-canvas');
+    const overlay = root?.querySelector?.('#place-grid-overlay');
+    if (stage && canvas) {
+      const stageW = Math.max(1, stage.clientWidth);
+      const stageH = Math.max(1, stage.clientHeight);
+      canvas.width = stageW;
+      canvas.height = stageH;
+      const fs = Math.max(0.1, Math.min(stageW / GRID_BODY_W, stageH / GRID_BODY_H));
+      const ox = (stageW - GRID_BODY_W * fs) / 2;
+      const oy = (stageH - GRID_BODY_H * fs) / 2;
+      if (this.renderer) {
+        this.renderer.fieldScale = fs;
+        this.renderer.fieldOffsetX = ox;
+        this.renderer.fieldOffsetY = oy;
+      }
+      if (overlay) {
+        Object.assign(overlay.style, {
+          left: ox + 'px',
+          top: (oy + GRID_BOX_TOP_FIELD_Y * fs) + 'px',
+          width: GRID_BODY_W + 'px',
+          height: GRID_BODY_H + 'px',
+          transform: 'scale(' + fs + ')',
+          transformOrigin: '0 0',
+        });
+      }
+    }
   };
 
   let scheduled = false;

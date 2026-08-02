@@ -906,12 +906,16 @@ export class BattleRenderer {
     const ctx = this.ctx;
     const { width, height } = this.canvas;
     const s = this.fieldScale || 1;
-    // 战场等比放大（fieldScale 由 fitBattleScale 按 wrap/FIELD contain 计算）：
+    const ox = this.fieldOffsetX || 0;
+    const oy = this.fieldOffsetY || 0;
+    // 战场等比放大（fieldScale 由 fitBattleScale 按 wrap/GRID_BODY contain 计算）：
     // canvas 属性 = battlefield-wrap 显示尺寸（1:1 无拉伸），2D setTransform 等比放大战场，
-    // 与 place-grid 网格（同 scale）像素对齐，动画不压缩、坐标不位移。
+    // 与 place-grid 网格（同 scale 同偏移）像素对齐，动画不压缩、坐标不位移。
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    if (s !== 1) ctx.setTransform(s, 0, 0, s, 0, 0);
+    if (s !== 1 || ox !== 0 || oy !== 0) {
+      ctx.setTransform(s, 0, 0, s, ox, oy);
+    }
 
     this.ensureSprites(engine);
     this.drawDeployEffects(ctx, engine);

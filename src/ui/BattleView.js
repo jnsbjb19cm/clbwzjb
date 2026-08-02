@@ -974,15 +974,14 @@ export class BattleView {
       if (this.dragHandIndex == null || !ghost) return;
       const hoverLane = this.renderer?.hoverLane ?? -1;
       const hoverCol = this.renderer?.hoverCol ?? -1;
-      const canvasEl = root.querySelector('#battle-canvas');
-      if (canvasEl && hoverLane >= 0 && hoverCol >= 0) {
-        // 按 canvas 实际显示矩形映射战场坐标（与渲染器 fieldScale 缩放一致），
-        // 避免与 game-container 缩放不一致导致卡牌幽灵出现在错误位置
-        const cr = canvasEl.getBoundingClientRect();
-        const cx = FIELD_LEFT + cellCenterX(hoverCol);
-        const cy = FIELD_TOP + cellCenterY(hoverLane);
-        ghost.style.left = `${cr.left + (cx / FIELD_W) * cr.width}px`;
-        ghost.style.top = `${cr.top + (cy / FIELD_H) * cr.height}px`;
+      const overlay = root.querySelector('#place-grid-overlay');
+      const target = overlay && !overlay.classList.contains('hidden') ? overlay : root.querySelector('#battle-canvas');
+      if (target && hoverLane >= 0 && hoverCol >= 0) {
+        // 按网格 overlay 实际显示矩形映射格位（与 grid-v2 pointerToCell 一致），
+        // 卡牌幽灵跟随目标格中心，不再错位
+        const tr = target.getBoundingClientRect();
+        ghost.style.left = `${tr.left + ((hoverCol + 0.5) / COLS) * tr.width}px`;
+        ghost.style.top = `${tr.top + ((hoverLane + 0.5) / LANES) * tr.height}px`;
       } else {
         ghost.style.left = `${e.clientX}px`;
         ghost.style.top = `${e.clientY}px`;

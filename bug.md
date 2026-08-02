@@ -78,3 +78,12 @@
 
 ### 22. 战场格子错位 + 图像过小（等比缩放重构）
 - **修改**：`src/ui/BattleView.js` `fitBattleScale`（canvas 属性 = battlefield-wrap 显示尺寸 1:1 无拉伸；网格 place-grid-overlay 同尺寸 + `transform: scale(s)`；渲染器 `fieldScale`）；`src/battle/BattleRenderer.js` `draw()`（2D `setTransform(fieldScale)` 等比放大战场）；`pointerToCell`（按 fieldScale 反推格子，点击/悬停与实际战场一致）
+
+## 2026-08-02（第六轮：实测定位并修复布局系统竞争）
+
+### 23. 战场格子错位 + 图像过小/动画压缩（真根因：布局系统竞争）
+- **根因**：`BattleLayoutPass.js` monkey-patch 覆盖 `BattleView.prototype.fitBattleScale`（我的修改无效）；`BattlefieldGridRebuild.js`（grid-v2）用 CSS grid 12×5 填满 battlefield-wrap（格子非正方形）+ canvas 978×702 被 CSS 100% 拉伸到 wrap（非等比）→ 压缩、错位
+- **修改**（实测验证 canvas=wrap 尺寸、overlay=977×405 scale 1.047 生效）：
+  - `src/ui/BattleLayoutPass.js` `fitBattleScale`：canvas 属性 = battlefield-wrap 显示尺寸（1:1 无拉伸）；`renderer.fieldScale/fieldOffsetX/Y` 等比 contain（按 GRID_BODY 977×405）；place-grid-overlay 同 scale 同偏移（左=ox，顶=oy+81*fs，977×405，transform scale）
+  - `src/battle/BattleRenderer.js` `draw()`：`setTransform(fs,0,0,fs,ox,oy)` 等比放大战场
+  - `src/ui/BattleView.js` `dragover`：#drag-ghost 按 place-grid-overlay 网格矩形映射格位（与 grid-v2 pointerToCell 一致）
