@@ -1,0 +1,88 @@
+/* 城市功能导航只属于大厅，并固定到大厅右下角。 */
+body:not(.main-city-nav-active) .bottom-nav {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+body.main-city-nav-active .bottom-nav.main-city-corner-nav {
+  position: fixed !important;
+  left: auto !important;
+  right: clamp(14px, 1.8vw, 30px) !important;
+  top: auto !important;
+  bottom: clamp(14px, 2vh, 26px) !important;
+  width: clamp(430px, 34vw, 620px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(72px, 1fr)) !important;
+  grid-auto-rows: 38px !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 9px !important;
+  box-sizing: border-box !important;
+  z-index: 240 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  border: 1px solid rgba(111, 194, 218, .50) !important;
+  border-radius: 12px !important;
+  background:
+    linear-gradient(180deg, rgba(14, 49, 61, .82), rgba(4, 24, 34, .92)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    0 6px 18px rgba(0, 14, 24, .38) !important;
+  backdrop-filter: blur(3px) !important;
+}
+
+body.main-city-nav-active .bottom-nav.main-city-corner-nav .bottom-nav-btn {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 38px !important;
+  min-height: 38px !important;
+  margin: 0 !important;
+  padding: 0 9px !important;
+  border: 1px solid rgba(130, 210, 226, .50) !important;
+  border-radius: 8px !important;
+  color: #eaffff !important;
+  background:
+    linear-gradient(180deg, rgba(34, 91, 105, .88), rgba(12, 48, 61, .92)) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 36px !important;
+  text-align: center !important;
+  text-shadow: 0 1px 2px #000 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12) !important;
+}
+
+body.main-city-nav-active .bottom-nav.main-city-corner-nav .bottom-nav-btn:hover,
+body.main-city-nav-active .bottom-nav.main-city-corner-nav .bottom-nav-btn.active {
+  border-color: rgba(224, 251, 255, .92) !important;
+  color: #ffffff !important;
+  background:
+    linear-gradient(180deg, rgba(72, 171, 193, .96), rgba(22, 96, 119, .96)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.24),
+    0 0 10px rgba(74, 199, 232, .40) !important;
+}
+
+@media (max-width: 900px), (max-height: 650px) {
+  body.main-city-nav-active .bottom-nav.main-city-corner-nav {
+    right: 10px !important;
+    bottom: 10px !important;
+    width: min(94vw, 520px) !important;
+    grid-auto-rows: 34px !important;
+    gap: 5px !important;
+    padding: 7px !important;
+  }
+
+  body.main-city-nav-active .bottom-nav.main-city-corner-nav .bottom-nav-btn {
+    height: 34px !important;
+    min-height: 34px !important;
+    padding: 0 6px !important;
+    font-size: 12px !important;
+    line-height: 32px !important;
+  }
+}
