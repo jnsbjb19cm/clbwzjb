@@ -36,6 +36,9 @@ export function resolveSkillResourceId(skillId) {
   return SKILL_RESOURCE_ID[id] ?? id;
 }
 
+export const SKILL_PLAYBACK_RATE = 0.72;
+
 export function getSkillAnimationDuration(skillId, fallback = 0.9) {
-  return SKILL_ANIMATION_DURATION[resolveSkillResourceId(skillId)] ?? fallback;
+  const sourceDuration = SKILL_ANIMATION_DURATION[resolveSkillResourceId(skillId)] ?? fallback;
+  return sourceDuration / SKILL_PLAYBACK_RATE;
 }

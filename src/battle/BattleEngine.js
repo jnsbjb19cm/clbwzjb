@@ -83,6 +83,8 @@ export class BattleEngine {
     this.floats = [];
     this.deployEffects = [];
     this.skillFx = [];
+    // 兼容既有动画回归与调试接口；两者始终指向同一特效队列。
+    this.skillEffects = this.skillFx;
     this.impactFx = [];
     this.deck = this.buildDeck(deckSlotIndices);
     this.selectedHandIndex = null;
@@ -485,7 +487,9 @@ export class BattleEngine {
     const best = this.pickPriorityTarget(unit, this.getEnemiesInLane(unit, unit.lane));
     if (best) return best;
 
-    if (canUnitHitBase(unit)) {
+    // 可移动卡牌必须抵达敌方最后一格（attackingBase）才能攻击基地；
+    // 不可移动卡牌（射手/防御）可依据射程命中基地。
+    if (canUnitHitBase(unit) && !unit.isMovable?.()) {
       const baseFrac = unit.getBaseFracCol();
       return {
         _isBase: true,
@@ -637,6 +641,16 @@ export class BattleEngine {
       this.fireProjectile(unit, target, dmg, { trajectory: traj, targetUid: target.uid });
     } else {
       unitAnimPlayer.triggerAttack(unit, this);
+      // 首次攻击特殊动画并击晕（烘焙了 secondAttackStatus 的单位，如飞鞋怪）
+      if (!unit._firstAttackDone && unitAnimPlayer.hasAnimState(unit.res, 'secondAttackStatus')) {
+        unit._firstAttackDone = true;
+        const dur = unitAnimPlayer.animDurationOf(unit.res, 'secondAttackStatus', 0.85);
+        unitAnimPlayer.triggerState(unit, this, 'secondAttackStatus', dur);
+        if (target.alive) {
+          target.stunnedUntil = Math.max(target.stunnedUntil ?? 0, this.time + 1.5);
+          this.pushLog(`【${unit.name}】首次攻击击晕 ${target.name}`);
+        }
+      }
       target.takeDamage(dmg, this.time);
       this.spawnFloat(target.lane, target.col, -dmg);
       if (!target.alive) {
@@ -665,7 +679,7 @@ export class BattleEngine {
       let target;
       if (best) {
         target = best;
-      } else if (canUnitHitBase(unit)) {
+      } else if (canUnitHitBase(unit) && !unit.isMovable?.()) {
         target = {
           _isBase: true,
           lane: tr,
@@ -736,22 +750,25 @@ export class BattleEngine {
       if (p.done) continue;
       const prevX = p.x;
       p.update(dt);
-      // 直线子弹飞行途中逐格碰撞：命中路径上第一个敌方单位，避免错误穿透
-      if (!p.done && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase) {
+      // 即使本帧已经飞到终点，也必须先做整段扫掠碰撞；否则大 dt 会直接越过目标。
+      if (p.launched && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase) {
         const dir = p.owner === 'player' ? 1 : -1;
         const lo = Math.min(prevX, p.x);
         const hi = Math.max(prevX, p.x);
-        for (const u of this.units) {
-          if (u.team === p.owner || !u.alive || u.isLowTarget?.()) continue;
-          if (Math.abs(u.lane - p.lane) > 0.01) continue;
-          const front = dir > 0 ? u.col - 0.5 : u.col + 0.5;
-          if (hi >= front && lo <= front && (p.x - prevX) * dir >= 0) {
-            p.x = front;
-            p.resolveCol = front;
-            p.collidedUnit = u;
-            p.done = true;
-            break;
-          }
+        const collision = this.units
+          .filter((u) => {
+            if (u.team === p.owner || !u.alive || u.isLowTarget?.()) return false;
+            if (Math.abs(u.lane - p.lane) > 0.01) return false;
+            const front = dir > 0 ? u.col - 0.5 : u.col + 0.5;
+            return hi + 1e-6 >= front && lo - 1e-6 <= front && (p.x - prevX) * dir >= 0;
+          })
+          .map((unit) => ({ unit, front: dir > 0 ? unit.col - 0.5 : unit.col + 0.5 }))
+          .sort((a, b) => dir > 0 ? a.front - b.front : b.front - a.front)[0];
+        if (collision) {
+          p.x = collision.front;
+          p.resolveCol = collision.front;
+          p.collidedUnit = collision.unit;
+          p.done = true;
         }
       }
       if (p.done) resolveProjectileHit(p, this);
@@ -870,14 +887,16 @@ export class BattleEngine {
   }
 
   /** 技能释放特效（由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制） */
-  pushSkillEffect(kind, target, radius, skillId, duration) {
-    if (!target || target.lane == null || target.col == null) return;
+  pushSkillEffect(kind, target, radius, skillId, duration, loop = false) {
+    const fullScreen = !target || target.lane == null || target.col == null;
     this.skillFx.push({
       kind,
-      lane: target.lane,
-      col: target.col,
+      lane: fullScreen ? Math.floor(LANES / 2) : target.lane,
+      col: fullScreen ? Math.floor(COLS / 2) : target.col,
       radius: Number(radius) || 0,
       skillId,
+      fullScreen,
+      loop: loop === true,
       t: 0,
       duration: Math.max(0.2, Number(duration) || 0.9),
     });
@@ -897,6 +916,7 @@ export class BattleEngine {
   updateFx(dt) {
     for (const fx of this.skillFx) fx.t += dt;
     this.skillFx = this.skillFx.filter((fx) => fx.t < fx.duration);
+    this.skillEffects = this.skillFx;
     for (const fx of this.impactFx) fx.t += dt;
     this.impactFx = this.impactFx.filter((fx) => fx.t < fx.life);
   }

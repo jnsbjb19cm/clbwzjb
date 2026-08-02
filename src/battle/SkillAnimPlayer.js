@@ -1,6 +1,8 @@
 import { resolveSkillResourceId } from './SkillAnimationConfig.js';
 
-const SKILL_ANIM_CACHE_BUST = '20260729b';
+const SKILL_ANIM_CACHE_BUST = '20260801-animation-sync';
+// 技能骨骼需要看清完整过程；仅改变播放速度，不改变技能结算数值。
+const SKILL_PLAYBACK_RATE = 0.72;
 
 class SkillAnimPlayer {
   constructor() {
@@ -13,7 +15,9 @@ class SkillAnimPlayer {
     if (this.packs.has(id)) return Promise.resolve(this.packs.get(id));
     if (this.loading.has(id)) return this.loading.get(id);
     const pending = Promise.all([
-      fetch(`/sprites/skill_anim/${id}.json?v=${SKILL_ANIM_CACHE_BUST}`).then((response) => response.ok ? response.json() : null),
+      fetch(`/sprites/skill_anim/${id}.json?v=${SKILL_ANIM_CACHE_BUST}`)
+        .then((response) => response.ok ? response.json().catch(() => null) : null)
+        .catch(() => null),
       new Promise((resolve) => {
         const image = new Image();
         image.onload = () => resolve(image);
@@ -45,7 +49,8 @@ class SkillAnimPlayer {
     const frames = meta.frames ?? [];
     if (!frames.length) return false;
     const duration = Math.max(0.001, Number(meta.duration) || frames.length / (meta.frameRate || 12));
-    const animationTime = loop ? Math.max(0, elapsed) % duration : Math.max(0, elapsed);
+    const playbackElapsed = Math.max(0, elapsed) * SKILL_PLAYBACK_RATE;
+    const animationTime = loop ? playbackElapsed % duration : playbackElapsed;
     const frameIndex = Math.min(
       frames.length - 1,
       Math.max(0, Math.floor(animationTime * (meta.frameRate || 12))),
@@ -93,7 +98,8 @@ class SkillAnimPlayer {
       0.001,
       Number(meta.duration) || frames.length / (meta.frameRate || 12),
     );
-    const animationTime = loop ? Math.max(0, elapsed) % duration : Math.max(0, elapsed);
+    const playbackElapsed = Math.max(0, elapsed) * SKILL_PLAYBACK_RATE;
+    const animationTime = loop ? playbackElapsed % duration : playbackElapsed;
     const frameIndex = Math.min(
       frames.length - 1,
       Math.max(0, Math.floor(animationTime * (meta.frameRate || 12))),

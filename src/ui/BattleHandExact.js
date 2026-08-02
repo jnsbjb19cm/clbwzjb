@@ -52,14 +52,15 @@ function renderCardSlot(view, entry, handIndex) {
   const stars = Number(instance?.star ?? instance?.strengthLv ?? 0);
   const craftQuality = resolveCraftQuality(craftQualityId);
   const label = formatCraftCardName(craftQualityId, card.name);
-  const qualityBg = getCardQualityBgPart(card.quality);
+  const cardGrade = Math.min(6, Math.max(1, Number(card.quality) || 1));
+  const qualityBg = getCardQualityBgPart(cardGrade);
   const starPart = getStrengthStarPart(stars);
   const costIcon = usesFoodCost(card) ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun;
   const functionMeta = resolveFunctionPart(card);
 
   return `
     <button type="button"
-      class="deck-slot battle-hand-card filled${selected ? ' selected' : ''}${canDrag ? '' : ' unavailable'}"
+      class="deck-slot battle-hand-card filled card-grade-${cardGrade}${selected ? ' selected' : ''}${canDrag ? '' : ' unavailable'}"
       data-hand-idx="${handIndex}"
       draggable="${canDrag}"
       style="--quality:${craftQuality.color}"

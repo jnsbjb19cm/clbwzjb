@@ -22,6 +22,7 @@ import {
 import { SpriteAtlas, calcFootAnchor } from '../core/SpriteAtlas.js';
 import { isEffectivelyFlying, unitAnimPlayer } from './UnitAnimPlayer.js';
 import { skillAnimPlayer } from './SkillAnimPlayer.js';
+import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
 import {
   backColPortraitShiftX,
   CARD_FACE_OVERLAY,
@@ -37,6 +38,20 @@ import {
 } from './unitDisplayTuning.js';
 
 const CACTUS_BULLET_RES = new Set([4, 25]);
+const IMPACT_FRAMES = effectAtlas.sprites
+  .filter((sprite) => sprite.name.startsWith('ball-flicker'))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const FULL_SCREEN_SKILL_KINDS = new Set([
+  'damage_all_enemies',
+  'freeze_all_enemies',
+  'heal_all_allies',
+  'invuln_all_allies',
+  'buff_atk_allies',
+  'sacred_revival',
+  'fatal_curse',
+  'thunderstorm',
+  'firebird',
+]);
 
 const PART_SPRITES = [
   'single_star_0',
@@ -68,18 +83,18 @@ function getHaloColor(craftQuality) {
 
 function getUnitDrawScale(lane, res) {
   const n = resNum(res);
-  if (n === 57) return UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE_57;
-  if (LARGE_UNIT_RES.has(n)) return UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE;
-  const resBoost = RES_DRAW_SCALE[n] ?? 1;
-  return UNIT_DRAW_SCALE * resBoost;
+  let base;
+  if (n === 57) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE_57;
+  else if (LARGE_UNIT_RES.has(n)) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE;
+  else base = UNIT_DRAW_SCALE * (RES_DRAW_SCALE[n] ?? 1);
+  // 第一行（顶部）：缩小画幅避免高单位（火龙等）头顶被画布裁掉
+  if (lane === 0) base *= 0.82;
+  return base;
 }
 
-/** 近战攻击时与目标留出半格间隙，避免贴脸重叠 */
-function getUnitRenderCol(unit, engine) {
-  if (unit.isRanged?.()) return unit.col;
-  if (!unit._attackAnimUntil || engine.time >= unit._attackAnimUntil) return unit.col;
-  const dir = unit.team === 'player' ? -1 : 1;
-  return unit.col + dir * 0.22;
+/** 攻击位移只由 XML 骨骼帧表现；渲染坐标不得额外推拉，否则动作结束会弹回。 */
+function getUnitRenderCol(unit) {
+  return unit.col;
 }
 
 /** 单色径向渐变椭圆（静态 qualityLightCircle，不叠星芒/溅射） */
@@ -175,8 +190,36 @@ export class BattleRenderer {
     this.partsCache = new Map();
     this.loadingRes = new Set();
     this.loadingBullets = new Set();
+    this.effectAtlasImage = null;
+    this.effectAtlasLoading = null;
+    this.vertigoPack = null;
+    this.vertigoLoading = null;
     this.hoverLane = -1;
     this.hoverCol = -1;
+  }
+
+  /** 加载全局眩晕动画包（vertigo 晕云） */
+  requestVertigo() {
+    if (this.vertigoPack) return Promise.resolve(this.vertigoPack);
+    if (this.vertigoLoading) return this.vertigoLoading;
+    const bust = 'vertigo-20260802';
+    this.vertigoLoading = Promise.all([
+      fetch(`/sprites/unit_anim/vertigo.json?v=${bust}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      new Promise((resolve) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => resolve(null);
+        image.src = `/sprites/unit_anim/vertigo.png?v=${bust}`;
+      }),
+    ]).then(([meta, sheet]) => {
+      const pack = meta && sheet ? { meta, sheet } : null;
+      this.vertigoPack = pack;
+      this.vertigoLoading = null;
+      return pack;
+    });
+    return this.vertigoLoading;
   }
 
   setHover(lane, col) {
@@ -204,6 +247,25 @@ export class BattleRenderer {
     });
   }
 
+  requestEffectAtlas() {
+    if (this.effectAtlasImage) return Promise.resolve(this.effectAtlasImage);
+    if (this.effectAtlasLoading) return this.effectAtlasLoading;
+    this.effectAtlasLoading = new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        this.effectAtlasImage = image;
+        this.effectAtlasLoading = null;
+        resolve(image);
+      };
+      image.onerror = () => {
+        this.effectAtlasLoading = null;
+        resolve(null);
+      };
+      image.src = '/atlas/effect.png?v=20260801';
+    });
+    return this.effectAtlasLoading;
+  }
+
   ensureSprites(engine) {
     const resSet = engine.getBattleSpriteRes();
     for (const res of resSet) {
@@ -227,6 +289,10 @@ export class BattleRenderer {
     const resSet = engine.getBattleSpriteRes();
     await this.preloadParts();
     await unitAnimPlayer.preload(resSet);
+    await Promise.all([
+      this.requestEffectAtlas(),
+      skillAnimPlayer.preload((engine.skillLoadout ?? []).filter(Boolean)),
+    ]);
     if (!this.bulletCache.has('default')) {
       const defaultBullet = await SpriteAtlas.loadBullet('default');
       this.bulletCache.set('default', defaultBullet);
@@ -375,7 +441,7 @@ export class BattleRenderer {
     );
   }
 
-  drawUnitUi(ctx, unit, layout) {
+  drawUnitUi(ctx, unit, layout, engine) {
     if (layout.isDying) return;
     const {
       cellTop, portraitX, portraitW, cx, footY, circleSize, barW, barX, barY,
@@ -387,6 +453,100 @@ export class BattleRenderer {
     ctx.fillRect(barX, barY, barW, 5);
     ctx.fillStyle = unit.team === 'player' ? '#4ade80' : '#f87171';
     ctx.fillRect(barX, barY, barW * hpPct, 5);
+
+    if (engine) this.drawStatusEffects(ctx, unit, engine, layout);
+  }
+
+  /** 状态特效：冰冻/减速/眩晕/中毒（问题5 + 问题7 视觉侧） */
+  drawStatusEffects(ctx, unit, engine, layout) {
+    const { cellTop, cx, footY, circleSize } = layout;
+    const now = engine.time;
+    const frozen = unit.frozenUntil && now < unit.frozenUntil;
+    const stunned = unit.stunnedUntil && now < unit.stunnedUntil;
+    const slowed = unit.slowedUntil && now < unit.slowedUntil;
+    const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
+
+    if (frozen) {
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = '#7fd4ff';
+      ctx.beginPath();
+      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#eaf8ff';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('❄', cx, cellTop + 16);
+    } else if (slowed) {
+      ctx.save();
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = '#9fb8c8';
+      ctx.beginPath();
+      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#cfe3ee';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('❄', cx, cellTop + 16);
+    }
+
+    if (stunned) {
+      const pack = this.vertigoPack;
+      if (pack) {
+        const anim = pack.meta.animations.default;
+        const frames = anim.frames ?? [];
+        if (frames.length) {
+          const rate = anim.frameRate || 12;
+          const dur = Math.max(0.001, Number(anim.duration) || frames.length / rate);
+          const t = engine.time % dur;
+          const fi = Math.min(frames.length - 1, Math.max(0, Math.floor(t * rate)));
+          const frame = frames[fi];
+          const b = frame.bounds;
+          const cloudW = b.right - b.left + 1;
+          const cloudH = b.bottom - b.top + 1;
+          const scale = (circleSize * 1.9) / Math.max(cloudW, cloudH, 1);
+          const dx = cx - ((b.left + b.right + 1) / 2) * scale;
+          const dy = cellTop + 6 - ((b.top + b.bottom + 1) / 2) * scale;
+          ctx.save();
+          ctx.globalAlpha = 0.95;
+          ctx.drawImage(
+            pack.sheet,
+            frame.x, frame.y, frame.w, frame.h,
+            dx, dy, frame.w * scale, frame.h * scale,
+          );
+          ctx.restore();
+        }
+      } else {
+        void this.requestVertigo();
+        ctx.save();
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = '#ffd94d';
+        ctx.beginPath();
+        ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#ffe27a';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💫', cx, cellTop + 16);
+      }
+    }
+
+    if (poisoned) {
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#7fe06a';
+      ctx.beginPath();
+      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#b6f2a0';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('☠', cx, cellTop + 16);
+    }
   }
 
   drawUnits(ctx, engine) {
@@ -441,7 +601,7 @@ export class BattleRenderer {
     }
     for (const unit of alive) {
       const layout = layouts.get(unit);
-      if (layout) this.drawUnitUi(ctx, unit, layout);
+      if (layout) this.drawUnitUi(ctx, unit, layout, engine);
     }
     for (const unit of alive) {
       const layout = layouts.get(unit);
@@ -543,39 +703,49 @@ export class BattleRenderer {
     }
   }
 
-  /** 技能释放动画（skill_anim 图集，skillAnimPlayer 绘制） */
+  /** 技能释放动画：单格技能按格绘制，全体技能按完整战场覆盖绘制。 */
   drawSkillFx(ctx, engine) {
-    for (const fx of engine.skillFx) {
+    for (const fx of engine.skillFx ?? engine.skillEffects ?? []) {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
       const remain = 1 - fx.t / fx.duration;
       const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain * 4);
-      const size = CELL_W * (fx.radius > 0.1 ? 1.9 : 1.35);
-      skillAnimPlayer.draw(ctx, fx.skillId, cx, cy, size, fx.t, alpha, false);
+      const fullScreen = fx.fullScreen || FULL_SCREEN_SKILL_KINDS.has(fx.kind);
+      if (fullScreen) {
+        skillAnimPlayer.drawCover(
+          ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
+          alpha * 0.92, fx.loop === true,
+        );
+        continue;
+      }
+      const size = CELL_W * Math.max(1.35, 1.35 + fx.radius * 1.35);
+      skillAnimPlayer.draw(ctx, fx.skillId, cx, cy, size, fx.t, alpha, fx.loop === true);
     }
   }
 
-  /** 子弹命中特效：命中点扩散闪光 */
+  /** 子弹命中特效：使用原版 effect.png 的 ball-flicker 序列。 */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
-      const p = fx.t / fx.life;
+      if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
+        void this.requestEffectAtlas();
+        continue;
+      }
+      const progress = Math.max(0, Math.min(0.999, fx.t / fx.life));
+      const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
-      const radius = CELL_W * (0.12 + 0.42 * p);
-      const alpha = Math.max(0, 1 - p);
-      const color = fx.amount >= 0 ? '255, 214, 90' : '255, 96, 96';
+      const fullW = frame.frameWidth ?? frame.width;
+      const fullH = frame.frameHeight ?? frame.height;
+      const scale = (CELL_W * 0.82) / Math.max(fullW, fullH, 1);
+      const drawX = cx - fullW * scale / 2 - (frame.frameX ?? 0) * scale;
+      const drawY = cy - fullH * scale / 2 - (frame.frameY ?? 0) * scale;
       ctx.save();
-      ctx.globalAlpha *= alpha;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(${color}, 0.9)`;
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.globalAlpha *= 0.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius * 0.55, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${color}, 0.55)`;
-      ctx.fill();
+      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.8);
+      ctx.drawImage(
+        this.effectAtlasImage,
+        frame.x, frame.y, frame.width, frame.height,
+        drawX, drawY, frame.width * scale, frame.height * scale,
+      );
       ctx.restore();
     }
   }

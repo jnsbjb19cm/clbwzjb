@@ -55,8 +55,8 @@ body.battle-immersive #hand.transparent-battle-hand .slot-face {
 }
 
 body.battle-immersive #hand.transparent-battle-hand .slot-bg {
-  opacity: .25 !important;
-  filter: saturate(.72) brightness(.92) !important;
+  opacity: 1 !important;
+  filter: none !important;
 }
 
 body.battle-immersive #hand.transparent-battle-hand .slot-portrait {
@@ -68,13 +68,40 @@ body.battle-immersive #hand.transparent-battle-hand .slot-portrait {
 }
 
 body.battle-immersive #hand.transparent-battle-hand .slot-stars {
-  left: 4px !important;
-  top: 1px !important;
-  width: calc(100% - 8px) !important;
-  height: 11px !important;
+  left: 3px !important;
+  top: 2px !important;
+  width: auto !important;
+  height: 10px !important;
+  max-width: calc(100% - 6px) !important;
   object-fit: contain !important;
   object-position: left top !important;
   z-index: 9 !important;
+}
+
+body.battle-immersive #hand.transparent-battle-hand .slot-cd-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  z-index: 12;
+  border-top: 1px solid rgba(175, 229, 255, .7);
+  background: linear-gradient(180deg, rgba(50, 145, 196, .54), rgba(5, 20, 31, .9));
+  transition: height .06s linear;
+  pointer-events: none;
+}
+
+body.battle-immersive #hand.transparent-battle-hand .slot-cd {
+  position: absolute;
+  inset: 0;
+  z-index: 13;
+  display: grid;
+  place-items: center;
+  color: #fff4a7;
+  font-size: 21px;
+  font-weight: 900;
+  text-shadow: 0 2px 2px #000, 0 0 4px #000;
+  pointer-events: none;
 }
 
 body.battle-immersive #hand.transparent-battle-hand .slot-meta {
@@ -121,6 +148,17 @@ body.battle-immersive #hand.transparent-battle-hand .slot-function img {
 
 body.battle-immersive #hand.transparent-battle-hand .slot-level {
   display: none !important;
+}
+
+body.battle-immersive #hand.transparent-battle-hand .card-grade-1 { --card-grade-color: #7a7a7a; }
+body.battle-immersive #hand.transparent-battle-hand .card-grade-2 { --card-grade-color: #42a85a; }
+body.battle-immersive #hand.transparent-battle-hand .card-grade-3 { --card-grade-color: #328bd1; }
+body.battle-immersive #hand.transparent-battle-hand .card-grade-4 { --card-grade-color: #9b4dcc; }
+body.battle-immersive #hand.transparent-battle-hand .card-grade-5 { --card-grade-color: #e4b232; }
+body.battle-immersive #hand.transparent-battle-hand .card-grade-6 { --card-grade-color: #d54a3d; }
+
+body.battle-immersive #hand.transparent-battle-hand .deck-slot.filled {
+  border-color: color-mix(in srgb, var(--card-grade-color) 78%, #e9f7ff) !important;
 }
 
 body.battle-immersive #hand.transparent-battle-hand .deck-slot.selected {

@@ -363,6 +363,71 @@ async function bakeRes(res, armatureRaw, atlasPath, sprites, armByName, viewType
   return meta;
 }
 
+/** 烘焙全局眩晕动画（vertigo 骨架，6 帧晕云），输出 vertigo.png/json */
+async function bakeVertigoArmature(atlasPath, sprites, armByName) {
+  const armRaw = armByName.get('vertigo');
+  if (!armRaw) {
+    console.warn('  vertigo 骨架缺失，跳过眩晕动画');
+    return;
+  }
+  const arm = parseArmature(armRaw, 'vertigo');
+  const displayNames = collectAllDisplayNames(arm, armByName);
+  const spriteMap = await buildSpriteMap(atlasPath, sprites, displayNames);
+  if (spriteMap.size < 1) {
+    console.warn('  vertigo 无可用贴图');
+    return;
+  }
+  const canvasSize = 200;
+  const anchorY = 0.5;
+  const animDef = arm.animations?.default;
+  const frameIdxs = bakeAnimationFrames(arm, 'default', spriteMap, 1);
+  const frames = [];
+  for (const fi of frameIdxs) {
+    const canvas = createCanvas(canvasSize, canvasSize);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvasSize, canvasSize);
+    ctx.save();
+    ctx.translate(canvasSize / 2, canvasSize * anchorY);
+    renderFrame(ctx, arm, 'default', fi, spriteMap, {
+      armByName,
+      armName: 'vertigo',
+      skipShadow: true,
+      skipBullet: true,
+    });
+    ctx.restore();
+    const buf = await chromaFrameBuffer(canvas.toBuffer('image/png'));
+    const bounds = await measurePngBounds(buf);
+    if (!bounds || bounds.opaque < 40) continue;
+    frames.push({ buf, bounds });
+  }
+  if (!frames.length) return;
+  const sheet = createCanvas(canvasSize, canvasSize * frames.length);
+  const sctx = sheet.getContext('2d');
+  const rects = [];
+  for (let i = 0; i < frames.length; i++) {
+    const img = await loadImage(frames[i].buf);
+    const y = i * canvasSize;
+    sctx.drawImage(img, 0, y, canvasSize, canvasSize);
+    rects.push({ x: 0, y, w: canvasSize, h: canvasSize, bounds: frames[i].bounds });
+  }
+  const meta = {
+    res: 'vertigo',
+    frameW: canvasSize,
+    frameH: canvasSize,
+    uniformBounds: padBounds(frames[0].bounds, 6, canvasSize, canvasSize),
+    animations: {
+      default: {
+        frameRate: Math.max(4, FRAME_RATE * (animDef?.scale ?? 1)),
+        frames: rects,
+        loop: true,
+      },
+    },
+  };
+  fs.writeFileSync(path.join(OUT_DIR, 'vertigo.png'), sheet.toBuffer('image/png'));
+  fs.writeFileSync(path.join(OUT_DIR, 'vertigo.json'), JSON.stringify(meta, null, 2));
+  console.log('  baked vertigo（眩晕动画）');
+}
+
 async function main() {
   const atlasPath = imagePath('soldier');
   if (!atlasPath) {
@@ -399,8 +464,14 @@ async function main() {
 
   const onlyRes = process.argv.slice(2).map(Number).filter(Number.isFinite);
   const partial = onlyRes.length > 0;
+  const vertigoOnly = process.argv.includes('--vertigo-only');
+
+  if (vertigoOnly) {
+    console.log('  --vertigo-only：仅烘焙全局眩晕动画，跳过单位动画');
+  }
 
   for (const res of [...resSet].sort((a, b) => a - b)) {
+    if (vertigoOnly) break;
     if (onlyRes.length && !onlyRes.includes(res)) continue;
     if (shouldSkipAnimBake(soldierAtlas.sprites, res)) {
       manifest.skippedAnim.push(res);
@@ -447,16 +518,21 @@ async function main() {
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
-  const rebaked = partial ? onlyRes.length : manifest.baked.length;
-  console.log(`  单位动画 ${manifest.baked.length}（本次重烘焙 ${rebaked}）-> assets/sprites/unit_anim/`);
-  if (manifest.skippedAnim.length) {
-    console.log(
-      `  无效动画跳过 ${manifest.skippedAnim.length} 个: ${manifest.skippedAnim.slice(0, 12).join(', ')}${manifest.skippedAnim.length > 12 ? '…' : ''}`,
-    );
+  if (!vertigoOnly) {
+    const rebaked = partial ? onlyRes.length : manifest.baked.length;
+    console.log(`  单位动画 ${manifest.baked.length}（本次重烘焙 ${rebaked}）-> assets/sprites/unit_anim/`);
+    if (manifest.skippedAnim.length) {
+      console.log(
+        `  无效动画跳过 ${manifest.skippedAnim.length} 个: ${manifest.skippedAnim.slice(0, 12).join(', ')}${manifest.skippedAnim.length > 12 ? '…' : ''}`,
+      );
+    }
+    if (manifest.missing.length) {
+      console.log(`  无骨骼/烘焙失败: ${manifest.missing.length} 个 res`);
+    }
   }
-  if (manifest.missing.length) {
-    console.log(`  无骨骼/烘焙失败: ${manifest.missing.length} 个 res`);
-  }
+
+  // 全局眩晕动画（问题7：击晕动画），不随单位循环
+  await bakeVertigoArmature(atlasPath, soldierAtlas.sprites, armByName);
 }
 
 main().catch((e) => {

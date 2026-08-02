@@ -4,6 +4,11 @@
 export const COLUMN_RIGHT_W = 370;
 export const MAP_COUNT = 9;
 
+const PVE_SCENE_SETS = Object.freeze({
+  4: { base: 'backice.png', left: 'leftice.png', right: 'rightice.png' },
+  7: { base: 'backrock.png', left: 'leftrock.png', right: 'rightrock.png' },
+});
+
 /**
  * @param {object} stage
  * @param {{ trainingMode?: boolean, pvpMode?: boolean, useMap?: boolean }} opts
@@ -22,17 +27,25 @@ export function resolveBattleBackground(
     mapIndex = Math.min(MAP_COUNT, Math.max(1, Number(stage.mapBg_res) || 1));
   }
 
-  const baseUrl = '/battle/background/grassbg.jpg';
-  const mapUrl = useMap ? `/battle/background/map-${mapIndex}.png` : baseUrl;
-  const leftColumnUrl = `/battle/background/leftcolumn${columnSet}.png`;
-  const rightColumnUrl = `/battle/background/rightcolumn${columnSet}.png`;
+  const scene = !trainingMode && !pvpMode ? PVE_SCENE_SETS[mapIndex] : null;
+  const baseUrl = scene ? `/battle/background/${scene.base}` : '/battle/background/grassbg.jpg';
+  const mapUrl = scene
+    ? baseUrl
+    : (useMap ? `/battle/background/map-${mapIndex}.png` : baseUrl);
+  const leftColumnUrl = scene
+    ? `/battle/background/${scene.left}`
+    : `/battle/background/leftcolumn${columnSet}.png`;
+  const rightColumnUrl = scene
+    ? `/battle/background/${scene.right}`
+    : `/battle/background/rightcolumn${columnSet}.png`;
 
   return {
     baseUrl,
     grassUrl: baseUrl,
     grassCorridorUrl: '/battle/background/grass-corridor.jpg',
-    useMap,
+    useMap: Boolean(useMap && !scene),
     mapUrl,
+    sceneKey: scene ? (mapIndex === 4 ? 'ice' : 'rock') : 'default',
     leftColumnUrl,
     rightColumnUrl,
     showLeftColumn: true,

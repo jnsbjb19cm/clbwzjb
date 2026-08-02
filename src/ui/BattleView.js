@@ -132,7 +132,7 @@ export class BattleView {
     this.renderBattle(root);
   }
 
-  async enterBattle(deckSlots, stageId, { trainingMode = false } = {}) {
+  async enterBattle(deckSlots, stageId, { trainingMode = false, boss = this.boss } = {}) {
     this.deckSlots = deckSlots;
     this.stageId = stageId;
     this.trainingMode = trainingMode;
@@ -142,7 +142,7 @@ export class BattleView {
       skillLoadout: this.heroSkills?.getLoadout() ?? [],
       heroMpMax: this.heroSkills?.getMpMax() ?? 100,
       trainingMode,
-        boss: opts.boss,
+      boss,
     });
     await this.renderBattle(this.viewRoot);
   }
@@ -166,6 +166,7 @@ export class BattleView {
       `--field-bottom:${FIELD_BOTTOM}px`,
       `--column-right-w:${bg.columnRightW ?? COLUMN_RIGHT_W}px`,
       `--bg-base:url('${bg.baseUrl}')`,
+      `--bg-grass:url('${bg.baseUrl}')`,
       `--bg-map:url('${bg.mapUrl}')`,
       `--bg-right:url('${bg.rightColumnUrl}')`,
       `--top-bar-bg:url('${BATTLE_UI_PARTS.topBarBg}')`,
@@ -199,7 +200,7 @@ export class BattleView {
           <span class="res-hud res-food">🍖 <b id="battle-food-hud">${training ? '∞' : this.engine.food}</b></span>
           <button id="restart-btn" class="btn-sm" type="button">重新开始</button>
         </div>
-        <div class="battle-game-wrap">
+        <div class="battle-game-wrap battle-scene">
           <div class="game-container" style="${bgStyle}">
             <div class="bg-stack" aria-hidden="true">
               <div class="bg-layer bg-layer-base"></div>
@@ -333,8 +334,9 @@ export class BattleView {
   }
 
   getHandKey() {
+    // 冷却液面由 syncCooldownOverlay 逐帧更新；这里只记录启停，避免每秒重建DOM造成跳变。
     const cd = this.engine.deck
-      .map((_, i) => `${i}:${(this.engine.cooldowns[i] ?? 0).toFixed(0)}`)
+      .map((_, i) => `${i}:${(this.engine.cooldowns[i] ?? 0) > 0 ? 1 : 0}`)
       .join('|');
     return `${this.engine.selectedHandIndex}|${this.engine.placingActive}|${this.engine.sunlight}|${this.engine.food}|${cd}`;
   }
@@ -558,8 +560,12 @@ export class BattleView {
   }
 
   syncHud(root) {
-    root.querySelector('#orb-player-hp').textContent = this.engine.heroHp;
-    root.querySelector('#orb-enemy-hp').textContent = this.engine.enemyHeroHp;
+    const playerHp = root?.querySelector?.('#orb-player-hp');
+    const enemyHp = root?.querySelector?.('#orb-enemy-hp');
+    const battleTime = root?.querySelector?.('#battle-time');
+    if (!playerHp || !enemyHp || !battleTime) return;
+    playerHp.textContent = this.engine.heroHp;
+    enemyHp.textContent = this.engine.enemyHeroHp;
     const sunText = this.engine.trainingMode ? '∞' : this.engine.sunlight;
     const foodText = this.engine.trainingMode ? '∞' : this.engine.food;
     const sunEl = root.querySelector('#battle-sun');
@@ -570,7 +576,7 @@ export class BattleView {
     const foodHud = root.querySelector('#battle-food-hud');
     if (sunHud) sunHud.textContent = sunText;
     if (foodHud) foodHud.textContent = foodText;
-    root.querySelector('#battle-time').textContent = Math.floor(this.engine.time);
+    battleTime.textContent = Math.floor(this.engine.time);
     const waveNumEl = root.querySelector('#wave-num');
     const waveTotalEl = root.querySelector('#wave-total');
     if (waveNumEl) waveNumEl.textContent = this.engine.waveNumber;
@@ -1117,7 +1123,7 @@ export class BattleView {
       skillLoadout: this.heroSkills?.getLoadout() ?? [],
       heroMpMax: this.heroSkills?.getMpMax() ?? 100,
       trainingMode: this.trainingMode,
-        boss: opts.boss,
+      boss: this.boss,
     });
     this.buildPlaceGridOverlay(this.viewRoot);
     void this.renderer.preloadForEngine(this.engine);

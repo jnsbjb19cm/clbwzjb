@@ -175,6 +175,8 @@ export function resolveUnitAnimState(unit, engine) {
   if (unit._forcedAnimState && engine.time < (unit._forcedAnimUntil ?? 0)) {
     return unit._forcedAnimState;
   }
+  // 眩晕（击晕）状态：烘焙包含 'stun' 动画时优先播放（问题7）
+  if (unit.stunnedUntil && engine.time < unit.stunnedUntil) return 'stun';
   if (unit._burrowTargetCol != null) return 'underMoving';
   if (unit.attackingBase) return 'attacking';
   if (unit._attackAnimUntil && engine.time < unit._attackAnimUntil) return 'attacking';
@@ -198,6 +200,8 @@ function pickAnimState(pack, unit, requested) {
   }
 
   if (requested === 'attacking') {
+    // 跳跃攻击型单位（跳跃大耳怪 res31 等）：攻击动作优先用跳跃动画
+    if (anims.jump?.frames?.length) return 'jump';
     const hpAtk = resolveHpAnim(pack, unit, 'attack');
     if (hpAtk) return hpAtk;
     if (anims.attacking) return 'attacking';
@@ -300,6 +304,21 @@ export class UnitAnimPlayer {
   hasAnim(res) {
     const key = String(res);
     return this.ready.has(key) || resolvedPacks.has(key);
+  }
+
+  /** 指定单位是否烘焙了某个动画状态（如 secondAttackStatus / jump） */
+  hasAnimState(res, state) {
+    const key = String(res);
+    const pack = this.ready.get(key) ?? resolvedPacks.get(key);
+    return Boolean(pack?.animations?.[state]?.frames?.length);
+  }
+
+  /** 获取指定动画时长（秒），无则返回 fallback */
+  animDurationOf(res, state, fallback = 0.45) {
+    const key = String(res);
+    const pack = this.ready.get(key) ?? resolvedPacks.get(key);
+    const anim = pack?.animations?.[state];
+    return animationDuration(anim, fallback, state);
   }
 
   resolveAttackDuration(unit, duration) {
@@ -597,7 +616,11 @@ export class UnitAnimPlayer {
     const isAerialPack = !!pack.meta.flying;
     const useFullFrame = isAerialPack
       || (state === 'attacking' && FULL_FRAME_ATTACK_RES.has(resNum(unit)));
-    const drawBounds = getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
+    // 不可移动单位攻击时锚定统一边界：动作帧左右延伸不再让单位整体漂移（问题1）
+    const immovableAttack = state === 'attacking' && !unit.isMovable?.() && pack.meta.uniformBounds;
+    const drawBounds = immovableAttack
+      ? pack.meta.uniformBounds
+      : getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
     if (!drawBounds) return false;
 
     const fw = pack.meta.frameW;

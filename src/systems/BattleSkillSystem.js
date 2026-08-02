@@ -114,17 +114,22 @@ export class BattleSkillSystem {
       for (let i = 0; i < 8; i++) {
         const meteorLane = i % 5;
         const meteorCol = 1 + i * 1.3 + Math.random() * 0.6;
+        const animationDuration = getSkillAnimationDuration(skillId, 0.9);
         eng.pushSkillEffect?.('damage_all_enemies',
-          { lane: meteorLane, col: meteorCol }, 0.6, skillId, 1.2);
+          { lane: meteorLane, col: meteorCol }, 0.6, skillId,
+          Math.max(1.2, animationDuration), false);
       }
       return;
     }
+    const animationDuration = getSkillAnimationDuration(skillId, 0.9);
+    const requestedDuration = effect.duration ?? effect.burnSec ?? 0.9;
     eng.pushSkillEffect?.(
       effect.kind,
       target,
       effect.radius ?? 0,
       skillId,
-      effect.duration ?? effect.burnSec ?? 0.9,
+      Math.max(requestedDuration, animationDuration),
+      requestedDuration > animationDuration + 0.05,
     );
   }
 
