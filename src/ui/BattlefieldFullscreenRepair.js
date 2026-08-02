@@ -15,20 +15,26 @@ import {
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldFullscreenRepair');
 
+/*
+ * Chrome/Edge 只有在拖拽图节点已经挂到页面且仍位于可渲染树中时，
+ * 才会稳定接受 setDragImage。Canvas 内部仍是 1×1 透明像素。
+ */
 const NATIVE_DRAG_MASK = document.createElement('canvas');
 NATIVE_DRAG_MASK.width = 1;
 NATIVE_DRAG_MASK.height = 1;
 NATIVE_DRAG_MASK.setAttribute('aria-hidden', 'true');
 NATIVE_DRAG_MASK.style.cssText = [
   'position:fixed',
-  'left:0',
-  'top:0',
+  'left:1px',
+  'top:1px',
+  'display:block',
   'width:1px',
   'height:1px',
-  'opacity:0.001',
+  'opacity:0',
   'pointer-events:none',
-  'z-index:-1',
+  'z-index:2147483647',
 ].join(';');
+NATIVE_DRAG_MASK.getContext('2d')?.clearRect(0, 0, 1, 1);
 
 function ensureNativeDragMask() {
   if (!NATIVE_DRAG_MASK.isConnected && document.body) {
@@ -47,7 +53,7 @@ function installGeometry(root) {
   const overlay = root?.querySelector?.('#place-grid-overlay');
   if (!game || !wrap) return;
 
-  game.classList.add('battlefield-fullscreen-repair');
+  game.classList.add('battlefield-fullscreen-repair', 'battlefield-reference-exact');
   game.style.setProperty('--battle-grid-x', `${GRID_ORIGIN_X}px`);
   game.style.setProperty('--battle-grid-y', `${GRID_ORIGIN_Y}px`);
   game.style.setProperty('--battle-grid-w', `${GRID_BODY_W}px`);
@@ -78,18 +84,36 @@ function updateFullscreenScale(root) {
 
 function moveGhostToPointer(event) {
   if (!document.body.classList.contains('battle-immersive')) return;
-  const game = document.querySelector('.game-container.battlefield-fullscreen-repair');
-  const ghost = game?.querySelector?.('#drag-ghost:not(.hidden)');
+
+  const game = document.querySelector(
+    '.game-container.battlefield-fullscreen-repair',
+  );
+  const ghost = document.querySelector('#drag-ghost:not(.hidden)');
   if (!(game instanceof HTMLElement) || !(ghost instanceof HTMLElement)) return;
 
   const rect = game.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
 
+  /*
+   * ghost 是 game-container 的 absolute 子元素，而 game-container 正在缩放。
+   * 先把 client 坐标反算成 1248×832 逻辑坐标；禁止再吸附格子中心。
+   */
   const logicalX = ((event.clientX - rect.left) / rect.width) * GAME_W;
   const logicalY = ((event.clientY - rect.top) / rect.height) * GAME_H;
 
-  ghost.style.left = `${logicalX}px`;
-  ghost.style.top = `${logicalY}px`;
+  ghost.style.setProperty('left', `${logicalX}px`, 'important');
+  ghost.style.setProperty('top', `${logicalY}px`, 'important');
+}
+
+function suppressNativeDragImage(event) {
+  if (!isHandCardDrag(event) || !event.dataTransfer) return;
+  ensureNativeDragMask();
+  try {
+    event.dataTransfer.setDragImage(NATIVE_DRAG_MASK, 0, 0);
+    event.dataTransfer.effectAllowed = 'move';
+  } catch {
+    // 不支持 setDragImage 时仍保留自定义 drag-ghost。
+  }
 }
 
 export function installBattlefieldFullscreenRepair() {
@@ -97,10 +121,7 @@ export function installBattlefieldFullscreenRepair() {
   globalThis[PATCH_FLAG] = true;
   ensureNativeDragMask();
 
-  /*
-   * 使用X/Y独立缩放铺满整个浏览器视口。
-   * 所有战场元素仍共享1248×832逻辑坐标，因此不会再出现卡牌/格子各自缩放。
-   */
+  /* 全屏铺满，但所有层仍共享同一套 1248×832 逻辑坐标。 */
   BattleView.prototype.fitBattleScale = function fitBattleExactlyToViewport(root) {
     installGeometry(root);
     updateFullscreenScale(root);
@@ -116,37 +137,50 @@ export function installBattlefieldFullscreenRepair() {
   };
 
   /*
-   * setDragImage必须使用已挂载且位于视口内的透明节点。
-   * 放在document冒泡阶段，覆盖手牌自身以及旧补丁设置的原生拖拽图。
+   * 原 BattleView 的 hand dragstart 会把 effectAllowed 改回 copy，
+   * 所以必须在原 bindEvents 完成后再给 hand 添加最后一个目标层监听器。
    */
-  document.addEventListener('dragstart', (event) => {
-    if (!isHandCardDrag(event) || !event.dataTransfer) return;
-    ensureNativeDragMask();
-    try {
-      event.dataTransfer.setDragImage(NATIVE_DRAG_MASK, 0, 0);
-      event.dataTransfer.effectAllowed = 'move';
-    } catch {
-      // 不支持setDragImage时仍保留自定义drag-ghost。
-    }
-  });
+  const originalBindEvents = BattleView.prototype.bindEvents;
+  BattleView.prototype.bindEvents = function bindEventsWithFinalDragRepair(root) {
+    originalBindEvents.call(this, root);
+    const hand = root?.querySelector?.('#hand');
+    if (!hand || hand.dataset.fullscreenDragRepair === '1') return;
+    hand.dataset.fullscreenDragRepair = '1';
+
+    hand.addEventListener('dragstart', (event) => {
+      suppressNativeDragImage(event);
+      moveGhostToPointer(event);
+    });
+  };
 
   /*
-   * drag-ghost在带transform的game-container内部，不能直接写clientX/clientY。
-   * 必须先换算回1248×832逻辑坐标，才能与鼠标严格重合。
+   * window 是冒泡路径的最后一站：它会在 BattleView 注册到 document 的
+   * “吸附格子中心”旧监听器之后执行，从而把 ghost 最终放回真实鼠标位置。
    */
-  document.addEventListener('dragover', (event) => {
+  window.addEventListener('dragstart', (event) => {
+    suppressNativeDragImage(event);
+    moveGhostToPointer(event);
+  });
+
+  window.addEventListener('dragover', (event) => {
     if (!document.body.classList.contains('battle-immersive')) return;
     event.preventDefault();
     try {
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     } catch {
-      // 拖拽结束瞬间dataTransfer可能不可写。
+      // 拖拽结束瞬间 dataTransfer 可能不可写。
     }
     moveGhostToPointer(event);
   });
 
+  window.addEventListener('drag', (event) => {
+    if (event.clientX === 0 && event.clientY === 0) return;
+    moveGhostToPointer(event);
+  });
+
   window.addEventListener('resize', () => {
-    const root = document.querySelector('.battle-immersive-page')?.parentElement;
+    const page = document.querySelector('.battle-immersive-page');
+    const root = page?.parentElement;
     if (root) updateFullscreenScale(root);
   });
 
@@ -174,6 +208,11 @@ export function installBattlefieldFullscreenRepair() {
         fieldOffset: `${FIELD_LEFT},${FIELD_TOP}`,
         grid: `${GRID_BODY_W.toFixed(2)}x${GRID_BODY_H.toFixed(2)}`,
         gridOffset: `${GRID_ORIGIN_X},${GRID_ORIGIN_Y}`,
+      },
+      zones: {
+        ally: '0-4',
+        obstacle: '5-6',
+        enemy: '7-11',
       },
       nativeDragMaskMounted: NATIVE_DRAG_MASK.isConnected,
       repaired: Boolean(game),
