@@ -43,3 +43,14 @@
 
 ### 13. 子弹爆炸被裁/时长不匹配（不流畅、图片没完全显示）
 - **修改**：`scripts/bake-soldier-animations.mjs`（烘焙画布 72→160）；`src/battle/BattleRenderer.js` `drawImpactFx`/`drawBulletAnimFrame`（按动画实际时长推进、播完淡出、不循环；`slowFactor`/`alpha` 参数）
+
+## 2026-08-02（第二轮补充，提交 cb9b2d4）
+
+### 14. 跳跃大耳怪跳跃消失
+- **修改**：`src/battle/BattleEngine.js` `tryAttack`（`_jumpUntil` 期间不攻击，跳跃动画完整播放不被 attacking 打断）；`updateUnitMovement`（`_jumpedOnce` 仅跳过首个敌人）
+
+### 15. 卡牌整体向上位移、与格子不一致
+- **修改**：`src/battle/BattleRenderer.js` `resize()`（canvas 从 GAME 832 恢复 FIELD_W×FIELD_H 978×702，恢复与 place-grid-overlay 网格坐标一致）；基地命中特效/子弹绘制 x clamp 到画布内（`Math.min(cellCenterX(...), FIELD_W-24)`）防基地特效被裁
+
+### 16. 冰冻/减速蒙版改为贴合卡牌轮廓
+- **修改**：`src/battle/BattleRenderer.js` `drawStatusEffects`（蒙版改用 portrait 显示盒的圆角矩形 `ctx.roundRect`，贴合卡牌轮廓，不再整格方框）
