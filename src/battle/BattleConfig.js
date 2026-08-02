@@ -317,18 +317,18 @@ export function getMoveColPerSec(moveSpeed) {
 }
 
 export function getAttackCooldown(atkSpeed) {
-  // 攻速等级 → 攻击间隔（秒），与 card.xml 的 atk_speed 对齐：0=不攻击，1~6 递增攻速
+  // 攻速等级 → 攻击间隔（秒），基准至少 2s；0=不攻击，1~6 递增攻速
   const map = {
     0: 99,
-    1: 3.4,
-    2: 2.1,
-    3: 1.55,
-    4: 1.15,
-    5: 0.85,
-    6: 0.7,
+    1: 3.6,
+    2: 3.0,
+    3: 2.5,
+    4: 2.1,
+    5: 2.0,
+    6: 2.0,
   };
   const speed = Math.max(0, Number(atkSpeed) || 0);
-  if (speed >= 6) return 0.7; // 特殊攻速(18/20/50)按最高档
+  if (speed >= 6) return 2.0; // 特殊攻速(18/20/50)按最高档
   return map[speed] ?? 2.1;
 }
 

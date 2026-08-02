@@ -106,7 +106,8 @@ export class BattleUnit {
   }
 
   get range() {
-    return this.isRanged() ? REMOTE_RANGE : 0.5;
+    // 远程：全图；近战：1 格（可攻击相邻格，避免差一格/同速追逐永远打不到）
+    return this.isRanged() ? REMOTE_RANGE : 1;
   }
 
   isParabola() {

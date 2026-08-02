@@ -642,8 +642,6 @@ export class BattleEngine {
       this.fireProjectile(unit, target, dmg, { trajectory: traj, targetUid: target.uid });
     } else {
       unitAnimPlayer.triggerAttack(unit, this);
-      // 近战命中：目标点受击球闪（不传 res，避免误用弹道 baoza）
-      this.spawnImpactFx(target.lane, target.col, dmg);
       // 首次攻击特殊动画并击晕（烘焙了 secondAttackStatus 的单位，如飞鞋怪）
       if (!unit._firstAttackDone && unitAnimPlayer.hasAnimState(unit.res, 'secondAttackStatus')) {
         unit._firstAttackDone = true;
@@ -656,8 +654,6 @@ export class BattleEngine {
       }
       target.takeDamage(dmg, this.time);
       this.spawnFloat(target.lane, target.col, -dmg);
-      // 为近战命中实体目标也产生命中特效（与弹道命中特效一致），便于视觉反馈
-      try { this.spawnImpactFx(target.lane, target.col, dmg, unit.res); } catch (e) {}
       if (!target.alive) {
         this.onUnitDeath(target);
         this.pushLog(`${unit.name} 击败 ${target.name}`);
