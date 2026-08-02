@@ -4,6 +4,8 @@ import {
   ENEMY_BASE_FRAC,
   FIELD_H,
   FIELD_W,
+  GAME_H,
+  GAME_W,
   LANES,
   PLAYER_BASE_FRAC,
   cellCenterX,
@@ -418,8 +420,10 @@ export class BattleRenderer {
   }
 
   resize() {
-    this.canvas.width = FIELD_W;
-    this.canvas.height = FIELD_H;
+    // 用 GAME 尺寸（1248×832）覆盖全部战场坐标：col 12 敌方基地中心 x≈1017 > FIELD_W 978，
+    // 之前 978×702 把打到基地的子弹/特效拦断（第一行特效缺失、超过某位置图像被断）
+    this.canvas.width = GAME_W;
+    this.canvas.height = GAME_H;
   }
 
   drawUnitName(ctx, x, y, w, name, team) {
@@ -572,6 +576,12 @@ export class BattleRenderer {
     const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
 
     if (frozen) {
+      // 深蓝蒙版（卡牌上），冰冻更浓
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = '#143c8c';
+      ctx.fillRect(cx - circleSize * 0.58, cellTop + 2, circleSize * 1.16, footY - cellTop - 4);
+      ctx.restore();
       // 冰冻：freeze 冰晶覆盖在身体上（原版骨骼）
       if (!this.drawGlobalFxPack(ctx, 'freeze', cx, footY - circleSize * 0.5, circleSize * 1.5, now)) {
         ctx.save();
@@ -587,12 +597,11 @@ export class BattleRenderer {
         ctx.fillText('❄', cx, cellTop + 16);
       }
     } else if (slowed) {
+      // 减速：深蓝蒙版（更浅）
       ctx.save();
-      ctx.globalAlpha = 0.24;
-      ctx.fillStyle = '#9fb8c8';
-      ctx.beginPath();
-      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#143c8c';
+      ctx.fillRect(cx - circleSize * 0.58, cellTop + 2, circleSize * 1.16, footY - cellTop - 4);
       ctx.restore();
       ctx.fillStyle = '#cfe3ee';
       ctx.font = 'bold 13px sans-serif';
@@ -899,8 +908,9 @@ export class BattleRenderer {
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
+        // 全屏技能覆盖整个 GAME 画布（含敌方基地列，之前 FIELD 尺寸把右侧拦断）
         skillAnimPlayer.drawCover(
-          ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
+          ctx, fx.skillId, 0, 0, GAME_W, GAME_H, fx.t,
           alpha * 0.92, fx.loop === true,
         );
         continue;

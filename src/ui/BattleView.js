@@ -1157,9 +1157,9 @@ export class BattleView {
       if (this.engine.status !== this.lastStatus) {
         if (this.engine.status === 'win' || this.engine.status === 'lose') {
           audio.playBattleResult(this.engine.status === 'win');
-          // PVE 战斗结束：停止战斗循环与 BGM，避免房间残留音效/子弹命中声
+          // PVE 战斗结束：停止战斗循环、BGM 与全部音效，避免房间残留子弹命中声
           this.stopLoop();
-          audio.stopBgm();
+          audio.stopAll();
         }
         this.lastStatus = this.engine.status;
       }

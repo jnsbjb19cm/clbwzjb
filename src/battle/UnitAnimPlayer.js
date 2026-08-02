@@ -617,7 +617,11 @@ export class UnitAnimPlayer {
       || (state === 'attacking' && FULL_FRAME_ATTACK_RES.has(resNum(unit)));
     // 攻击状态中心锚定（下方 dx 处理）：逐帧边界保留攻击动作，单位中心不漂移
     const attackAnchor = state === 'attacking';
-    const drawBounds = getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
+    // 攻击动画固定绘制窗口（uniformBounds）：攻击时单位完全不动，动作靠帧内像素变化
+    // （猫妖祭祀/近战突进弹回问题：之前逐帧 bounds 造成出手帧位移）
+    const drawBounds = attackAnchor && pack.meta.uniformBounds
+      ? pack.meta.uniformBounds
+      : getDrawBounds(pack, state, fi, { fullFrame: useFullFrame });
     if (!drawBounds) return false;
 
     const fw = pack.meta.frameW;

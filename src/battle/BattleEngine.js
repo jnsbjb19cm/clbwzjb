@@ -607,7 +607,9 @@ export class BattleEngine {
   tryAttack(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
-    unit.atkTimer -= TICK_INTERVAL;
+    // 减速：攻速减半（冷却计时器递减减半）
+    const slowMult = unit.slowedUntil && this.time < unit.slowedUntil ? 0.5 : 1;
+    unit.atkTimer -= TICK_INTERVAL * slowMult;
     if (unit.atkTimer > 0) return false;
 
     if (unit.atkRate === 3 || unit.cardId === 25) {
@@ -796,6 +798,13 @@ export class BattleEngine {
         continue;
       }
 
+      // 冰冻：不可移动
+      if (unit.isFrozen(this.time)) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
+
       const dir = this.getMoveDir(unit);
       const gridCol = this.getUnitGridCol(unit);
 
@@ -809,12 +818,13 @@ export class BattleEngine {
         continue;
       }
 
-      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳跃越过首个单位
-      if (unit.specialEffect === 5) {
+      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳跃越过首个单位（仅一次）
+      if (unit.specialEffect === 5 && !unit._jumpedOnce) {
         const aheadCol = gridCol + dir;
         if (aheadCol >= 0 && aheadCol < COLS && this.hasBlockingEnemyInCell(unit, aheadCol)) {
           const targetCol = aheadCol + dir;
           if (targetCol >= 0 && targetCol < COLS) {
+            unit._jumpedOnce = true;
             unit._jumpFromCol = unit.col;
             unit._jumpToCol = targetCol;
             unit._jumpStart = this.time;

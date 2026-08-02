@@ -51,6 +51,7 @@ export class AudioManager {
     this.volume = 0.45;
     this.sfxVolume = 0.6;
     this.cache = new Map();
+    this.playing = new Set();
     this._combatWindow = 0;
     this._combatBurst = 0;
     this._summonWindow = 0;
@@ -63,7 +64,19 @@ export class AudioManager {
       a.preload = 'auto';
       this.cache.set(src, a);
     }
-    return this.cache.get(src).cloneNode();
+    const player = this.cache.get(src).cloneNode();
+    this.playing.add(player);
+    player.addEventListener('ended', () => this.playing.delete(player), { once: true });
+    return player;
+  }
+
+  /** 立即停止所有播放中的音效（PVE 战斗结束/离开房间时调用，避免音效残留） */
+  stopAll() {
+    for (const player of this.playing) {
+      try { player.pause(); } catch { /* ignore */ }
+    }
+    this.playing.clear();
+    this.stopBgm();
   }
 
   _tierVolume(tier, override) {

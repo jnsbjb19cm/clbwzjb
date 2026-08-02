@@ -1,0 +1,45 @@
+# Bug 修改记录
+
+> 每次修复 bug 在此记录：修改时间、问题、修改位置。
+
+## 2026-08-02（本轮 8 项 + 补充）
+
+### 1. 可移动单位索敌：攻击范围内贴脸攻击，有目标后禁止移动
+- **修改**：`src/battle/BattleEngine.js` `updateUnitMovement`（攻击范围内有敌方目标 → 停）、`BattleUnit.js` `get range`（近战 0.5→1 格）
+- **现象**：可移动卡差一格/同速追逐永远打不到敌方单位
+
+### 2. 跳跃大耳怪：越过首个单位后正常攻击
+- **修改**：`src/battle/BattleEngine.js` `updateUnitMovement`（special 5 前方有阻挡 → 跳跃插值越过，`_jumpedOnce` 仅首次生效）；`UnitAnimPlayer.js` `pickAnimState`（attacking 不再无条件走 jump，正常用 attacking 动画）
+
+### 3. 远程卡攻击底座 y 向位移弹回（花生/小麦/冰霜/椰子/极寒等）
+- **修改**：`src/battle/UnitAnimPlayer.js` draw（攻击状态 dy 中心锚定）；随后统一改为 uniformBounds 固定绘制窗口（攻击时完全不动，猫妖祭祀/近战突进弹回一并修复）
+
+### 4. 卡牌品质光束缺失
+- **修改**：`scripts/bake-soldier-animations.mjs`（烘焙 qualityLightCircle）；`src/battle/BattleRenderer.js` `drawUnitHalo`（叠加原版品质光环动画）
+
+### 5. 第一行卡牌特效/子弹被拦断（未修复反复反馈）
+- **修改**：`src/battle/BattleRenderer.js` `resize()`（canvas 978×702 → GAME_W×GAME_H 1248×832，col 12 敌方基地 x≈1017 之前超界被裁）；`drawSkillFx` 全屏技能覆盖 GAME 画布；`src/ui/BattleView.js` `fitBattleScale`（contain，窄屏宽度不再溢出裁切）
+
+### 6. PVE 战斗结束房间未销毁（音效残留、还能听到子弹声）
+- **修改**：`src/ui/BattleView.js` `startLoop`（win/lose 后 stopLoop + stopBgm + 不再续帧）；`src/core/AudioManager.js`（新增 `playing` 集合跟踪 + `stopAll()` 停止全部播放中音效，BattleView 调用）
+
+### 7. 攻击优先级：最前方目标优先（特殊规则卡除外）
+- **修改**：`src/battle/BattleEngine.js` `pickPriorityTarget`（排序改为 dist 最小优先）
+
+### 8. 重置技能不返还已点亮技能点
+- **修改**：`src/core/HeroSkillStore.js`（`consumedExtra` 记录解锁时消耗的额外技能点并持久化，`resetTalents` 返还）；`src/ui/TalentView.js`（重置时加回 `player.extraTalentPoints`）
+
+### 9. 冰冻/减速状态
+- **修改**：`src/battle/BattleEngine.js` `updateUnitMovement`（冰冻不可移动）、`tryAttack`（减速攻速减半）；`src/battle/BattleRenderer.js` `drawStatusEffects`（冻结/减速深蓝蒙版 + freeze 冰晶）
+
+### 10. 攻击间隔按 card.json 攻速（至少 2s 基准）
+- **修改**：`src/battle/BattleConfig.js` `getAttackCooldown`（1~6 → 3.6/3.0/2.5/2.1/2.0/2.0s，特殊攻速 18/20/50 按 2.0s）；`src/battle/BattleEngine.js` `tryAttack`（移除动画硬间隔）
+
+### 11. 近战命中特效误用（带刀中尉 res=76 撞上 Bullet76 弹道爆炸）
+- **修改**：`src/battle/BattleEngine.js` `tryAttack` melee 分支（移除所有命中特效 spawn，近战 = 攻击动画 + 伤害数字）
+
+### 12. 击中特效位置 + dao 资源重构
+- **修改**：`src/battle/Projectile.js` `resolveProjectileHit`（命中特效改到目标卡中间 primary.lane/primary.col）；`src/battle/BattleRenderer.js` `drawImpactFx`（ball-flicker 原版回退 + per-res 调参：54 透明 0.5、4 缩小加快、1 降糊、9 加快）
+
+### 13. 子弹爆炸被裁/时长不匹配（不流畅、图片没完全显示）
+- **修改**：`scripts/bake-soldier-animations.mjs`（烘焙画布 72→160）；`src/battle/BattleRenderer.js` `drawImpactFx`/`drawBulletAnimFrame`（按动画实际时长推进、播完淡出、不循环；`slowFactor`/`alpha` 参数）
