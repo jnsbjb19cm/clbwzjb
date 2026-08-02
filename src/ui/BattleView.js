@@ -1170,7 +1170,8 @@ export class BattleView {
         this.renderCardInfo(this.viewRoot);
         this.syncHud(this.viewRoot);
         this.syncPlaceGridOverlay(this.viewRoot);
-        this.syncBaseFloats(this.viewRoot);
+        // 基地数字已统一用 canvas 数字精灵绘制（与卡牌同字体），不再用 DOM 版本
+        void 0;
         const canvas = this.viewRoot.querySelector('#battle-canvas');
         if (canvas) {
           const active =

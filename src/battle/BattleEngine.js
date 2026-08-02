@@ -820,15 +820,16 @@ export class BattleEngine {
         continue;
       }
 
-      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳跃越过首个单位（仅一次）
+      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳过一格越过首个单位（仅一次）；
+      // 若落点超出战场（后面是基地），直接跳到最后一格（COLS-1）打基地
       if (unit.specialEffect === 5 && !unit._jumpedOnce) {
         const aheadCol = gridCol + dir;
         if (aheadCol >= 0 && aheadCol < COLS && this.hasBlockingEnemyInCell(unit, aheadCol)) {
-          const targetCol = aheadCol + dir;
-          if (targetCol >= 0 && targetCol < COLS) {
+          const jumpCol = Math.max(0, Math.min(COLS - 1, aheadCol + dir));
+          if (jumpCol !== gridCol) {
             unit._jumpedOnce = true;
             unit._jumpFromCol = unit.col;
-            unit._jumpToCol = targetCol;
+            unit._jumpToCol = jumpCol;
             unit._jumpStart = this.time;
             unit._jumpUntil = this.time + 0.9;
             unit.renderX = unit.col;

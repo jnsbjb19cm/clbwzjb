@@ -573,21 +573,36 @@ export class BattleRenderer {
     const slowed = unit.slowedUntil && now < unit.slowedUntil;
     const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
 
-    // 深蓝蒙版：贴合卡牌轮廓（portrait 显示盒圆角矩形），不用整格方框
-    const maskBox = {
-      x: layout.portraitX ?? (cx - circleSize * 0.55),
-      y: layout.portraitY ?? (cellTop + 4),
-      w: layout.portraitW ?? (circleSize * 1.1),
-      h: layout.portraitH ?? (footY - cellTop - 8),
-    };
+    // 深蓝蒙版：跟随角色 alpha 轮廓（离屏渲染单位当前帧 + source-in 填充深蓝），
+    // 让卡牌看起来真的陷入冰冻/减速，而不是整格方框或矩形
     const drawStatusMask = (alpha) => {
+      const { portraitX, portraitY, portraitW, portraitH, flipX, footY: lf, laneFootY, flying } = layout;
+      const pw = Math.max(8, Math.ceil(portraitW));
+      const ph = Math.max(8, Math.ceil(portraitH));
+      let off = this._maskCanvas;
+      if (!off) {
+        off = this._maskCanvas = document.createElement('canvas');
+        off.width = pw;
+        off.height = ph;
+      } else {
+        off.width = pw;
+        off.height = ph;
+      }
+      const octx = off.getContext('2d');
+      octx.clearRect(0, 0, pw, ph);
+      // 同帧渲染单位当前动画（不推进时钟），x=0,y=0 画到离屏
+      unitAnimPlayer.draw(octx, unit, engine, 0, 0, pw, ph, {
+        flipX,
+        footY: flying ? lf : laneFootY,
+        advanceClock: false,
+      });
+      octx.globalCompositeOperation = 'source-in';
+      octx.fillStyle = '#143c8c';
+      octx.fillRect(0, 0, pw, ph);
+      octx.globalCompositeOperation = 'source-over';
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#143c8c';
-      ctx.beginPath();
-      const r = Math.min(8, maskBox.w * 0.12, maskBox.h * 0.12);
-      ctx.roundRect(maskBox.x, maskBox.y, maskBox.w, maskBox.h, r);
-      ctx.fill();
+      ctx.drawImage(off, portraitX, portraitY, portraitW, portraitH);
       ctx.restore();
     };
 
@@ -832,9 +847,11 @@ export class BattleRenderer {
     const atlasImg = this.battleAtlasImage;
     if (!atlasImg) void this.requestBattleAtlas();
     for (const f of engine.floats) {
-      if (this.isBaseFloat(f.col)) continue;
       const alpha = Math.min(1, f.life);
-      const cx = fracColToCenterX(f.col);
+      // 基地伤害/回复也用同一套数字精灵（与卡牌相同字体）；位置 clamp 到画布内
+      const cx = this.isBaseFloat(f.col)
+        ? Math.min(fracColToCenterX(f.col), FIELD_W - 22)
+        : fracColToCenterX(f.col);
       const cy = cellCenterY(f.lane) + f.y * 20;
 
       // 伤害/治疗数字精灵：红=扣血（-），绿=回血（+）
@@ -844,10 +861,10 @@ export class BattleRenderer {
         const digits = String(Math.round(Math.abs(f.amount))).split('');
         const signRect = BATTLE_NUM_RECTS.get(isHeal ? 'number_g_add' : 'number_r_sub');
         if (digits.length) {
-          const digitW = 13 * 1.15;
-          const digitH = 18 * 1.15;
+          const digitW = 13 * 0.85;
+          const digitH = 18 * 0.85;
           // 加减号按原生宽高比缩小绘制（不拉伸到数字高度）
-          const signScale = 1.15 * 0.7;
+          const signScale = 0.85 * 0.7;
           const signW = (signRect ? (signRect.width ?? 11) : 11) * signScale;
           const signH = (signRect ? (signRect.height ?? 8) : 8) * signScale;
           let dx = cx - ((digits.length * digitW + signW) / 2);

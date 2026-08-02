@@ -54,3 +54,14 @@
 
 ### 16. 冰冻/减速蒙版改为贴合卡牌轮廓
 - **修改**：`src/battle/BattleRenderer.js` `drawStatusEffects`（蒙版改用 portrait 显示盒的圆角矩形 `ctx.roundRect`，贴合卡牌轮廓，不再整格方框）
+
+## 2026-08-02（第三轮补充，提交中）
+
+### 17. 冰冻/减速蒙版跟随角色 alpha 轮廓
+- **修改**：`src/battle/BattleRenderer.js` `drawStatusEffects`（离屏渲染单位当前帧 + `source-in` 深蓝填充，蒙版完全贴合角色形状）
+
+### 18. 跳跃大耳怪：落点超出战场（后面是基地）跳到最后一格
+- **修改**：`src/battle/BattleEngine.js` `updateUnitMovement`（`_jumpToCol = clamp(aheadCol + dir, 0, COLS-1)`，后面是基地时跳到最后一格打基地）
+
+### 19. 伤害/回复数字缩小 + 攻击基地与卡牌同字体
+- **修改**：`src/battle/BattleRenderer.js` `drawFloats`（数字精灵 1.15× → 0.85×；不再跳过基地 float，基地伤害也用同一套 canvas 数字精灵，位置 clamp 画布内）；`src/ui/BattleView.js` `syncBaseFloats`（停用 DOM 版本，避免双画）
