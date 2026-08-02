@@ -14,11 +14,8 @@ import {
 } from '../battle/BattleConfig.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldFullscreenRepair');
+const POINTER_DRAG_THRESHOLD = 7;
 
-/*
- * Chrome/Edge 只有在拖拽图节点已经挂到页面且仍位于可渲染树中时，
- * 才会稳定接受 setDragImage。Canvas 内部仍是 1×1 透明像素。
- */
 const NATIVE_DRAG_MASK = document.createElement('canvas');
 NATIVE_DRAG_MASK.width = 1;
 NATIVE_DRAG_MASK.height = 1;
@@ -30,7 +27,7 @@ NATIVE_DRAG_MASK.style.cssText = [
   'display:block',
   'width:1px',
   'height:1px',
-  'opacity:0',
+  'opacity:.001',
   'pointer-events:none',
   'z-index:2147483647',
 ].join(';');
@@ -40,11 +37,6 @@ function ensureNativeDragMask() {
   if (!NATIVE_DRAG_MASK.isConnected && document.body) {
     document.body.appendChild(NATIVE_DRAG_MASK);
   }
-}
-
-function isHandCardDrag(event) {
-  const target = event.target instanceof Element ? event.target : null;
-  return Boolean(target?.closest('#hand [data-hand-idx]'));
 }
 
 function installGeometry(root) {
@@ -82,22 +74,18 @@ function updateFullscreenScale(root) {
   game.dataset.viewportScaleY = scaleY.toFixed(6);
 }
 
-function moveGhostToPointer(event) {
+function moveGhostToPointer(event, root = document) {
   if (!document.body.classList.contains('battle-immersive')) return;
 
-  const game = document.querySelector(
-    '.game-container.battlefield-fullscreen-repair',
-  );
-  const ghost = document.querySelector('#drag-ghost:not(.hidden)');
+  const game = root.querySelector?.('.game-container.battlefield-fullscreen-repair')
+    ?? document.querySelector('.game-container.battlefield-fullscreen-repair');
+  const ghost = root.querySelector?.('#drag-ghost:not(.hidden)')
+    ?? document.querySelector('#drag-ghost:not(.hidden)');
   if (!(game instanceof HTMLElement) || !(ghost instanceof HTMLElement)) return;
 
   const rect = game.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
 
-  /*
-   * ghost 是 game-container 的 absolute 子元素，而 game-container 正在缩放。
-   * 先把 client 坐标反算成 1248×832 逻辑坐标；禁止再吸附格子中心。
-   */
   const logicalX = ((event.clientX - rect.left) / rect.width) * GAME_W;
   const logicalY = ((event.clientY - rect.top) / rect.height) * GAME_H;
 
@@ -105,15 +93,176 @@ function moveGhostToPointer(event) {
   ghost.style.setProperty('top', `${logicalY}px`, 'important');
 }
 
-function suppressNativeDragImage(event) {
-  if (!isHandCardDrag(event) || !event.dataTransfer) return;
-  ensureNativeDragMask();
-  try {
-    event.dataTransfer.setDragImage(NATIVE_DRAG_MASK, 0, 0);
-    event.dataTransfer.effectAllowed = 'move';
-  } catch {
-    // 不支持 setDragImage 时仍保留自定义 drag-ghost。
+function disableNativeHandDrag(root) {
+  const hand = root?.querySelector?.('#hand');
+  if (!hand) return;
+  hand.classList.add('pointer-drag-hand');
+  for (const item of hand.querySelectorAll('[data-hand-idx], img')) {
+    item.setAttribute('draggable', 'false');
+    item.draggable = false;
+    item.style.setProperty('-webkit-user-drag', 'none');
   }
+}
+
+function getPointerCell(view, event) {
+  try {
+    return view.pointerToCell?.(event) ?? { lane: -1, col: -1 };
+  } catch {
+    return { lane: -1, col: -1 };
+  }
+}
+
+function startPointerDrag(view, root, state, event) {
+  const entry = view.engine?.deck?.[state.handIndex];
+  const card = entry?.card;
+  if (!card) return false;
+
+  state.dragging = true;
+  view.dropSucceeded = false;
+  view.dragHandIndex = state.handIndex;
+  view.engine.skills?.cancelTargeting();
+  view.engine.skillTargetError = '';
+  view.engine.selectCard(state.handIndex);
+  view.engine.lastDeployError = '';
+
+  const ghost = root.querySelector('#drag-ghost');
+  const label = root.querySelector('#drag-ghost-label');
+  if (label) label.textContent = card.name;
+  view.startDragGhostAnim?.(card.spriteRes);
+  ghost?.classList.remove('hidden');
+
+  view.lastHandKey = '';
+  view.lastInfoKey = '';
+  view.lastSkillKey = '';
+  view.renderHand?.(root);
+  view.renderCardInfo?.(root);
+  view.renderSkillPanel?.(root);
+  view.syncPlaceGridOverlay?.(root);
+  disableNativeHandDrag(root);
+  moveGhostToPointer(event, root);
+  document.body.classList.add('battle-pointer-dragging');
+  return true;
+}
+
+function updatePointerDrag(view, root, event) {
+  moveGhostToPointer(event, root);
+  const { lane, col } = getPointerCell(view, event);
+  view.renderer?.setHover(lane, col);
+  view.syncPlaceGridOverlay?.(root);
+}
+
+async function finishPointerDrag(view, root, state, event, cancelled = false) {
+  if (!state.dragging) return;
+
+  if (!cancelled) {
+    const { lane, col } = getPointerCell(view, event);
+    if (lane >= 0 && col >= 0) {
+      view.dropSucceeded = await view.tryDeployAt?.(
+        root,
+        lane,
+        col,
+        state.handIndex,
+      );
+    }
+  }
+
+  view.blockCanvasClick?.();
+  view.dragHandIndex = null;
+  view.stopDragGhostAnim?.();
+  root.querySelector('#drag-ghost')?.classList.add('hidden');
+  view.renderer?.setHover(-1, -1);
+  view.syncPlaceGridOverlay?.(root);
+  document.body.classList.remove('battle-pointer-dragging');
+}
+
+function installPointerDragging(view, root) {
+  const hand = root?.querySelector?.('#hand');
+  if (!hand) return;
+
+  view.__fullscreenPointerCleanup?.();
+  disableNativeHandDrag(root);
+
+  let state = null;
+  let suppressClickUntil = 0;
+
+  const onPointerDown = (event) => {
+    if (event.button !== 0) return;
+    const button = event.target instanceof Element
+      ? event.target.closest('[data-hand-idx]')
+      : null;
+    if (!button || !hand.contains(button)) return;
+
+    const handIndex = Number(button.dataset.handIdx);
+    if (!Number.isInteger(handIndex) || !view.canDragCard?.(handIndex)) return;
+
+    state = {
+      pointerId: event.pointerId,
+      handIndex,
+      startX: event.clientX,
+      startY: event.clientY,
+      dragging: false,
+    };
+    button.setPointerCapture?.(event.pointerId);
+  };
+
+  const onPointerMove = (event) => {
+    if (!state || event.pointerId !== state.pointerId) return;
+    const distance = Math.hypot(
+      event.clientX - state.startX,
+      event.clientY - state.startY,
+    );
+
+    if (!state.dragging && distance >= POINTER_DRAG_THRESHOLD) {
+      if (!startPointerDrag(view, root, state, event)) {
+        state = null;
+        return;
+      }
+    }
+
+    if (!state.dragging) return;
+    event.preventDefault();
+    updatePointerDrag(view, root, event);
+  };
+
+  const onPointerUp = async (event) => {
+    if (!state || event.pointerId !== state.pointerId) return;
+    const finished = state;
+    state = null;
+
+    if (!finished.dragging) return;
+    event.preventDefault();
+    suppressClickUntil = performance.now() + 450;
+    await finishPointerDrag(view, root, finished, event, false);
+  };
+
+  const onPointerCancel = async (event) => {
+    if (!state || event.pointerId !== state.pointerId) return;
+    const finished = state;
+    state = null;
+    if (!finished.dragging) return;
+    suppressClickUntil = performance.now() + 450;
+    await finishPointerDrag(view, root, finished, event, true);
+  };
+
+  const onClickCapture = (event) => {
+    if (performance.now() >= suppressClickUntil) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+
+  hand.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove, { passive: false });
+  window.addEventListener('pointerup', onPointerUp, { passive: false });
+  window.addEventListener('pointercancel', onPointerCancel, { passive: false });
+  hand.addEventListener('click', onClickCapture, true);
+
+  view.__fullscreenPointerCleanup = () => {
+    hand.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerCancel);
+    hand.removeEventListener('click', onClickCapture, true);
+  };
 }
 
 export function installBattlefieldFullscreenRepair() {
@@ -121,7 +270,6 @@ export function installBattlefieldFullscreenRepair() {
   globalThis[PATCH_FLAG] = true;
   ensureNativeDragMask();
 
-  /* 全屏铺满，但所有层仍共享同一套 1248×832 逻辑坐标。 */
   BattleView.prototype.fitBattleScale = function fitBattleExactlyToViewport(root) {
     installGeometry(root);
     updateFullscreenScale(root);
@@ -132,50 +280,46 @@ export function installBattlefieldFullscreenRepair() {
     const result = await originalRenderBattle.call(this, root);
     installGeometry(root);
     updateFullscreenScale(root);
-    requestAnimationFrame(() => updateFullscreenScale(root));
+    disableNativeHandDrag(root);
+    requestAnimationFrame(() => {
+      updateFullscreenScale(root);
+      disableNativeHandDrag(root);
+    });
     return result;
   };
 
-  /*
-   * 原 BattleView 的 hand dragstart 会把 effectAllowed 改回 copy，
-   * 所以必须在原 bindEvents 完成后再给 hand 添加最后一个目标层监听器。
-   */
-  const originalBindEvents = BattleView.prototype.bindEvents;
-  BattleView.prototype.bindEvents = function bindEventsWithFinalDragRepair(root) {
-    originalBindEvents.call(this, root);
-    const hand = root?.querySelector?.('#hand');
-    if (!hand || hand.dataset.fullscreenDragRepair === '1') return;
-    hand.dataset.fullscreenDragRepair = '1';
-
-    hand.addEventListener('dragstart', (event) => {
-      suppressNativeDragImage(event);
-      moveGhostToPointer(event);
-    });
+  const originalRenderHand = BattleView.prototype.renderHand;
+  BattleView.prototype.renderHand = function renderHandWithoutNativeDrag(root) {
+    const result = originalRenderHand.call(this, root);
+    disableNativeHandDrag(root);
+    return result;
   };
 
-  /*
-   * window 是冒泡路径的最后一站：它会在 BattleView 注册到 document 的
-   * “吸附格子中心”旧监听器之后执行，从而把 ghost 最终放回真实鼠标位置。
-   */
+  const originalSyncCooldownOverlay = BattleView.prototype.syncCooldownOverlay;
+  BattleView.prototype.syncCooldownOverlay = function syncCooldownWithoutNativeDrag(root) {
+    const result = originalSyncCooldownOverlay.call(this, root);
+    disableNativeHandDrag(root);
+    return result;
+  };
+
+  const originalBindEvents = BattleView.prototype.bindEvents;
+  BattleView.prototype.bindEvents = function bindEventsWithPointerDrag(root) {
+    originalBindEvents.call(this, root);
+    installPointerDragging(this, root);
+  };
+
+  /* 旧浏览器兜底；正常情况下 pointer drag 已使 native dragstart 不再发生。 */
   window.addEventListener('dragstart', (event) => {
-    suppressNativeDragImage(event);
-    moveGhostToPointer(event);
-  });
-
-  window.addEventListener('dragover', (event) => {
-    if (!document.body.classList.contains('battle-immersive')) return;
-    event.preventDefault();
+    if (!event.dataTransfer) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target?.closest('#hand [data-hand-idx]')) return;
+    ensureNativeDragMask();
     try {
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      event.dataTransfer.setDragImage(NATIVE_DRAG_MASK, 0, 0);
+      event.dataTransfer.effectAllowed = 'move';
     } catch {
-      // 拖拽结束瞬间 dataTransfer 可能不可写。
+      // ignore
     }
-    moveGhostToPointer(event);
-  });
-
-  window.addEventListener('drag', (event) => {
-    if (event.clientX === 0 && event.clientY === 0) return;
-    moveGhostToPointer(event);
   });
 
   window.addEventListener('resize', () => {
@@ -192,6 +336,8 @@ export function installBattlefieldFullscreenRepair() {
     const canvas = document.querySelector('#battle-canvas');
     const hand = document.querySelector('#hand');
     const ghost = document.querySelector('#drag-ghost');
+    const draggableCards = [...document.querySelectorAll('#hand [data-hand-idx]')]
+      .filter((item) => item.draggable || item.getAttribute('draggable') === 'true');
 
     const rect = (element) => element?.getBoundingClientRect?.() ?? null;
     return {
@@ -214,6 +360,7 @@ export function installBattlefieldFullscreenRepair() {
         obstacle: '5-6',
         enemy: '7-11',
       },
+      nativeDragDisabled: draggableCards.length === 0,
       nativeDragMaskMounted: NATIVE_DRAG_MASK.isConnected,
       repaired: Boolean(game),
     };
