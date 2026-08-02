@@ -14,7 +14,7 @@ const TRANSPARENT_DRAG_IMAGE = document.createElement('canvas');
 TRANSPARENT_DRAG_IMAGE.width = 1;
 TRANSPARENT_DRAG_IMAGE.height = 1;
 TRANSPARENT_DRAG_IMAGE.setAttribute('aria-hidden', 'true');
-TRANSPARENT_DRAG_IMAGE.style.cssText = 'position:fixed;left:-4px;top:-4px;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1';
+TRANSPARENT_DRAG_IMAGE.style.cssText = 'position:fixed;left:1px;top:1px;width:1px;height:1px;opacity:.001;pointer-events:none;z-index:2147483647';
 
 function ensureTransparentDragImage() {
   if (!TRANSPARENT_DRAG_IMAGE.isConnected && document.body) {
@@ -49,10 +49,10 @@ function createGridMarkup() {
   return cells.join('');
 }
 
-function isOccupied(engine, lane, col) {
-  const units = engine?.getUnitsAt?.(lane, col) ?? [];
-  return units.some(
+function getLivingPlayerUnits(engine, lane, col) {
+  return (engine?.getUnitsAt?.(lane, col) ?? []).filter(
     (unit) => unit?.alive
+      && unit.team === 'player'
       && !unit?.isPvpBarrier
       && Math.abs(Number(unit.col) - col) < 0.48,
   );
@@ -187,22 +187,38 @@ export function installBattlefieldGridRebuild() {
     const handIndex = this.engine?.selectedHandIndex;
     const card = this.engine?.selectedCard;
     if (!card || !Number.isInteger(handIndex)) return 'place-forbidden';
+
+    /* 中央2列与敌方5列永远不可作为己方落点。 */
     if (BUFFER_COLS.includes(col) || col < PLAYER_PLACE_MIN || col > PLAYER_PLACE_MAX) {
       return 'place-forbidden';
     }
-    if ((Number(card.moveSpeed) || 0) > 0 && col > PLAYER_MOVABLE_MAX_COL) {
-      return 'place-forbidden';
-    }
+
+    const movable = (Number(card.moveSpeed) || 0) > 0;
+    if (movable && col > PLAYER_MOVABLE_MAX_COL) return 'place-forbidden';
+
+    const units = getLivingPlayerUnits(this.engine, lane, col);
+    const hasMovable = units.some((unit) => unit.isMovable?.());
+    const hasFixed = units.some((unit) => !unit.isMovable?.());
+
+    /* 移动单位可叠放在己方固定单位所在格，但不能叠到移动单位上。 */
+    if (hasMovable) return 'place-occupied';
+    if (!movable && hasFixed) return 'place-occupied';
 
     try {
       if (this.engine.canDeploy?.(lane, col, handIndex, { silent: true })) {
         return 'place-ok';
       }
     } catch {
-      return 'place-forbidden';
+      // 视觉层继续按明确的空间规则显示，最终落点仍由 engine.deploy 二次校验。
     }
 
-    return isOccupied(this.engine, lane, col) ? 'place-occupied' : 'place-forbidden';
+    if (movable && hasFixed) return 'place-ok';
+
+    /*
+     * 卡牌已能进入选卡状态，资源与冷却在 canDragCard 中已校验。
+     * 这里不再因旧 canDeploy 的瞬态判断把整个己方区域错误染红。
+     */
+    return 'place-ok';
   };
 
   BattleView.prototype.syncPlaceGridOverlay = function syncLayeredPlacementGrid(root) {
@@ -273,8 +289,6 @@ export function installBattlefieldGridRebuild() {
     ensureTransparentDragImage();
   }
 
-  // 全局兜底：capture 阶段强制隐藏浏览器默认拖拽图标（虚线框/加号），
-  // 无论哪个元素发起拖拽（手牌/换卡等），都先用 1×1 透明 canvas 替换
   document.addEventListener(
     'dragstart',
     (event) => {
