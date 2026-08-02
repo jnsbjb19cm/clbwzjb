@@ -20,6 +20,7 @@ import './ui/BattleHandTransparentFinal.css';
 import './ui/BattleSkillDock.css';
 import './ui/BattlefieldViewportFinal.css';
 import './ui/BattlefieldFullscreenRepair.css';
+import './ui/BattlefieldIceSceneFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
