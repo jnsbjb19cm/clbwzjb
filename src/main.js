@@ -24,6 +24,7 @@ import './ui/BattlefieldIceSceneFinal.css';
 import './ui/BattlefieldFullscreenFinal.css';
 import './ui/BattlefieldReferenceGridFinal.css';
 import './ui/BattlefieldMinimalHudFinal.css';
+import './ui/MainCityBottomNavFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -50,6 +51,7 @@ import { installBattlefieldFullscreenRepair } from './ui/BattlefieldFullscreenRe
 import { installBattlefieldFullscreenFinal } from './ui/BattlefieldFullscreenFinal.js';
 import { installBattlefieldReferenceGridFinal } from './ui/BattlefieldReferenceGridFinal.js';
 import { installBattlefieldMinimalHudFinal } from './ui/BattlefieldMinimalHudFinal.js';
+import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -78,6 +80,7 @@ installBattlefieldFullscreenRepair();
 installBattlefieldFullscreenFinal();
 installBattlefieldReferenceGridFinal();
 installBattlefieldMinimalHudFinal();
+installMainCityBottomNavFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
