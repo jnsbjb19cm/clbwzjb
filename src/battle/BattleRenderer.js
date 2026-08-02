@@ -25,6 +25,7 @@ import { skillAnimPlayer } from './SkillAnimPlayer.js';
 import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
+import effect1AtlasData from '../data/atlas/preload_effect1.json' with { type: 'json' };
 
 // 技能动画位置（skillPosition.xml）：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
 const SKILL_FX_POS = new Map();
@@ -37,6 +38,11 @@ const BATTLE_NUM_RECTS = new Map();
 for (const s of battleAtlasData.sprites ?? []) {
   if (/^number_[rg]_/.test(s.name)) BATTLE_NUM_RECTS.set(s.name, s);
 }
+
+// 命中撕裂特效（effect1.atf：tear_effect_0001~0036，正牌击打特效）
+const TEAR_FRAMES = (effect1AtlasData.sprites ?? [])
+  .filter((s) => /^tear_effect_\d+$/.test(s.name))
+  .sort((a, b) => a.name.localeCompare(b.name));
 import {
   backColPortraitShiftX,
   CARD_FACE_OVERLAY,
@@ -212,8 +218,30 @@ export class BattleRenderer {
     this.bulletAnimLoading = new Map();
     this.battleAtlasImage = null;
     this.battleAtlasLoading = null;
+    this.effect1Image = null;
+    this.effect1Loading = null;
     this.hoverLane = -1;
     this.hoverCol = -1;
+  }
+
+  /** 加载 effect1 图集（命中撕裂特效） */
+  requestEffect1Atlas() {
+    if (this.effect1Image) return Promise.resolve(this.effect1Image);
+    if (this.effect1Loading) return this.effect1Loading;
+    this.effect1Loading = new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        this.effect1Image = image;
+        this.effect1Loading = null;
+        resolve(image);
+      };
+      image.onerror = () => {
+        this.effect1Loading = null;
+        resolve(null);
+      };
+      image.src = '/atlas/effect1.png';
+    });
+    return this.effect1Loading;
   }
 
   /** 加载战斗图集（伤害数字精灵等） */
@@ -268,7 +296,8 @@ export class BattleRenderer {
     if (!anim || !anim.frames?.length) return false;
     const rate = anim.frameRate || 12;
     const dur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
-    const t = (Math.max(0, elapsed) % dur);
+    // 弹道动画放慢到 ~55%（原版帧率高，直接播太快）
+    const t = (Math.max(0, elapsed * 0.55) % dur);
     const fi = Math.min(anim.frames.length - 1, Math.max(0, Math.floor(t * rate)));
     const frame = anim.frames[fi];
     const b = frame.bounds;
@@ -631,7 +660,8 @@ export class BattleRenderer {
     if (!frames.length) return false;
     const rate = anim.frameRate || 12;
     const dur = Math.max(0.001, Number(anim.duration) || frames.length / rate);
-    const t = Math.max(0, elapsed) % dur;
+    // 状态特效放慢到 ~70%
+    const t = Math.max(0, elapsed * 0.7) % dur;
     const fi = Math.min(frames.length - 1, Math.max(0, Math.floor(t * rate)));
     const frame = frames[fi];
     const b = frame.bounds;
@@ -807,15 +837,28 @@ export class BattleRenderer {
       const cx = fracColToCenterX(f.col);
       const cy = cellCenterY(f.lane) + f.y * 20;
 
-      // 伤害/治疗数字精灵：红=扣血，绿=回血
+      // 伤害/治疗数字精灵：红=扣血（-），绿=回血（+）
       if (atlasImg) {
-        const prefix = f.amount > 0 ? 'g' : 'r';
+        const isHeal = f.amount > 0;
+        const prefix = isHeal ? 'g' : 'r';
         const digits = String(Math.round(Math.abs(f.amount))).split('');
+        const signRect = BATTLE_NUM_RECTS.get(isHeal ? 'number_g_add' : 'number_r_sub');
         if (digits.length) {
           const digitW = 13 * 1.15;
           const digitH = 18 * 1.15;
-          let dx = cx - (digits.length * digitW) / 2;
+          const signW = (signRect ? (signRect.frameWidth ?? signRect.width) : 10) * 1.15;
+          let dx = cx - ((digits.length * digitW + signW) / 2);
           let drawn = 0;
+          if (signRect) {
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            ctx.drawImage(
+              atlasImg, signRect.x, signRect.y, signRect.width, signRect.height,
+              dx, cy - digitH / 2, signW, digitH,
+            );
+            ctx.restore();
+            dx += signW;
+          }
           for (const ch of digits) {
             const rect = BATTLE_NUM_RECTS.get(`number_${prefix}_${ch}`);
             if (!rect) continue;
@@ -886,35 +929,28 @@ export class BattleRenderer {
     }
   }
 
-  /** 子弹命中特效：使用原版 effect.png 的 ball-flicker 序列。 */
+  /** 命中特效：正牌 tear_effect 撕裂序列（慢放，替换方框/过快问题） */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
-      // 弹道爆炸：优先用原版 Bullet baoza 序列帧
-      if (fx.res != null) {
-        const pack = this.bulletAnims.get(String(fx.res));
-        if (pack?.meta?.animations?.baoza) {
-          this.drawBulletAnimFrame(ctx, pack, 'baoza', cx, cy, CELL_W * 1.1, fx.t, false);
-          continue;
-        }
-        void this.requestBulletAnim(fx.res);
-      }
-      if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
-        void this.requestEffectAtlas();
+      const img = this.effect1Image;
+      if (!img || !TEAR_FRAMES.length) {
+        void this.requestEffect1Atlas();
         continue;
       }
       const progress = Math.max(0, Math.min(0.999, fx.t / fx.life));
-      const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
+      const frame = TEAR_FRAMES[Math.floor(progress * TEAR_FRAMES.length)];
       const fullW = frame.frameWidth ?? frame.width;
       const fullH = frame.frameHeight ?? frame.height;
-      const scale = (CELL_W * 0.82) / Math.max(fullW, fullH, 1);
+      // 撕裂特效 407×199 横向大图，缩放适配单元格
+      const scale = (CELL_W * 1.35) / Math.max(fullW, fullH, 1);
       const drawX = cx - fullW * scale / 2 - (frame.frameX ?? 0) * scale;
       const drawY = cy - fullH * scale / 2 - (frame.frameY ?? 0) * scale;
       ctx.save();
-      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.8);
+      ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.2);
       ctx.drawImage(
-        this.effectAtlasImage,
+        img,
         frame.x, frame.y, frame.width, frame.height,
         drawX, drawY, frame.width * scale, frame.height * scale,
       );
