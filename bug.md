@@ -65,3 +65,8 @@
 
 ### 19. 伤害/回复数字缩小 + 攻击基地与卡牌同字体
 - **修改**：`src/battle/BattleRenderer.js` `drawFloats`（数字精灵 1.15× → 0.85×；不再跳过基地 float，基地伤害也用同一套 canvas 数字精灵，位置 clamp 画布内）；`src/ui/BattleView.js` `syncBaseFloats`（停用 DOM 版本，避免双画）
+
+## 2026-08-02（第四轮补充）
+
+### 20. 战场拉伸非等比变形（动画压缩/坐标错位/图像重影）
+- **修改**：`src/ui/BattleView.js` `fitBattleScale`（canvas 与 place-grid-overlay 统一按 FIELD 尺寸 `transform: scale()` 等比 contain 居中；`--battle-scale` 置 1 避免双重缩放）。根因：canvas 固定 978×702 被 CSS 100% 拉伸到 battlefield-wrap（宽高比不同）→ 非等比变形

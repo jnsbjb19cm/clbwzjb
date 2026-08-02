@@ -1234,12 +1234,33 @@ export class BattleView {
     const gc = root.querySelector('.game-container');
     const dock = root.querySelector('.battle-immersive-dock');
     if (!wrap || !gc) return;
-    const availW = wrap.clientWidth;
-    const availH = Math.max(0, wrap.clientHeight);
-    // contain：宽高都放得下，避免窄屏画布宽度溢出被裁（战场两侧/基地图像拦断）
-    // 宽屏时高度铺满、两侧空隙由左右柱填充；窄屏时宽度铺满、上下留白
-    const scale = Math.min(availH / GAME_H, availW / GAME_W);
-    gc.style.setProperty('--battle-scale', String(scale));
+    // game-container 不再额外缩放（战场内部等比处理，避免双重缩放）
+    gc.style.setProperty('--battle-scale', '1');
+    // 战场画布+网格：按 FIELD 尺寸等比 contain 居中（1:1 无拉伸）。
+    // 之前 canvas 固定 978×702 被 CSS 100% 拉伸到 battlefield-wrap（宽高比不同）
+    // → 非等比变形（动画压缩、坐标错位、图像重影）。这里统一 transform scale 等比居中。
+    const stage = root.querySelector('.battlefield-wrap');
+    const canvas = root.querySelector('#battle-canvas');
+    const grid = root.querySelector('#place-grid-overlay');
+    if (stage && canvas) {
+      const stageW = stage.clientWidth;
+      const stageH = stage.clientHeight;
+      const scale = Math.min(stageW / FIELD_W, stageH / FIELD_H);
+      const w = FIELD_W * scale;
+      const h = FIELD_H * scale;
+      const left = Math.max(0, (stageW - w) / 2);
+      const top = Math.max(0, (stageH - h) / 2);
+      const style = {
+        width: `${FIELD_W}px`,
+        height: `${FIELD_H}px`,
+        left: `${left}px`,
+        top: `${top}px`,
+        transform: `scale(${scale})`,
+        transformOrigin: '0 0',
+      };
+      Object.assign(canvas.style, style);
+      if (grid) Object.assign(grid.style, style);
+    }
   }
 
   destroy() {
