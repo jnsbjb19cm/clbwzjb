@@ -15,15 +15,78 @@ function updatePlaceButton(view, root) {
 
   button.classList.toggle('active', placing);
   button.setAttribute('aria-pressed', placing ? 'true' : 'false');
+  button.textContent = '放置';
   button.title = placing
-    ? '已进入放置模式：点击蓝色目标格放置卡牌'
-    : '先选择上方卡牌，再点击战场格子放置';
+    ? '放置模式已开启：透明格可放置，蓝色格是当前目标，红色格不可放置'
+    : '点击后使用当前卡牌进入放置模式';
+}
+
+function refreshPlacementUi(view, root) {
+  view.lastHandKey = '';
+  view.lastInfoKey = '';
+  view.lastSkillKey = '';
+  view.renderHand?.(root);
+  view.renderCardInfo?.(root);
+  view.renderSkillPanel?.(root);
+  view.syncPlaceGridOverlay?.(root);
+  updatePlaceButton(view, root);
+}
+
+function activatePlacement(view, root) {
+  if (!view.engine || view.engine.status !== 'playing') return;
+
+  if (view.engine.placingActive && Number.isInteger(view.engine.selectedHandIndex)) {
+    view.engine.lastDeployError = '';
+    refreshPlacementUi(view, root);
+    return;
+  }
+
+  let handIndex = Number.isInteger(view.engine.selectedHandIndex)
+    ? view.engine.selectedHandIndex
+    : -1;
+
+  if (handIndex < 0 || !view.canDragCard?.(handIndex)) {
+    handIndex = view.engine.deck?.findIndex((_, index) => view.canDragCard?.(index)) ?? -1;
+  }
+
+  if (handIndex < 0) {
+    view.engine.lastDeployError = '当前没有可放置的卡牌';
+    refreshPlacementUi(view, root);
+    return;
+  }
+
+  view.engine.skills?.cancelTargeting();
+  view.engine.skillTargetError = '';
+  view.engine.lastDeployError = '';
+  view.engine.selectCard(handIndex);
+  view.renderer?.setHover(-1, -1);
+  refreshPlacementUi(view, root);
+}
+
+function installHoverGridSync(view, root) {
+  const canvas = root?.querySelector?.('#battle-canvas');
+  if (!(canvas instanceof HTMLCanvasElement)) return;
+  if (canvas.dataset.referenceHoverSync === '1') return;
+  canvas.dataset.referenceHoverSync = '1';
+
+  let frame = 0;
+  const queueSync = () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      view.syncPlaceGridOverlay?.(root);
+    });
+  };
+
+  canvas.addEventListener('mousemove', queueSync);
+  canvas.addEventListener('mouseleave', queueSync);
 }
 
 function installMinimalHud(view, root) {
   const fab = root?.querySelector?.('.battle-fab');
   const settingsButton = root?.querySelector?.('#battle-settings');
-  if (!(fab instanceof HTMLElement)) return;
+  const battlefield = root?.querySelector?.('.battle-game-wrap');
+  if (!(fab instanceof HTMLElement) || !(battlefield instanceof HTMLElement)) return;
 
   let placeButton = root.querySelector('#battle-place');
   if (!placeButton && settingsButton instanceof HTMLButtonElement) {
@@ -35,22 +98,7 @@ function installMinimalHud(view, root) {
 
     placeButton.addEventListener('click', () => {
       audio.playSfx('click');
-      if (!view.engine || view.engine.status !== 'playing') return;
-
-      if (
-        view.engine.placingActive
-        && Number.isInteger(view.engine.selectedHandIndex)
-      ) {
-        view.engine.lastDeployError = '';
-        view.syncPlaceGridOverlay(root);
-        updatePlaceButton(view, root);
-        return;
-      }
-
-      view.engine.lastDeployError = '请先选择上方卡牌，再点击战场格子放置';
-      view.lastInfoKey = '';
-      view.renderCardInfo(root);
-      updatePlaceButton(view, root);
+      activatePlacement(view, root);
     });
   }
 
@@ -58,13 +106,16 @@ function installMinimalHud(view, root) {
   const skillButton = root.querySelector('#battle-skill');
   placeButton = root.querySelector('#battle-place');
 
-  /* 参考战斗画面只保留：退出、技能、放置。移动节点不会丢失原按钮监听。 */
+  /* 战斗场只保留退出、技能、放置，并把按钮节点真正移入战斗场容器。 */
   for (const button of [exitButton, skillButton, placeButton]) {
     if (button) fab.append(button);
   }
+  fab.classList.add('battle-field-controls');
+  battlefield.append(fab);
 
   root.querySelector('#settings-panel')?.classList.add('hidden');
   root.querySelector('.battle-immersive-page')?.classList.add('battle-minimal-hud-ready');
+  installHoverGridSync(view, root);
   updatePlaceButton(view, root);
 }
 
@@ -94,12 +145,19 @@ export function installBattlefieldMinimalHudFinal() {
     return result;
   };
 
-  window.__verifyBattlefieldMinimalHudFinal = () => ({
-    bottomNavHidden: getComputedStyle(document.querySelector('.bottom-nav')).display === 'none',
-    placeButton: Boolean(document.querySelector('#battle-place')),
-    settingsButtonRemoved: !document.querySelector('#battle-settings'),
-    actions: [...document.querySelectorAll('.battle-fab > button')].map((button) => button.textContent.trim()),
-    leftColumn: document.querySelector('.bg-layer-left-column')?.getBoundingClientRect?.() ?? null,
-    rightColumn: document.querySelector('.bg-layer-right-column')?.getBoundingClientRect?.() ?? null,
-  });
+  window.__verifyBattlefieldMinimalHudFinal = () => {
+    const nav = document.querySelector('.bottom-nav');
+    return {
+      bottomNavHidden: !nav || getComputedStyle(nav).display === 'none',
+      placeButton: Boolean(document.querySelector('#battle-place')),
+      settingsButtonRemoved: !document.querySelector('#battle-settings'),
+      controlsInsideBattlefield: Boolean(
+        document.querySelector('.battle-game-wrap > .battle-fab.battle-field-controls'),
+      ),
+      actions: [...document.querySelectorAll('.battle-fab > button')]
+        .map((button) => button.textContent.trim()),
+      leftColumn: document.querySelector('.bg-layer-left-column')?.getBoundingClientRect?.() ?? null,
+      rightColumn: document.querySelector('.bg-layer-right-column')?.getBoundingClientRect?.() ?? null,
+    };
+  };
 }
