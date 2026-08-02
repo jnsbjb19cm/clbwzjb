@@ -606,6 +606,8 @@ export class BattleEngine {
   tryAttack(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
+    // 攻击动画未播完不发起下一次攻击：保证攻击之间有一次完整动画间隔（攻击后摇）
+    if (unit._attackAnimUntil && this.time < unit._attackAnimUntil) return false;
     unit.atkTimer -= TICK_INTERVAL;
     if (unit.atkTimer > 0) return false;
 
