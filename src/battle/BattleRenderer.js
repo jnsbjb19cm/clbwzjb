@@ -4,8 +4,6 @@ import {
   ENEMY_BASE_FRAC,
   FIELD_H,
   FIELD_W,
-  GAME_H,
-  GAME_W,
   LANES,
   PLAYER_BASE_FRAC,
   cellCenterX,
@@ -420,10 +418,10 @@ export class BattleRenderer {
   }
 
   resize() {
-    // 用 GAME 尺寸（1248×832）覆盖全部战场坐标：col 12 敌方基地中心 x≈1017 > FIELD_W 978，
-    // 之前 978×702 把打到基地的子弹/特效拦断（第一行特效缺失、超过某位置图像被断）
-    this.canvas.width = GAME_W;
-    this.canvas.height = GAME_H;
+    // FIELD 尺寸与 place-grid-overlay 网格坐标一致（BattleConfig px 直映），保证卡牌与格子对齐。
+    // 打到基地（col 12+）的子弹/特效由绘制侧 clamp 到画布内（见 cellCenterX 调用处），不再被拦断。
+    this.canvas.width = FIELD_W;
+    this.canvas.height = FIELD_H;
   }
 
   drawUnitName(ctx, x, y, w, name, team) {
@@ -575,13 +573,26 @@ export class BattleRenderer {
     const slowed = unit.slowedUntil && now < unit.slowedUntil;
     const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
 
-    if (frozen) {
-      // 深蓝蒙版（卡牌上），冰冻更浓
+    // 深蓝蒙版：贴合卡牌轮廓（portrait 显示盒圆角矩形），不用整格方框
+    const maskBox = {
+      x: layout.portraitX ?? (cx - circleSize * 0.55),
+      y: layout.portraitY ?? (cellTop + 4),
+      w: layout.portraitW ?? (circleSize * 1.1),
+      h: layout.portraitH ?? (footY - cellTop - 8),
+    };
+    const drawStatusMask = (alpha) => {
       ctx.save();
-      ctx.globalAlpha = 0.5;
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = '#143c8c';
-      ctx.fillRect(cx - circleSize * 0.58, cellTop + 2, circleSize * 1.16, footY - cellTop - 4);
+      ctx.beginPath();
+      const r = Math.min(8, maskBox.w * 0.12, maskBox.h * 0.12);
+      ctx.roundRect(maskBox.x, maskBox.y, maskBox.w, maskBox.h, r);
+      ctx.fill();
       ctx.restore();
+    };
+
+    if (frozen) {
+      drawStatusMask(0.5);
       // 冰冻：freeze 冰晶覆盖在身体上（原版骨骼）
       if (!this.drawGlobalFxPack(ctx, 'freeze', cx, footY - circleSize * 0.5, circleSize * 1.5, now)) {
         ctx.save();
@@ -597,12 +608,8 @@ export class BattleRenderer {
         ctx.fillText('❄', cx, cellTop + 16);
       }
     } else if (slowed) {
-      // 减速：深蓝蒙版（更浅）
-      ctx.save();
-      ctx.globalAlpha = 0.3;
-      ctx.fillStyle = '#143c8c';
-      ctx.fillRect(cx - circleSize * 0.58, cellTop + 2, circleSize * 1.16, footY - cellTop - 4);
-      ctx.restore();
+      // 减速：深蓝蒙版（更浅，贴合轮廓）
+      drawStatusMask(0.3);
       ctx.fillStyle = '#cfe3ee';
       ctx.font = 'bold 13px sans-serif';
       ctx.textAlign = 'center';
@@ -756,7 +763,7 @@ export class BattleRenderer {
   drawProjectiles(ctx, engine) {
     for (const p of engine.projectiles) {
       if (!p.launched) continue; // 未到动画出手帧的子弹不绘制
-      const drawX = colFracToX(p.x);
+      const drawX = Math.min(colFracToX(p.x), FIELD_W - 10);
       const drawY = laneFracToY(p.y, p.arcOffset ?? 0);
 
       // 弹道动画：优先用原版 Bullet yidong 序列帧
@@ -908,9 +915,8 @@ export class BattleRenderer {
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
-        // 全屏技能覆盖整个 GAME 画布（含敌方基地列，之前 FIELD 尺寸把右侧拦断）
         skillAnimPlayer.drawCover(
-          ctx, fx.skillId, 0, 0, GAME_W, GAME_H, fx.t,
+          ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
           alpha * 0.92, fx.loop === true,
         );
         continue;
@@ -929,7 +935,8 @@ export class BattleRenderer {
   /** 命中特效：原版 Bullet baoza 弹道爆炸（慢放 0.55x，0.45s 寿命） */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
-      const cx = cellCenterX(fx.col);
+      // col 12+ 基地命中点超出 FIELD 画布右缘：clamp 到画布内避免被裁拦断
+      const cx = Math.min(cellCenterX(fx.col), FIELD_W - 24);
       const cy = cellCenterY(fx.lane);
       // 弹道爆炸：优先用原版 Bullet baoza 序列帧（按动画实际时长推进，播完淡出不冻结/不截断）
       if (fx.res != null) {

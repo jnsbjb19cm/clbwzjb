@@ -607,6 +607,8 @@ export class BattleEngine {
   tryAttack(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
+    // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
+    if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
     // 减速：攻速减半（冷却计时器递减减半）
     const slowMult = unit.slowedUntil && this.time < unit.slowedUntil ? 0.5 : 1;
     unit.atkTimer -= TICK_INTERVAL * slowMult;
