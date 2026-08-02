@@ -295,10 +295,11 @@ body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
 }
 
 body.battle-immersive .battlefield-wrap {
-  left: 92px !important;
-  right: 92px !important;
-  top: 118px !important;
-  bottom: 72px !important;
+  /* 战场铺满 game-container（全屏场地）：柱/血池/手牌叠在战场上方 */
+  left: 0 !important;
+  right: 0 !important;
+  top: 0 !important;
+  bottom: 0 !important;
   overflow: visible !important;
 }
 

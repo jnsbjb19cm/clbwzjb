@@ -96,7 +96,10 @@ export function installBattleLayoutPass() {
       const stageH = Math.max(1, stage.clientHeight);
       canvas.width = stageW;
       canvas.height = stageH;
-      const fs = Math.max(0.1, Math.min(stageW / GRID_BODY_W, stageH / GRID_BODY_H));
+      // 战场宽度优先铺满（全屏场地），高度不足时退回 contain，垂直居中
+      let fs = stageW / GRID_BODY_W;
+      if (GRID_BODY_H * fs > stageH) fs = stageH / GRID_BODY_H;
+      fs = Math.max(0.1, fs);
       const ox = (stageW - GRID_BODY_W * fs) / 2;
       const oy = (stageH - GRID_BODY_H * fs) / 2;
       if (this.renderer) {

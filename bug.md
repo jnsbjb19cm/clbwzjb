@@ -87,3 +87,13 @@
   - `src/ui/BattleLayoutPass.js` `fitBattleScale`：canvas 属性 = battlefield-wrap 显示尺寸（1:1 无拉伸）；`renderer.fieldScale/fieldOffsetX/Y` 等比 contain（按 GRID_BODY 977×405）；place-grid-overlay 同 scale 同偏移（左=ox，顶=oy+81*fs，977×405，transform scale）
   - `src/battle/BattleRenderer.js` `draw()`：`setTransform(fs,0,0,fs,ox,oy)` 等比放大战场
   - `src/ui/BattleView.js` `dragover`：#drag-ghost 按 place-grid-overlay 网格矩形映射格位（与 grid-v2 pointerToCell 一致）
+
+## 2026-08-02（第七轮：全屏场地 + 全局拖拽兜底）
+
+### 24. 战斗场地不是全屏（用户很早提出）
+- **根因**：`BattlefieldGridRebuild.css` 把 battlefield-wrap 设为 81.94%×60.11% 百分比（参考原版 1672×940 比例）→ 战场只占 game-container 中央
+- **修改**：`src/ui/BattlefieldGridRebuild.css`（battlefield-wrap 铺满 game-container：left/top/right/bottom 0）；`src/ui/BattleLayoutPass.js` `fitBattleScale`（fs 宽度优先铺满：fs=stageW/GRID_BODY_W，高度不足退回 contain）；`src/ui/BattleLayoutPass.css`（battlefield-wrap 也铺满）
+- **实测**：bf=game-container 全尺寸（1332×888），canvas 属性=1248×832（wrap 布局 1:1），overlay 977×405 scale(1.277) 与 canvas 2D 战场对齐，战场宽度铺满、垂直居中（血池/手牌在战场上方可见）
+
+### 25. 拖拽虚线框全局兜底
+- **修改**：`src/ui/BattlefieldGridRebuild.js`（document capture 阶段 dragstart 强制 `setDragImage(TRANSPARENT_DRAG_IMAGE 1×1)`，无论哪个元素拖拽都隐藏浏览器默认虚线框/加号）

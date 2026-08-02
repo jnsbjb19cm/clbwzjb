@@ -273,6 +273,18 @@ export function installBattlefieldGridRebuild() {
     ensureTransparentDragImage();
   }
 
+  // 全局兜底：capture 阶段强制隐藏浏览器默认拖拽图标（虚线框/加号），
+  // 无论哪个元素发起拖拽（手牌/换卡等），都先用 1×1 透明 canvas 替换
+  document.addEventListener(
+    'dragstart',
+    (event) => {
+      if (!event?.dataTransfer) return;
+      ensureTransparentDragImage();
+      event.dataTransfer.setDragImage(TRANSPARENT_DRAG_IMAGE, 0, 0);
+    },
+    true,
+  );
+
   window.__rebuildBattlefieldGrid = () => {
     document.querySelectorAll('.battlefield-wrap').forEach((wrap) => {
       const view = wrap.__battleView;
