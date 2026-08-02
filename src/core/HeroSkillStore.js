@@ -27,6 +27,7 @@ export class HeroSkillStore {
     this.cardDb = cardDb;
     const state = this.load();
     this.unlockedTalents = new Set(state.unlockedTalents);
+    this.consumedExtra = Number(state.consumedExtra) || 0;
     this.loadout = state.loadout.map((skillId) => (
       skillId == null || this.isSkillUnlocked(skillId) ? skillId : null
     ));
@@ -64,6 +65,7 @@ export class HeroSkillStore {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       loadout: this.loadout,
       unlockedTalents: [...this.unlockedTalents],
+      consumedExtra: this.consumedExtra ?? 0,
     }));
   }
 
@@ -130,6 +132,7 @@ export class HeroSkillStore {
       const needed = Number(TALENT_NODE_MAP.get(nodeId).cost || 0);
       const fromExtra = Math.min(extra, Math.max(0, needed - regular));
       extraTalentPointsRef.value = Math.max(0, extra - fromExtra);
+      this.consumedExtra = (this.consumedExtra || 0) + fromExtra;
     }
     this.unlockedTalents.add(nodeId);
     this.save();
@@ -137,9 +140,12 @@ export class HeroSkillStore {
   }
 
   resetTalents() {
+    const refund = this.consumedExtra || 0;
     this.unlockedTalents = new Set(['core']);
     this.loadout = [...DEFAULT_SKILL_LOADOUT];
+    this.consumedExtra = 0;
     this.save();
+    return refund;
   }
 
   isSkillUnlocked(skillId) {

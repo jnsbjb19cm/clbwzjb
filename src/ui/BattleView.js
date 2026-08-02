@@ -1157,6 +1157,9 @@ export class BattleView {
       if (this.engine.status !== this.lastStatus) {
         if (this.engine.status === 'win' || this.engine.status === 'lose') {
           audio.playBattleResult(this.engine.status === 'win');
+          // PVE 战斗结束：停止战斗循环与 BGM，避免房间残留音效/子弹命中声
+          this.stopLoop();
+          audio.stopBgm();
         }
         this.lastStatus = this.engine.status;
       }
@@ -1177,7 +1180,12 @@ export class BattleView {
           canvas.classList.toggle('skill-targeting', this.isSkillTargeting());
         }
       }
-      this.raf = requestAnimationFrame(tick);
+      // 战斗结束后不再续帧（stopLoop 由状态分支触发，这里兜底）
+      if (this.engine.status === 'playing') {
+        this.raf = requestAnimationFrame(tick);
+      } else {
+        this.raf = null;
+      }
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -1227,8 +1235,9 @@ export class BattleView {
     if (!wrap || !gc) return;
     const availW = wrap.clientWidth;
     const availH = Math.max(0, wrap.clientHeight);
-    // 高度铺满（全屏无上下留白）；宽屏时两侧空隙由左右柱填充（柱锚定在 wrap 边缘不溢出）
-    const scale = availH / GAME_H;
+    // contain：宽高都放得下，避免窄屏画布宽度溢出被裁（战场两侧/基地图像拦断）
+    // 宽屏时高度铺满、两侧空隙由左右柱填充；窄屏时宽度铺满、上下留白
+    const scale = Math.min(availH / GAME_H, availW / GAME_W);
     gc.style.setProperty('--battle-scale', String(scale));
   }
 

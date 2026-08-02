@@ -206,11 +206,12 @@ export class BattleEngine {
   pickPriorityTarget(attacker, entries) {
     if (!entries.length) return null;
     const sorted = [...entries].sort((a, b) => {
+      // 最前方目标优先（dist 最小 = 离攻击者最近的前排）
+      if (a.dist !== b.dist) return a.dist - b.dist;
       const aMov = a.unit.isMovable() ? 1 : 0;
       const bMov = b.unit.isMovable() ? 1 : 0;
       if (aMov !== bMov) return aMov - bMov;
       if (b.unit.maxHp !== a.unit.maxHp) return b.unit.maxHp - a.unit.maxHp;
-      if (a.dist !== b.dist) return a.dist - b.dist;
       return a.unit.uid - b.unit.uid;
     });
     return sorted[0].unit;
@@ -797,6 +798,40 @@ export class BattleEngine {
 
       const dir = this.getMoveDir(unit);
       const gridCol = this.getUnitGridCol(unit);
+
+      // 跳跃大耳怪（special 5）：跳跃中从起点插值越过目标格
+      if (unit._jumpUntil && this.time < unit._jumpUntil) {
+        const span = Math.max(0.001, unit._jumpUntil - unit._jumpStart);
+        const frac = Math.min(1, (this.time - unit._jumpStart) / span);
+        unit.col = unit._jumpFromCol + (unit._jumpToCol - unit._jumpFromCol) * frac;
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
+
+      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳跃越过首个单位
+      if (unit.specialEffect === 5) {
+        const aheadCol = gridCol + dir;
+        if (aheadCol >= 0 && aheadCol < COLS && this.hasBlockingEnemyInCell(unit, aheadCol)) {
+          const targetCol = aheadCol + dir;
+          if (targetCol >= 0 && targetCol < COLS) {
+            unit._jumpFromCol = unit.col;
+            unit._jumpToCol = targetCol;
+            unit._jumpStart = this.time;
+            unit._jumpUntil = this.time + 0.9;
+            unit.renderX = unit.col;
+            unit.renderY = unit.lane;
+            continue;
+          }
+        }
+      }
+
+      // 攻击范围内有敌方目标 → 禁止移动，原地攻击（贴脸打）
+      if (this.getEnemiesInLane(unit, unit.lane).length > 0) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
 
       if (this.hasBlockingEnemyInCell(unit, gridCol)) {
         // 撞到阻挡敌人：接触点爆闪（bump 特效），节流避免连续闪烁

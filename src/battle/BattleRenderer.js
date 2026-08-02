@@ -513,6 +513,14 @@ export class BattleRenderer {
   drawUnitHalo(ctx, unit, layout) {
     if (layout.isDying) return;
     drawCraftQualityHalo(ctx, layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
+    // 原版品质光环（qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现）
+    const now = performance.now() / 1000;
+    this.drawGlobalFxPack(
+      ctx, 'qualityLightCircle',
+      layout.cx, layout.footY - layout.circleSize * 0.3,
+      layout.circleSize * 1.7,
+      now,
+    );
   }
 
   drawUnitCardFace(ctx, unit, layout, engine) {

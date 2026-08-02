@@ -154,7 +154,12 @@ export class TalentView {
     });
 
     root.querySelector('#talent-reset')?.addEventListener('click', () => {
-      this.heroSkills.resetTalents();
+      // 返还解锁时消耗的额外技能点
+      const refund = this.heroSkills.resetTalents();
+      if (refund > 0) {
+        this.player.extraTalentPoints = (this.player.extraTalentPoints || 0) + refund;
+        this.onPlayerUpdate?.();
+      }
       this.pickSlot = 0;
       audio.playSfx('click');
       this.render(root);

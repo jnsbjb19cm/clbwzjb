@@ -606,6 +606,9 @@ async function main() {
     await bakeGlobalArmature(name, atlasPath, soldierAtlas.sprites, armByName);
   }
 
+  // 品质光环（qualityLightCircle，原版品质光表现，替换手绘椭圆）
+  await bakeGlobalArmature('qualityLightCircle', atlasPath, soldierAtlas.sprites, armByName);
+
   // 弹道骨架（yidong 飞行 + baoza 爆炸）
   await bakeBulletArmatures(atlasPath, soldierAtlas.sprites, armByName);
 }

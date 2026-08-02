@@ -200,8 +200,7 @@ function pickAnimState(pack, unit, requested) {
   }
 
   if (requested === 'attacking') {
-    // 跳跃攻击型单位（跳跃大耳怪 res31 等）：攻击动作优先用跳跃动画
-    if (anims.jump?.frames?.length) return 'jump';
+    // 正常攻击用 attacking 动画；跳跃阶段由 resolveUnitAnimState 走 'jump' 分支
     const hpAtk = resolveHpAnim(pack, unit, 'attack');
     if (hpAtk) return hpAtk;
     if (anims.attacking) return 'attacking';
@@ -656,7 +655,13 @@ export class UnitAnimPlayer {
     const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
     const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
     const footPad = pack.meta.footOpaqueInset ?? 0;
-    let dy = stableTop + (drawBounds.top - scaleBounds.top) * scale + offsetY;
+    // 攻击状态 y 也锚定：动作帧上下起伏不再让底座整体位移（花生/小麦等底座弹回）
+    let dy;
+    if (attackAnchor) {
+      dy = stableTop + offsetY;
+    } else {
+      dy = stableTop + (drawBounds.top - scaleBounds.top) * scale + offsetY;
+    }
     if (footY != null && (isAerialPack || !flying)) {
       const footFrac = resolveFootFrac(pack, state) ?? 0.9;
       // drawFootY 是相对完整帧的脚点，不能乘裁切后的高度。
