@@ -192,34 +192,35 @@ export class BattleRenderer {
     this.loadingBullets = new Set();
     this.effectAtlasImage = null;
     this.effectAtlasLoading = null;
-    this.vertigoPack = null;
-    this.vertigoLoading = null;
+    this.fxPacks = new Map();
+    this.fxLoading = new Map();
     this.hoverLane = -1;
     this.hoverCol = -1;
   }
 
-  /** 加载全局眩晕动画包（vertigo 晕云） */
-  requestVertigo() {
-    if (this.vertigoPack) return Promise.resolve(this.vertigoPack);
-    if (this.vertigoLoading) return this.vertigoLoading;
-    const bust = 'vertigo-20260802';
-    this.vertigoLoading = Promise.all([
-      fetch(`/sprites/unit_anim/vertigo.json?v=${bust}`)
+  /** 加载全局状态特效包（vertigo 眩晕云 / freeze 冰冻 / bump 碰撞） */
+  requestGlobalFx(name) {
+    if (this.fxPacks.has(name)) return Promise.resolve(this.fxPacks.get(name));
+    if (this.fxLoading.has(name)) return this.fxLoading.get(name);
+    const bust = 'fx-20260802';
+    const pending = Promise.all([
+      fetch(`/sprites/unit_anim/${name}.json?v=${bust}`)
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
       new Promise((resolve) => {
         const image = new Image();
         image.onload = () => resolve(image);
         image.onerror = () => resolve(null);
-        image.src = `/sprites/unit_anim/vertigo.png?v=${bust}`;
+        image.src = `/sprites/unit_anim/${name}.png?v=${bust}`;
       }),
     ]).then(([meta, sheet]) => {
       const pack = meta && sheet ? { meta, sheet } : null;
-      this.vertigoPack = pack;
-      this.vertigoLoading = null;
+      this.fxPacks.set(name, pack);
+      this.fxLoading.delete(name);
       return pack;
     });
-    return this.vertigoLoading;
+    this.fxLoading.set(name, pending);
+    return pending;
   }
 
   setHover(lane, col) {
@@ -467,17 +468,20 @@ export class BattleRenderer {
     const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
 
     if (frozen) {
-      ctx.save();
-      ctx.globalAlpha = 0.32;
-      ctx.fillStyle = '#7fd4ff';
-      ctx.beginPath();
-      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = '#eaf8ff';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('❄', cx, cellTop + 16);
+      // 冰冻：freeze 冰晶覆盖在身体上（原版骨骼）
+      if (!this.drawGlobalFxPack(ctx, 'freeze', cx, footY - circleSize * 0.5, circleSize * 1.5, now)) {
+        ctx.save();
+        ctx.globalAlpha = 0.32;
+        ctx.fillStyle = '#7fd4ff';
+        ctx.beginPath();
+        ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#eaf8ff';
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('❄', cx, cellTop + 16);
+      }
     } else if (slowed) {
       ctx.save();
       ctx.globalAlpha = 0.24;
@@ -493,33 +497,8 @@ export class BattleRenderer {
     }
 
     if (stunned) {
-      const pack = this.vertigoPack;
-      if (pack) {
-        const anim = pack.meta.animations.default;
-        const frames = anim.frames ?? [];
-        if (frames.length) {
-          const rate = anim.frameRate || 12;
-          const dur = Math.max(0.001, Number(anim.duration) || frames.length / rate);
-          const t = engine.time % dur;
-          const fi = Math.min(frames.length - 1, Math.max(0, Math.floor(t * rate)));
-          const frame = frames[fi];
-          const b = frame.bounds;
-          const cloudW = b.right - b.left + 1;
-          const cloudH = b.bottom - b.top + 1;
-          const scale = (circleSize * 1.9) / Math.max(cloudW, cloudH, 1);
-          const dx = cx - ((b.left + b.right + 1) / 2) * scale;
-          const dy = cellTop + 6 - ((b.top + b.bottom + 1) / 2) * scale;
-          ctx.save();
-          ctx.globalAlpha = 0.95;
-          ctx.drawImage(
-            pack.sheet,
-            frame.x, frame.y, frame.w, frame.h,
-            dx, dy, frame.w * scale, frame.h * scale,
-          );
-          ctx.restore();
-        }
-      } else {
-        void this.requestVertigo();
+      // 眩晕：vertigo 晕云（原版骨骼）
+      if (!this.drawGlobalFxPack(ctx, 'vertigo', cx, cellTop + 8, circleSize * 1.9, now)) {
         ctx.save();
         ctx.globalAlpha = 0.3;
         ctx.fillStyle = '#ffd94d';
@@ -546,6 +525,47 @@ export class BattleRenderer {
       ctx.font = 'bold 14px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('☠', cx, cellTop + 16);
+    }
+  }
+
+  /** 绘制全局特效包的一帧（vertigo/freeze/bump），未加载时发起请求并返回 false */
+  drawGlobalFxPack(ctx, name, cx, cy, targetSize, elapsed) {
+    const pack = this.fxPacks.get(name);
+    if (!pack) {
+      void this.requestGlobalFx(name);
+      return false;
+    }
+    const anim = pack.meta.animations.default;
+    const frames = anim.frames ?? [];
+    if (!frames.length) return false;
+    const rate = anim.frameRate || 12;
+    const dur = Math.max(0.001, Number(anim.duration) || frames.length / rate);
+    const t = Math.max(0, elapsed) % dur;
+    const fi = Math.min(frames.length - 1, Math.max(0, Math.floor(t * rate)));
+    const frame = frames[fi];
+    const b = frame.bounds;
+    const w = b.right - b.left + 1;
+    const h = b.bottom - b.top + 1;
+    const scale = targetSize / Math.max(w, h, 1);
+    const dx = cx - ((b.left + b.right + 1) / 2) * scale;
+    const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+    ctx.drawImage(
+      pack.sheet,
+      frame.x, frame.y, frame.w, frame.h,
+      dx, dy, frame.w * scale, frame.h * scale,
+    );
+    ctx.restore();
+    return true;
+  }
+
+  /** 碰撞特效（bump）：单位撞到阻挡敌人时在接触点爆闪 */
+  drawBumpFx(ctx, engine) {
+    for (const fx of engine.bumpFx ?? []) {
+      const cx = cellCenterX(fx.col);
+      const cy = cellCenterY(fx.lane);
+      this.drawGlobalFxPack(ctx, 'bump', cx, cy, CELL_W * 1.3, fx.t);
     }
   }
 
@@ -695,6 +715,7 @@ export class BattleRenderer {
     this.drawUnits(ctx, engine);
     this.drawSkillFx(ctx, engine);
     this.drawImpactFx(ctx, engine);
+    this.drawBumpFx(ctx, engine);
     this.drawFloats(ctx, engine);
 
     if (engine.status !== 'playing') {

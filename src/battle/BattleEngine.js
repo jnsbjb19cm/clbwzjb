@@ -86,6 +86,7 @@ export class BattleEngine {
     // 兼容既有动画回归与调试接口；两者始终指向同一特效队列。
     this.skillEffects = this.skillFx;
     this.impactFx = [];
+    this.bumpFx = [];
     this.deck = this.buildDeck(deckSlotIndices);
     this.selectedHandIndex = null;
     this.placingActive = false;
@@ -797,6 +798,11 @@ export class BattleEngine {
       const gridCol = this.getUnitGridCol(unit);
 
       if (this.hasBlockingEnemyInCell(unit, gridCol)) {
+        // 撞到阻挡敌人：接触点爆闪（bump 特效），节流避免连续闪烁
+        if (!unit._lastBumpAt || this.time - unit._lastBumpAt > 0.6) {
+          unit._lastBumpAt = this.time;
+          this.spawnBumpFx(unit.lane, unit.col);
+        }
         if (unit.specialEffect === 7 && this.trySuicideBomber(unit)) {
           unit.renderX = unit.col;
           unit.renderY = unit.lane;
@@ -913,12 +919,19 @@ export class BattleEngine {
     });
   }
 
+  /** 碰撞特效（bump）：移动单位撞到阻挡敌人时爆闪 */
+  spawnBumpFx(lane, col) {
+    this.bumpFx.push({ lane, col, t: 0, life: 0.55 });
+  }
+
   updateFx(dt) {
     for (const fx of this.skillFx) fx.t += dt;
     this.skillFx = this.skillFx.filter((fx) => fx.t < fx.duration);
     this.skillEffects = this.skillFx;
     for (const fx of this.impactFx) fx.t += dt;
     this.impactFx = this.impactFx.filter((fx) => fx.t < fx.life);
+    for (const fx of this.bumpFx) fx.t += dt;
+    this.bumpFx = this.bumpFx.filter((fx) => fx.t < fx.life);
   }
 
   spawnFloat(lane, col, amount) {

@@ -363,22 +363,20 @@ async function bakeRes(res, armatureRaw, atlasPath, sprites, armByName, viewType
   return meta;
 }
 
-/** 烘焙全局眩晕动画（vertigo 骨架，6 帧晕云），输出 vertigo.png/json */
-async function bakeVertigoArmature(atlasPath, sprites, armByName) {
-  const armRaw = armByName.get('vertigo');
+/** 烘焙全局状态特效骨架（vertigo 眩晕云 / freeze 冰冻 / bump 碰撞），输出 {name}.png/json */
+async function bakeGlobalArmature(name, atlasPath, sprites, armByName, { canvasSize = 200, anchorY = 0.5 } = {}) {
+  const armRaw = armByName.get(name);
   if (!armRaw) {
-    console.warn('  vertigo 骨架缺失，跳过眩晕动画');
+    console.warn(`  ${name} 骨架缺失，跳过`);
     return;
   }
-  const arm = parseArmature(armRaw, 'vertigo');
+  const arm = parseArmature(armRaw, name);
   const displayNames = collectAllDisplayNames(arm, armByName);
   const spriteMap = await buildSpriteMap(atlasPath, sprites, displayNames);
   if (spriteMap.size < 1) {
-    console.warn('  vertigo 无可用贴图');
+    console.warn(`  ${name} 无可用贴图`);
     return;
   }
-  const canvasSize = 200;
-  const anchorY = 0.5;
   const animDef = arm.animations?.default;
   const frameIdxs = bakeAnimationFrames(arm, 'default', spriteMap, 1);
   const frames = [];
@@ -390,7 +388,7 @@ async function bakeVertigoArmature(atlasPath, sprites, armByName) {
     ctx.translate(canvasSize / 2, canvasSize * anchorY);
     renderFrame(ctx, arm, 'default', fi, spriteMap, {
       armByName,
-      armName: 'vertigo',
+      armName: name,
       skipShadow: true,
       skipBullet: true,
     });
@@ -411,7 +409,7 @@ async function bakeVertigoArmature(atlasPath, sprites, armByName) {
     rects.push({ x: 0, y, w: canvasSize, h: canvasSize, bounds: frames[i].bounds });
   }
   const meta = {
-    res: 'vertigo',
+    res: name,
     frameW: canvasSize,
     frameH: canvasSize,
     uniformBounds: padBounds(frames[0].bounds, 6, canvasSize, canvasSize),
@@ -423,9 +421,9 @@ async function bakeVertigoArmature(atlasPath, sprites, armByName) {
       },
     },
   };
-  fs.writeFileSync(path.join(OUT_DIR, 'vertigo.png'), sheet.toBuffer('image/png'));
-  fs.writeFileSync(path.join(OUT_DIR, 'vertigo.json'), JSON.stringify(meta, null, 2));
-  console.log('  baked vertigo（眩晕动画）');
+  fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), sheet.toBuffer('image/png'));
+  fs.writeFileSync(path.join(OUT_DIR, `${name}.json`), JSON.stringify(meta, null, 2));
+  console.log(`  baked ${name}（全局特效）`);
 }
 
 async function main() {
@@ -531,8 +529,10 @@ async function main() {
     }
   }
 
-  // 全局眩晕动画（问题7：击晕动画），不随单位循环
-  await bakeVertigoArmature(atlasPath, soldierAtlas.sprites, armByName);
+  // 全局状态特效（问题7/5：眩晕云、冰冻、碰撞），不随单位循环
+  for (const name of ['vertigo', 'freeze', 'bump']) {
+    await bakeGlobalArmature(name, atlasPath, soldierAtlas.sprites, armByName);
+  }
 }
 
 main().catch((e) => {

@@ -256,8 +256,8 @@ body.battle-immersive .bg-stack {
 }
 
 body.battle-immersive .bg-layer-base {
-  background-image: url('/battle/background/grass-corridor.jpg') !important;
-  background-size: 100% 100% !important;
+  background-image: var(--bg-grass, var(--bg-base)) !important;
+  background-size: cover !important;
   background-position: center !important;
 }
 
@@ -266,9 +266,30 @@ body.battle-immersive .bg-layer-map {
   display: none !important;
 }
 
-/* BOSS/视频场地右侧由单位和基地承担，不再用巨型树柱遮住三分之一战场。 */
+/* 左右柱：铺满侧边、随场景切换（column1/ice/rock/mushroom），不遮住战场中部 */
+body.battle-immersive .bg-layer-left-column,
 body.battle-immersive .bg-layer-right-column {
-  display: none !important;
+  display: block !important;
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: var(--column-right-w, 370px) !important;
+  max-width: 24% !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
+  z-index: 3 !important;
+}
+
+body.battle-immersive .bg-layer-left-column {
+  left: 0 !important;
+  background-image: var(--bg-left) !important;
+  background-position: left center !important;
+}
+
+body.battle-immersive .bg-layer-right-column {
+  right: 0 !important;
+  background-image: var(--bg-right) !important;
+  background-position: right center !important;
 }
 
 body.battle-immersive .battlefield-wrap {
