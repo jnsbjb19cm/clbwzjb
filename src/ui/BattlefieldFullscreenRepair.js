@@ -19,7 +19,24 @@ import {
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldFullscreenRepair');
 const POINTER_DRAG_THRESHOLD = 6;
 
-/* 图2使用窄而高的矩形格，不是由横向宽度锁死的正方形。 */
+/*
+ * 这三张图来自用户指定的 resources/xinsucai 目录。
+ * 使用 import.meta.url 交给 Vite 处理，开发环境与 build 后路径保持一致。
+ */
+const ICE_BACK_URL = new URL(
+  '../../resources/xinsucai/backice.png',
+  import.meta.url,
+).href;
+const ICE_LEFT_URL = new URL(
+  '../../resources/xinsucai/leftice.png',
+  import.meta.url,
+).href;
+const ICE_RIGHT_URL = new URL(
+  '../../resources/xinsucai/rightice.png',
+  import.meta.url,
+).href;
+
+/* 图2使用窄而高的矩形格，不由横向宽度强行锁成正方形。 */
 const REFERENCE_GRID_Y = 105;
 const REFERENCE_GRID_W = GRID_BODY_W;
 const REFERENCE_GRID_H = 574;
@@ -31,10 +48,16 @@ function referenceCellTop(lane) {
 }
 
 function installGeometry(root) {
+  const viewport = root?.querySelector?.('.battle-game-wrap');
   const game = root?.querySelector?.('.game-container');
   const wrap = root?.querySelector?.('.battlefield-wrap');
   const overlay = root?.querySelector?.('#place-grid-overlay');
-  if (!game || !wrap) return;
+  if (!viewport || !game || !wrap) return;
+
+  viewport.classList.add('ice-reference-preview');
+  viewport.style.setProperty('--ice-back-url', `url("${ICE_BACK_URL}")`);
+  viewport.style.setProperty('--ice-left-url', `url("${ICE_LEFT_URL}")`);
+  viewport.style.setProperty('--ice-right-url', `url("${ICE_RIGHT_URL}")`);
 
   game.classList.add('battlefield-fullscreen-repair', 'battlefield-reference-exact');
   game.style.setProperty('--battle-grid-x', `${GRID_ORIGIN_X}px`);
@@ -48,6 +71,11 @@ function installGeometry(root) {
   overlay?.setAttribute('data-fullscreen-grid-repaired', '1');
 }
 
+/*
+ * 旧实现分别使用 scaleX/scaleY，会把人物、卡牌和背景横向拉扁。
+ * 现在只使用同一个 contain 比例：完整画面全部可见；剩余区域由冰雪背景和
+ * 左右柱填满，所以视觉上仍然是全屏战场，而不是黑边或绿色网页底色。
+ */
 function updateFullscreenScale(root) {
   const viewport = root?.querySelector?.('.battle-game-wrap');
   const game = root?.querySelector?.('.game-container');
@@ -55,14 +83,18 @@ function updateFullscreenScale(root) {
 
   const width = viewport.clientWidth || window.innerWidth || GAME_W;
   const height = viewport.clientHeight || window.innerHeight || GAME_H;
-  const scaleX = width / GAME_W;
-  const scaleY = height / GAME_H;
+  const scale = Math.min(width / GAME_W, height / GAME_H);
+  const renderedWidth = GAME_W * scale;
+  const renderedHeight = GAME_H * scale;
+  const offsetX = (width - renderedWidth) / 2;
+  const offsetY = (height - renderedHeight) / 2;
 
-  game.style.setProperty('--battle-scale', '1');
-  game.style.setProperty('--battle-scale-x', String(scaleX));
-  game.style.setProperty('--battle-scale-y', String(scaleY));
-  game.dataset.viewportScaleX = scaleX.toFixed(6);
-  game.dataset.viewportScaleY = scaleY.toFixed(6);
+  game.style.setProperty('--battle-uniform-scale', String(scale));
+  game.style.setProperty('--battle-offset-x', `${offsetX}px`);
+  game.style.setProperty('--battle-offset-y', `${offsetY}px`);
+  game.dataset.viewportScale = scale.toFixed(6);
+  game.dataset.viewportOffsetX = offsetX.toFixed(2);
+  game.dataset.viewportOffsetY = offsetY.toFixed(2);
 }
 
 function moveGhostToPointer(event, root = document) {
@@ -307,6 +339,28 @@ export function installBattlefieldFullscreenRepair() {
     return layout;
   };
 
+  /*
+   * 颜色只由当前卡牌是否能在该格部署决定。
+   * 不再因为“该格已有单位”就直接判红；移动卡叠固定卡等规则由
+   * BattleEngine.canDeploy 统一决定，中央两列和敌方区域也会自然返回 false。
+   */
+  BattleView.prototype.getPlaceCellState = function getCanDeployDrivenCellState(
+    lane,
+    col,
+  ) {
+    const handIndex = this.engine?.selectedHandIndex;
+    if (!Number.isInteger(handIndex) || !this.engine?.selectedCard) {
+      return 'place-forbidden';
+    }
+    try {
+      return this.engine.canDeploy?.(lane, col, handIndex, { silent: true })
+        ? 'place-ok'
+        : 'place-forbidden';
+    } catch {
+      return 'place-forbidden';
+    }
+  };
+
   BattleView.prototype.fitBattleScale = function fitBattleExactlyToViewport(root) {
     installGeometry(root);
     updateFullscreenScale(root);
@@ -392,11 +446,22 @@ export function installBattlefieldFullscreenRepair() {
         gridOffset: `${GRID_ORIGIN_X},${REFERENCE_GRID_Y}`,
         cellHeight: REFERENCE_CELL_H.toFixed(2),
       },
+      scale: Number(game?.dataset.viewportScale ?? 0),
+      offset: {
+        x: Number(game?.dataset.viewportOffsetX ?? 0),
+        y: Number(game?.dataset.viewportOffsetY ?? 0),
+      },
+      iceAssets: {
+        back: ICE_BACK_URL,
+        left: ICE_LEFT_URL,
+        right: ICE_RIGHT_URL,
+      },
       nativeHtmlDragDisabled:
         [...(hand?.querySelectorAll?.('[data-hand-idx]') ?? [])].every(
           (card) => card.draggable === false,
         ),
       zones: { ally: '0-4', obstacle: '5-6', enemy: '7-11' },
+      placementRule: 'BattleEngine.canDeploy',
       repaired: Boolean(game),
     };
   };
