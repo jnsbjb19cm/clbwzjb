@@ -19,6 +19,7 @@ import './ui/BattlefieldHpAlignment.css';
 import './ui/BattleHandTransparentFinal.css';
 import './ui/BattleSkillDock.css';
 import './ui/BattlefieldViewportFinal.css';
+import './ui/BattlefieldFullscreenRepair.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -41,6 +42,7 @@ import { installReferenceSkillDock } from './ui/BattleSkillDock.js';
 import { installBattlefieldRuntimeAuditFix } from './ui/BattlefieldRuntimeAuditFix.js';
 import { installBattleAttackTimingFix } from './ui/BattleAttackTimingFix.js';
 import { installBattleDragCursorCompatibility } from './ui/BattleDragCursorCompatibility.js';
+import { installBattlefieldFullscreenRepair } from './ui/BattlefieldFullscreenRepair.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -65,6 +67,7 @@ installReferenceSkillDock();
 installBattlefieldRuntimeAuditFix();
 installBattleAttackTimingFix();
 installBattleDragCursorCompatibility();
+installBattlefieldFullscreenRepair();
 
 const app = new App(document.getElementById('app'));
 app.mount();
