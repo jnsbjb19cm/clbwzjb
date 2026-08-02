@@ -4,7 +4,7 @@ export const CRAFT_QUALITY = {
   1: { id: 1, name: '劣质', color: '#757575', baseLabel: '灰' },
   2: { id: 2, name: '普通', color: '#f5f5f5', baseLabel: '白' },
   3: { id: 3, name: '精良', color: '#4caf50', baseLabel: '绿' },
-  4: { id: 4, name: '稀有', color: '#9c27b0', baseLabel: '紫' },
+  4: { id: 4, name: '完美', color: '#9c27b0', baseLabel: '紫' },
   5: { id: 5, name: '传说', color: '#ffb42d', baseLabel: '金' },
 };
 
