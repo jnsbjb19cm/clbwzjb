@@ -959,17 +959,26 @@ export class BattleRenderer {
         }
         void this.requestBulletAnim(fx.res);
       }
-      // 无弹道爆炸包（如近战命中）：扩散环回退，保证每次命中都有可见特效
+      // 无弹道爆炸包（如近战命中）：原版 ball-flicker 球体闪烁（dao effect.xml），画在卡中间
+      if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
+        void this.requestEffectAtlas();
+        continue;
+      }
       {
-        const progress = Math.max(0, Math.min(1, fx.t / 0.32));
-        const radius = CELL_W * (0.14 + 0.34 * progress);
+        const progress = Math.max(0, Math.min(0.999, fx.t / 0.35));
+        const frame = IMPACT_FRAMES[Math.floor(progress * IMPACT_FRAMES.length)];
+        const fullW = frame.frameWidth ?? frame.width;
+        const fullH = frame.frameHeight ?? frame.height;
+        const scale = (CELL_W * 0.7) / Math.max(fullW, fullH, 1);
+        const drawX = cx - fullW * scale / 2 - (frame.frameX ?? 0) * scale;
+        const drawY = cy - fullH * scale / 2 - (frame.frameY ?? 0) * scale;
         ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - progress) * 0.75;
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = '#e8f3ff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+        ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.2);
+        ctx.drawImage(
+          this.effectAtlasImage,
+          frame.x, frame.y, frame.width, frame.height,
+          drawX, drawY, frame.width * scale, frame.height * scale,
+        );
         ctx.restore();
       }
     }

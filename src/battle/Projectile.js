@@ -118,14 +118,14 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
 
   // 正式战斗统一交给 BattleEngine 结算，保证溅射目标也经过特性、状态和死亡链路。
   if (primary && typeof engine.resolveProjectileImpact === 'function') {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
+    engine.spawnImpactFx?.(primary.lane, primary.col, proj.damage, proj.sourceRes);
     engine.resolveProjectileImpact(proj, primary);
     return;
   }
 
   // 无 BattleEngine 的兼容回退。
   if (primary && proj.attackPattern && proj.attackPattern.kind !== 'all') {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
+    engine.spawnImpactFx?.(primary.lane, primary.col, proj.damage, proj.sourceRes);
     for (const vic of splashVictims(proj, primary, engine)) {
       if (!vic.alive) continue;
       const a = vic.takeDamage(proj.damage, engine.time);
@@ -136,7 +136,7 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   }
 
   if (primary) {
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
+    engine.spawnImpactFx?.(primary.lane, primary.col, proj.damage, proj.sourceRes);
     const a = primary.takeDamage(proj.damage, engine.time);
     if (a > 0) engine.spawnFloat(primary.lane, primary.col, -a);
     if (!primary.alive) engine.onUnitDeath(primary);
