@@ -60,6 +60,7 @@ import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
 import { installBattlefieldCombatPresentationFinal } from './ui/BattlefieldCombatPresentationFinal.js';
 import { installBattleRoomDeckUiV3 } from './ui/BattleRoomDeckUiV3.js';
 import { installBattlefieldSceneV3Final } from './ui/BattlefieldSceneV3Final.js';
+import { installBattlefieldViewportCanvasFixV3 } from './ui/BattlefieldViewportCanvasFixV3.js';
 import { installBattlefieldInputMappingV3 } from './ui/BattlefieldInputMappingV3.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { App } from './ui/App.js';
@@ -94,6 +95,7 @@ installMainCityBottomNavFinal();
 installBattlefieldCombatPresentationFinal();
 installBattleRoomDeckUiV3();
 installBattlefieldSceneV3Final();
+installBattlefieldViewportCanvasFixV3();
 installBattlefieldInputMappingV3();
 installBattleHandAvailabilityFinal();
 
