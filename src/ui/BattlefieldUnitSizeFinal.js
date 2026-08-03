@@ -4,21 +4,22 @@ import { isEffectivelyFlying, unitAnimPlayer } from '../battle/UnitAnimPlayer.js
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldUnitSizeFinal');
 
 /*
- * BattleRenderer 的原始布局：第1行额外乘 0.82，其余行乘 1。
- * 用户指定：
- * - 正常卡始终采用“原第1行”体积；
- * - 过小卡始终采用“原第2行”体积；
- * - 过大卡在“原第1行”基础上再缩小 18%。
+ * 0.82 只是旧 BattleRenderer 对第一路的防裁切倍率，不是用户认可的最终体积。
+ * 用户截图反馈上一轮把 0.82/1.00 当成绝对体积后，所有单位被错误缩小。
  *
- * 这里不再用 1.78/2.22 一类额外整体放大值，只抵消行差异，保留每张素材
- * 自身在 unitDisplayTuning 中的原始比例，避免同一卡跨行尺寸变化。
+ * 恢复本轮修改前已经在实机中使用的三组可见体积：
+ * - 正常：1.78
+ * - 过大素材：1.46
+ * - 过小素材：2.22
+ *
+ * 再按路线反向抵消旧 0.82，保证同一单位放在五路时最终体积一致。
  */
 const ORIGINAL_TOP_LANE_FACTOR = 0.82;
 const ORIGINAL_OTHER_LANE_FACTOR = 1;
 const TARGET_FACTOR = Object.freeze({
-  normal: ORIGINAL_TOP_LANE_FACTOR,
-  oversized: ORIGINAL_TOP_LANE_FACTOR * ORIGINAL_TOP_LANE_FACTOR,
-  undersized: ORIGINAL_OTHER_LANE_FACTOR,
+  normal: 1.78,
+  oversized: 1.46,
+  undersized: 2.22,
 });
 
 const NORMAL_NAMES = new Set([
