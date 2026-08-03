@@ -5,14 +5,18 @@ async function enterRoom(page) {
   await expect(page.locator('.game-room.room-deck-ui-v3')).toBeVisible();
 }
 
-test('deck drawer has one UI and confirmed deck survives reopening', async ({ page }) => {
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+async function clearDeckStorage(page) {
   await page.evaluate(() => {
     localStorage.removeItem('clbwz_room_decks_v4');
     localStorage.removeItem('clbwz_room_decks_v3');
     localStorage.removeItem('battle_deck_v2');
     localStorage.removeItem('battle_deck_ids');
   });
+}
+
+test('deck drawer has one UI and confirmed deck survives reopening', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await clearDeckStorage(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await enterRoom(page);
 
@@ -50,6 +54,43 @@ test('deck drawer has one UI and confirmed deck survives reopening', async ({ pa
 
   await page.screenshot({
     path: 'test-results/deck-room-single-ui.png',
+    fullPage: true,
+  });
+});
+
+test('reset clears the active draft, cancel restores it, and grade backgrounds are 1-5', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await enterRoom(page);
+
+  const before = await page.evaluate(() => window.__verifyBattleRoomDeckUiV3?.());
+  expect(before?.selected?.length).toBeGreaterThan(0);
+
+  await page.locator('#swap-card-btn').click();
+  await page.locator('[data-v3-action="reset"]').click();
+
+  const resetState = await page.evaluate(() => ({
+    deck: window.__verifyBattleRoomDeckUiV3?.(),
+    reset: window.__verifyBattleRoomDeckResetV4?.(),
+  }));
+  expect(resetState.reset?.selectedCount).toBe(0);
+  expect(resetState.reset?.draftCount).toBe(0);
+  await expect(page.locator('#deck-slots-row .v3-deck-slot.filled')).toHaveCount(0);
+
+  await page.locator('[data-v3-action="cancel"]').click();
+  const restored = await page.evaluate(() => window.__verifyBattleRoomDeckUiV3?.());
+  expect(restored?.selected).toEqual(before?.selected);
+
+  await page.locator('#swap-card-btn').click();
+  const visibleCards = page.locator('#drawer-cards .v3-drawer-card');
+  await expect(visibleCards.first()).toBeVisible();
+  const grades = await visibleCards.evaluateAll((cards) => cards.map((card) => Number(card.dataset.cardGrade)));
+  expect(grades.length).toBeGreaterThan(0);
+  expect(grades.every((grade) => Number.isInteger(grade) && grade >= 1 && grade <= 5)).toBeTruthy();
+  await expect(page.locator('#drawer-cards [data-card-grade="6"]')).toHaveCount(0);
+  await expect(page.locator('#drawer-cards .v3-atlas-card-bg')).toHaveCount(grades.length);
+
+  await page.screenshot({
+    path: 'test-results/deck-room-reset-and-grades.png',
     fullPage: true,
   });
 });
