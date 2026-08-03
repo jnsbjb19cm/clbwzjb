@@ -12,7 +12,8 @@ export class Card {
     this.atk = raw.card_atk;
     this.hp = raw.card_hp;
     this.cost = raw.cost_a;
-    this.quality = raw.card_quality;
+    /* 当前规则只保留1~5级；旧数据中的6级统一降为5级。 */
+    this.quality = Math.max(1, Math.min(5, Number(raw.card_quality) || 1));
     this.type = raw.card_type;
     this.cooldown = raw.card_cd;
     this.moveSpeed = raw.move_speed;
