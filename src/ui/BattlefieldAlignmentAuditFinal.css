@@ -1,0 +1,77 @@
+/*
+ * 战斗最终检测层：允许单位、攻击动画、抛物线和技能特效越过逻辑棋盘边缘；
+ * 基地血槽按顶部卡牌栏左右剩余空间对齐。
+ */
+
+body.battle-immersive .battle-alignment-audited-final,
+body.battle-immersive .battle-alignment-audited-final .battlefield-wrap,
+body.battle-immersive .battle-alignment-audited-final .bg-stack,
+body.battle-immersive .battle-alignment-audited-final .battle-unit-health-layer {
+  overflow: visible !important;
+  contain: none !important;
+  clip-path: none !important;
+  mask-image: none !important;
+}
+
+body.battle-immersive .battle-alignment-audited-final #battle-canvas {
+  max-width: none !important;
+  max-height: none !important;
+  image-rendering: auto !important;
+  transform-origin: 0 0 !important;
+  clip-path: none !important;
+  filter: none !important;
+}
+
+/* 顶部手牌允许星级、选中光效和卡牌立绘完整显示，不再被父容器硬裁。 */
+body.battle-immersive .battle-alignment-audited-final .top-ui,
+body.battle-immersive .battle-alignment-audited-final .top-ui .slots-container {
+  overflow: visible !important;
+}
+
+body.battle-immersive .battle-alignment-audited-final #hand .deck-slot {
+  overflow: hidden !important;
+}
+
+/* 血槽宽度由 JS 根据顶部手牌左右空白实时设置，样式只负责高度与层级。 */
+body.battle-immersive
+  .battle-game-wrap
+  > .base-hp-slot.base-hp-reference-final {
+  top: 0 !important;
+  height: clamp(36px, 5.1vh, 49px) !important;
+  min-width: 190px !important;
+  max-width: 430px !important;
+  z-index: 230 !important;
+}
+
+body.battle-immersive .base-hp-reference-final .base-hp-track-final {
+  inset: 2px 3px 2px !important;
+  border-radius: 3px 3px 13px 13px !important;
+}
+
+body.battle-immersive .base-hp-reference-final .hp {
+  top: 4px !important;
+}
+
+body.battle-immersive .base-hp-reference-final .label {
+  bottom: 4px !important;
+}
+
+/* 画布只负责单位与特效；格子层继续保持原本点击区域，不跟着 overscan 放大。 */
+body.battle-immersive .battle-alignment-audited-final #place-grid-overlay {
+  overflow: visible !important;
+  clip-path: none !important;
+}
+
+/* 名称和血条是最终 pass，提升清晰度但不改变单位逻辑位置。 */
+body.battle-immersive .battle-alignment-audited-final .battlefield-wrap {
+  isolation: isolate !important;
+}
+
+@media (max-width: 1000px), (max-height: 650px) {
+  body.battle-immersive
+    .battle-game-wrap
+    > .base-hp-slot.base-hp-reference-final {
+    min-width: 150px !important;
+    height: 34px !important;
+  }
+}
