@@ -32,6 +32,7 @@ import './ui/BattleRoomDeckAtlasV3.css';
 import './ui/BattleRoomCardGradeFinal.css';
 import './ui/BattlefieldSceneV3Final.css';
 import './ui/BattlefieldFrameAlignmentFinal.css';
+import './ui/BattlefieldCoordinateAuthorityFinal.css';
 import './ui/BattleHandStateV3.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
@@ -70,6 +71,7 @@ import { installBattlefieldInputMappingV3 } from './ui/BattlefieldInputMappingV3
 import { installBattlefieldUnitSizeFinal } from './ui/BattlefieldUnitSizeFinal.js';
 import { installBattlefieldLaneFxFinal } from './ui/BattlefieldLaneFxFinal.js';
 import { installBattlefieldSkillTargetFinal } from './ui/BattlefieldSkillTargetFinal.js';
+import { installBattlefieldCoordinateAuthorityFinal } from './ui/BattlefieldCoordinateAuthorityFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { App } from './ui/App.js';
 
@@ -110,6 +112,7 @@ installBattlefieldInputMappingV3();
 installBattlefieldUnitSizeFinal();
 installBattlefieldLaneFxFinal();
 installBattlefieldSkillTargetFinal();
+installBattlefieldCoordinateAuthorityFinal();
 installBattleHandAvailabilityFinal();
 
 const app = new App(document.getElementById('app'));
