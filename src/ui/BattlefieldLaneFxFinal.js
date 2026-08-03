@@ -27,6 +27,19 @@ function laneCenterY(fracLane, arcOffset = 0) {
     - (Number(arcOffset) || 0) * CELL_H;
 }
 
+function projectileVisualLane(projectile) {
+  /*
+   * Projectile.update() 的 y 才是“从射手本行到目标行”的真实插值。
+   * 旧 visualLane 在三头仙人掌创建子弹后被直接写成目标行，会让子弹一出生
+   * 就跳到其他行，因此这里只把它作为最后兼容回退。
+   */
+  if (Number.isFinite(Number(projectile?.y))) return Number(projectile.y);
+  if (Number.isFinite(Number(projectile?.lane))) return Number(projectile.lane);
+  if (Number.isFinite(Number(projectile?.visualLane))) return Number(projectile.visualLane);
+  if (Number.isFinite(Number(projectile?.hitLane))) return Number(projectile.hitLane);
+  return 0;
+}
+
 function displayCompensation(renderer) {
   const canvas = renderer?.canvas;
   const rect = canvas?.getBoundingClientRect?.();
@@ -54,23 +67,24 @@ function drawProjectilesCentered(ctx, engine) {
   for (const projectile of engine.projectiles ?? []) {
     if (!projectile.launched) continue;
     const drawX = colFracToX(projectile.x);
-    const visualLane = Number.isFinite(Number(projectile.visualLane))
-      ? Number(projectile.visualLane)
-      : Number.isFinite(Number(projectile.y))
-        ? Number(projectile.y)
-        : Number(projectile.hitLane ?? projectile.lane) || 0;
+    const visualLane = projectileVisualLane(projectile);
     const drawY = laneCenterY(visualLane, projectile.arcOffset ?? 0);
-    const expectedY = laneCenterY(projectile.hitLane ?? projectile.lane, 0);
+    const sourceY = laneCenterY(projectile.sourceLane ?? projectile.lane, 0);
+    const targetY = laneCenterY(projectile.hitLane ?? projectile.lane, 0);
     const visualScale = projectile.trajectory === 'parabola' ? 1.24 : 1.14;
 
     this._laneProjectileAudit.push({
       id: projectile.id,
       sourceRes: projectile.sourceRes,
+      sourceLane: projectile.sourceLane ?? projectile.lane,
       lane: projectile.lane,
       hitLane: projectile.hitLane,
+      storedVisualLane: projectile.visualLane,
       visualLane,
+      progress: projectile.progress ?? 0,
       drawY,
-      expectedY,
+      sourceY,
+      targetY,
       arcOffset: projectile.arcOffset ?? 0,
     });
 
@@ -107,7 +121,7 @@ function drawProjectilesCentered(ctx, engine) {
           ? (projectile.owner === 'player' ? 0 : Math.PI)
           : Math.atan2(
               (Number(projectile.hitLane) - Number(projectile.lane)) * (CELL_H + GRID_GAP),
-              Number(projectile.hitCol) - Number(projectile.startCol),
+              (Number(projectile.hitCol) - Number(projectile.startCol)) * (CELL_W + GRID_GAP),
             );
         ctx.translate(drawX, drawY);
         ctx.rotate(angle);
@@ -133,6 +147,26 @@ export function installBattlefieldLaneFxFinal() {
 
   BattleRenderer.prototype.drawProjectiles = drawProjectilesCentered;
 
+  const previousFireProjectile = BattleEngine.prototype.fireProjectile;
+  BattleEngine.prototype.fireProjectile = function fireProjectileFromUnitCenter(
+    unit,
+    target,
+    damage,
+    opts = {},
+  ) {
+    const before = this.projectiles.length;
+    const result = previousFireProjectile.call(this, unit, target, damage, opts);
+    const projectile = this.projectiles[before] ?? this.projectiles.at(-1);
+    if (projectile) {
+      projectile.sourceLane = Number(unit?.lane) || 0;
+      projectile.sourceCol = Number(unit?.col) || 0;
+      projectile.lane = projectile.sourceLane;
+      projectile.y = projectile.sourceLane;
+      projectile.x = projectile.sourceCol;
+    }
+    return result;
+  };
+
   const previousSpawnImpactFx = BattleEngine.prototype.spawnImpactFx;
   BattleEngine.prototype.spawnImpactFx = function spawnImpactFxOnHitLane(
     lane,
@@ -152,6 +186,12 @@ export function installBattlefieldLaneFxFinal() {
     return {
       enabled: true,
       laneCenters: Array.from({ length: LANES }, (_, lane) => laneCenterY(lane, 0)),
+      visualLanePriorityProbe: projectileVisualLane({
+        y: 2,
+        lane: 2,
+        visualLane: 0,
+        hitLane: 0,
+      }),
       projectiles: renderer?._laneProjectileAudit ?? [],
       impacts: view?.engine?.impactFx?.map((fx) => ({ lane: fx.lane, col: fx.col })) ?? [],
     };
