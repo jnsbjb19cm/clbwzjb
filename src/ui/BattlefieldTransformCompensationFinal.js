@@ -82,6 +82,12 @@ function removePortalColumns(view) {
   view.__viewportColumnNodes = [];
 }
 
+function removeLateLegacyColumns() {
+  document.querySelectorAll(
+    '.bg-layer-left-column:not([data-battle-viewport-portal]), .bg-layer-right-column:not([data-battle-viewport-portal])',
+  ).forEach((column) => column.remove());
+}
+
 function captureColumnVisual(column) {
   const computed = getComputedStyle(column);
   const rect = column.getBoundingClientRect();
@@ -116,7 +122,11 @@ function createPortalColumn(source, side) {
   portal.style.setProperty('background-repeat', visual.backgroundRepeat || 'no-repeat', 'important');
 
   source.remove();
-  document.body.appendChild(portal);
+  /*
+   * 放在 #app 之前，确保公共选择器 .bg-layer-*-column 总是先命中真正的视口柱，
+   * 不会命中其他补丁在稍后阶段重新生成的 0 高旧节点。
+   */
+  document.body.prepend(portal);
   return portal;
 }
 
@@ -173,20 +183,37 @@ function portalAndAlignColumns(view) {
 
   alignPortalColumn(left, 'left');
   alignPortalColumn(right, 'right');
+  removeLateLegacyColumns();
 }
 
 function alignExistingPortalColumns(view) {
   for (const column of view.__viewportColumnNodes ?? []) {
+    if (column.parentElement !== document.body) document.body.prepend(column);
     alignPortalColumn(column, column.dataset.battleViewportPortal || 'left');
   }
 }
 
 function scheduleColumnAlignment(view) {
   alignExistingPortalColumns(view);
+  removeLateLegacyColumns();
   requestAnimationFrame(() => {
     alignExistingPortalColumns(view);
-    requestAnimationFrame(() => alignExistingPortalColumns(view));
+    removeLateLegacyColumns();
+    requestAnimationFrame(() => {
+      alignExistingPortalColumns(view);
+      removeLateLegacyColumns();
+    });
   });
+}
+
+function installColumnObserver(view) {
+  view.__viewportColumnObserver?.disconnect?.();
+  const observer = new MutationObserver(() => {
+    removeLateLegacyColumns();
+    alignExistingPortalColumns(view);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  view.__viewportColumnObserver = observer;
 }
 
 function installForView(view) {
@@ -201,6 +228,7 @@ function installForView(view) {
   view.__transformCompDragHandler = dragHandler;
 
   portalAndAlignColumns(view);
+  installColumnObserver(view);
 
   if (view.__transformCompResizeHandler) {
     window.removeEventListener('resize', view.__transformCompResizeHandler);
@@ -233,6 +261,8 @@ export function installBattlefieldTransformCompensationFinal() {
       window.removeEventListener('resize', this.__transformCompResizeHandler);
       this.__transformCompResizeHandler = null;
     }
+    this.__viewportColumnObserver?.disconnect?.();
+    this.__viewportColumnObserver = null;
     removePortalColumns(this);
     return previousDestroy.call(this);
   };
@@ -246,11 +276,13 @@ export function installBattlefieldTransformCompensationFinal() {
     const styleAudit = (node) => node ? {
       parent: node.parentElement?.tagName ?? null,
       className: node.className,
+      portal: node.dataset.battleViewportPortal ?? null,
       inlineHeight: node.style.getPropertyValue('height'),
       computedHeight: getComputedStyle(node).height,
       display: getComputedStyle(node).display,
       position: getComputedStyle(node).position,
       offsetHeight: node.offsetHeight,
+      matchingCount: document.querySelectorAll(`.${node.classList[0]}`).length,
     } : null;
     return {
       enabled: true,
