@@ -6,14 +6,14 @@ async function enterRoom(page) {
 }
 
 test('deck drawer has one UI and confirmed deck survives reopening', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => {
     localStorage.removeItem('clbwz_room_decks_v4');
     localStorage.removeItem('clbwz_room_decks_v3');
     localStorage.removeItem('battle_deck_v2');
     localStorage.removeItem('battle_deck_ids');
   });
-
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await enterRoom(page);
 
   await page.locator('#swap-card-btn').click();
