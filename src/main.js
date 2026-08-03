@@ -73,6 +73,7 @@ import { installBattlefieldLaneFxFinal } from './ui/BattlefieldLaneFxFinal.js';
 import { installBattlefieldSkillTargetFinal } from './ui/BattlefieldSkillTargetFinal.js';
 import { installBattlefieldCoordinateAuthorityFinal } from './ui/BattlefieldCoordinateAuthorityFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
+import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTransformCompensationFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -114,6 +115,7 @@ installBattlefieldLaneFxFinal();
 installBattlefieldSkillTargetFinal();
 installBattlefieldCoordinateAuthorityFinal();
 installBattleHandAvailabilityFinal();
+installBattlefieldTransformCompensationFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
