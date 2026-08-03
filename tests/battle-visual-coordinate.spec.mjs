@@ -22,12 +22,17 @@ test('visual grid and mouse use one reversible client-to-cell mapping', async ({
   }
 });
 
-test('drag ghost follows the pointer instead of a different grid rectangle', async ({ page }) => {
+test('drag ghost visible center follows the pointer under a transformed battle page', async ({ page }) => {
   await enterBattle(page);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
     const view = document.querySelector('.battlefield-wrap')?.__battleView
       ?? document.querySelector('.game-container')?.__battleView;
     const ghost = document.querySelector('#drag-ghost');
+    const pageRoot = document.querySelector('.battle-page');
+    pageRoot.style.transform = 'scale(0.91)';
+    pageRoot.style.transformOrigin = '0 0';
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
     view.dragHandIndex = 0;
     ghost.classList.remove('hidden');
     const clientX = 733;
@@ -39,15 +44,17 @@ test('drag ghost follows the pointer instead of a different grid rectangle', asy
       clientY,
       dataTransfer: new DataTransfer(),
     }));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const rect = ghost.getBoundingClientRect();
     return {
       clientX,
       clientY,
-      left: Number.parseFloat(ghost.style.left),
-      top: Number.parseFloat(ghost.style.top),
+      centerX: rect.left + rect.width / 2,
+      centerY: rect.top + rect.height / 2,
     };
   });
-  expect(Math.abs(result.left - result.clientX)).toBeLessThan(2);
-  expect(Math.abs(result.top - result.clientY)).toBeLessThan(2);
+  expect(Math.abs(result.centerX - result.clientX)).toBeLessThan(2);
+  expect(Math.abs(result.centerY - result.clientY)).toBeLessThan(2);
 });
 
 test('unit groups keep the approved visible scale and stay equal across lanes', async ({ page }) => {
@@ -63,34 +70,82 @@ test('unit groups keep the approved visible scale and stay equal across lanes', 
   }
 });
 
-test('summon effect center is the summoned unit foot on screen', async ({ page }) => {
+test('real summon effect center is the deployed unit foot on screen', async ({ page }) => {
   await enterBattle(page);
-  const result = await page.evaluate(() => window.__verifyBattlefieldCoordinateAuthorityFinal?.());
-  expect(result?.deployProbe).toBeTruthy();
-  expect(Math.abs(result.deployProbe.effectClientX - result.deployProbe.unitClientX)).toBeLessThan(2);
-  expect(Math.abs(result.deployProbe.effectClientY - result.deployProbe.unitFootClientY)).toBeLessThan(2);
+  const result = await page.evaluate(async () => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    const card = view.db.getById(2);
+    view.engine.trainingMode = true;
+    view.engine.deck[0].card = card;
+    view.engine.selectCard(0);
+    await view.engine.deploy(2, 2, 0);
+    view.renderer.drawDeployEffects(view.renderer.ctx, view.engine);
+    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    return audit.runtime.deploy.at(-1);
+  });
+  expect(result).toBeTruthy();
+  expect(Math.abs(result.effectClientX - result.unitClientX)).toBeLessThan(2);
+  expect(Math.abs(result.effectClientY - result.unitFootClientY)).toBeLessThan(2);
 });
 
-test('super wheat projectile starts at its visible muzzle and stays on its lane', async ({ page }) => {
+test('real super wheat projectile starts at its visible muzzle and stays on its lane', async ({ page }) => {
   await enterBattle(page);
-  const result = await page.evaluate(() => window.__verifyBattlefieldCoordinateAuthorityFinal?.());
-  expect(result?.superWheatProbe?.sourceRes).toBe(91);
-  expect(Math.abs(result.superWheatProbe.drawClientX - result.superWheatProbe.muzzleClientX)).toBeLessThan(2);
-  expect(Math.abs(result.superWheatProbe.drawClientY - result.superWheatProbe.muzzleClientY)).toBeLessThan(2);
-  expect(result.superWheatProbe.sourceLane).toBe(result.superWheatProbe.visualLane);
+  const result = await page.evaluate(async () => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    const card = view.db.getById(91);
+    view.engine.trainingMode = true;
+    view.engine.deck[0].card = card;
+    view.engine.selectCard(0);
+    await view.engine.deploy(2, 2, 0);
+    const unit = view.engine.units.at(-1);
+    const target = { uid: 991002, alive: true, team: 'enemy', lane: 2, col: 8 };
+    view.engine.fireProjectile(unit, target, 14, {
+      trajectory: 'straight',
+      targetUid: target.uid,
+      hitLane: 2,
+      hitCol: 8,
+      resolveCol: 8,
+    });
+    const projectile = view.engine.projectiles.at(-1);
+    projectile.delay = 0;
+    projectile.launched = true;
+    projectile.progress = 0;
+    projectile.x = projectile.startCol;
+    projectile.y = projectile.lane;
+    view.renderer.drawProjectiles(view.renderer.ctx, view.engine);
+    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    return audit.runtime.projectiles.find((item) => item.id === projectile.id);
+  });
+  expect(result?.sourceRes).toBe(91);
+  expect(Math.abs(result.drawClientX - result.muzzleClientX)).toBeLessThan(2);
+  expect(Math.abs(result.drawClientY - result.muzzleClientY)).toBeLessThan(2);
+  expect(result.sourceLane).toBe(result.visualLane);
 });
 
 test('tomato bomb and selected target cell share the same screen anchor', async ({ page }) => {
   await enterBattle(page);
-  const result = await page.evaluate(() => window.__verifyBattlefieldCoordinateAuthorityFinal?.());
-  expect(result?.tomatoProbe?.skillId).toBe(500);
-  expect(Math.abs(result.tomatoProbe.drawClientX - result.tomatoProbe.cellClientX)).toBeLessThan(2);
-  expect(Math.abs(result.tomatoProbe.drawClientY - result.tomatoProbe.cellClientY)).toBeLessThan(2);
+  const result = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    view.engine.pushSkillEffect('aoe_damage', { lane: 3, col: 7 }, 1, 500, 1.2, false);
+    view.renderer.drawSkillFx(view.renderer.ctx, view.engine);
+    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    return audit.runtime.skills.filter((item) => item.skillId === 500).at(-1);
+  });
+  expect(result?.skillId).toBe(500);
+  expect(Math.abs(result.drawClientX - result.cellClientX)).toBeLessThan(2);
+  expect(Math.abs(result.drawClientY - result.cellClientY)).toBeLessThan(2);
 });
 
-test('ice columns touch all four viewport edges', async ({ page }) => {
+test('ice columns stay on all four viewport edges under a transformed battle page', async ({ page }) => {
   await enterBattle(page);
-  const result = await page.evaluate(() => {
+  const result = await page.evaluate(async () => {
+    const pageRoot = document.querySelector('.battle-page');
+    pageRoot.style.transform = 'scale(0.91)';
+    pageRoot.style.transformOrigin = '0 0';
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const left = document.querySelector('.bg-layer-left-column')?.getBoundingClientRect();
     const right = document.querySelector('.bg-layer-right-column')?.getBoundingClientRect();
     return {
