@@ -29,7 +29,9 @@ import './ui/BattlefieldCombatPresentationFinal.css';
 import './ui/BattleHandCooldownFinal.css';
 import './ui/BattleRoomDeckUiV3.css';
 import './ui/BattleRoomDeckAtlasV3.css';
+import './ui/BattleRoomCardGradeFinal.css';
 import './ui/BattlefieldSceneV3Final.css';
+import './ui/BattlefieldFrameAlignmentFinal.css';
 import './ui/BattleHandStateV3.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
@@ -60,10 +62,12 @@ import { installBattlefieldMinimalHudFinal } from './ui/BattlefieldMinimalHudFin
 import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
 import { installBattlefieldCombatPresentationFinal } from './ui/BattlefieldCombatPresentationFinal.js';
 import { installBattleRoomDeckUiV3 } from './ui/BattleRoomDeckUiV3.js';
+import { installBattleRoomDeckResetV4 } from './ui/BattleRoomDeckResetV4.js';
 import { installBattleRoomDeckAtlasV3 } from './ui/BattleRoomDeckAtlasV3.js';
 import { installBattlefieldSceneV3Final } from './ui/BattlefieldSceneV3Final.js';
 import { installBattlefieldViewportCanvasFixV3 } from './ui/BattlefieldViewportCanvasFixV3.js';
 import { installBattlefieldInputMappingV3 } from './ui/BattlefieldInputMappingV3.js';
+import { installBattlefieldLaneFxFinal } from './ui/BattlefieldLaneFxFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { App } from './ui/App.js';
 
@@ -96,10 +100,12 @@ installBattlefieldMinimalHudFinal();
 installMainCityBottomNavFinal();
 installBattlefieldCombatPresentationFinal();
 installBattleRoomDeckUiV3();
+installBattleRoomDeckResetV4();
 installBattleRoomDeckAtlasV3();
 installBattlefieldSceneV3Final();
 installBattlefieldViewportCanvasFixV3();
 installBattlefieldInputMappingV3();
+installBattlefieldLaneFxFinal();
 installBattleHandAvailabilityFinal();
 
 const app = new App(document.getElementById('app'));
