@@ -16,8 +16,7 @@ function centerOf(rect) {
 
 /*
  * position:fixed 会在 transformed ancestor 下退化为“相对该祖先固定”。
- * 不猜祖先是哪一层，直接测量元素的 100 CSS px 在屏幕上移动了多少像素，
- * 再把 clientX/clientY 反算回元素实际使用的局部坐标。
+ * 拖拽幽灵仍留在战斗 DOM 内，因此测量它的局部坐标系后反算 client 坐标。
  */
 function measureElementCoordinateSystem(element) {
   const oldLeft = element.style.getPropertyValue('left');
@@ -78,67 +77,102 @@ function placeGhostAtClientPoint(ghost, clientX, clientY) {
   ghost.dataset.pointerY = String(clientY);
 }
 
-function alignColumnToViewport(column, side) {
-  if (!column) return;
-  const computed = getComputedStyle(column);
-  if (!column.dataset.viewportBaseWidth) {
-    column.dataset.viewportBaseWidth = String(
-      Math.max(1, Number.parseFloat(computed.width) || column.offsetWidth || 240),
-    );
+function removePortalColumns(view) {
+  for (const column of view.__viewportColumnNodes ?? []) {
+    column?.remove?.();
   }
-  const baseWidth = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
-  const targetHeight = Math.max(1, window.innerHeight);
+  view.__viewportColumnNodes = [];
+}
 
-  column.style.setProperty('position', 'fixed', 'important');
-  column.style.setProperty('right', 'auto', 'important');
-  column.style.setProperty('bottom', 'auto', 'important');
-  column.style.setProperty('transform', 'none', 'important');
-  column.style.setProperty('width', `${baseWidth}px`, 'important');
-  column.style.setProperty('height', `${targetHeight}px`, 'important');
-  column.style.setProperty('left', '0px', 'important');
-  column.style.setProperty('top', '0px', 'important');
+function captureColumnVisual(column) {
+  const computed = getComputedStyle(column);
+  const rect = column.getBoundingClientRect();
+  return {
+    width: Math.max(1, rect.width || Number.parseFloat(computed.width) || 240),
+    backgroundImage: computed.backgroundImage,
+    backgroundSize: computed.backgroundSize,
+    backgroundPosition: computed.backgroundPosition,
+    backgroundRepeat: computed.backgroundRepeat,
+  };
+}
+
+function portalColumn(column, side) {
+  if (!column) return null;
+
+  const visual = captureColumnVisual(column);
+  column.dataset.battleViewportPortal = side;
+  column.dataset.viewportBaseWidth = String(visual.width);
 
   /*
-   * 直接用元素自身屏幕尺寸反推真实缩放，不再依赖寻找 transformed ancestor。
-   * 例如页面被 scale(.91) 后，864 CSS px 实际只显示 786.24 px；这里会测得 .91，
-   * 再把 CSS 高度补偿到 864/.91，使最终屏幕高度仍为 864。
+   * 柱子的背景 URL 原本来自 battle-game-wrap 上的 CSS 变量。
+   * 移到 body 前先固化计算后的背景值，避免离开原父级后变量丢失。
    */
-  let rect = column.getBoundingClientRect();
-  const screenScaleX = Math.max(0.001, rect.width / baseWidth);
-  const screenScaleY = Math.max(0.001, rect.height / targetHeight);
-  column.style.setProperty('width', `${baseWidth / screenScaleX}px`, 'important');
-  column.style.setProperty('height', `${targetHeight / screenScaleY}px`, 'important');
+  column.style.setProperty('background-image', visual.backgroundImage, 'important');
+  column.style.setProperty('background-size', '100% 100%', 'important');
+  column.style.setProperty('background-position', visual.backgroundPosition || 'center top', 'important');
+  column.style.setProperty('background-repeat', visual.backgroundRepeat || 'no-repeat', 'important');
 
-  const map = measureElementCoordinateSystem(column);
-  rect = column.getBoundingClientRect();
-  let localLeft = side === 'right'
-    ? (window.innerWidth - rect.right) / map.scaleX
-    : -rect.left / map.scaleX;
-  let localTop = -rect.top / map.scaleY;
-  column.style.setProperty('left', `${localLeft}px`, 'important');
-  column.style.setProperty('top', `${localTop}px`, 'important');
-
-  /* 屏幕空间闭环，吸收亚像素、边框和复合缩放误差。 */
-  rect = column.getBoundingClientRect();
-  localLeft += side === 'right'
-    ? (window.innerWidth - rect.right) / map.scaleX
-    : -rect.left / map.scaleX;
-  localTop += -rect.top / map.scaleY;
-  column.style.setProperty('left', `${localLeft}px`, 'important');
-  column.style.setProperty('top', `${localTop}px`, 'important');
+  document.body.appendChild(column);
+  return column;
 }
 
-function alignColumns() {
-  alignColumnToViewport(document.querySelector('.bg-layer-left-column'), 'left');
-  alignColumnToViewport(document.querySelector('.bg-layer-right-column'), 'right');
+function alignPortalColumn(column, side) {
+  if (!column) return;
+  const width = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
+
+  /*
+   * 柱子必须是浏览器视口装饰，而不是战斗页子元素。
+   * 挂到 body 后，battle-page/game-container 的任何 transform 都不会再缩短柱子。
+   */
+  column.style.setProperty('position', 'fixed', 'important');
+  column.style.setProperty('top', '0px', 'important');
+  column.style.setProperty('bottom', '0px', 'important');
+  column.style.setProperty('height', 'auto', 'important');
+  column.style.setProperty('width', `${width}px`, 'important');
+  column.style.setProperty('transform', 'none', 'important');
+  column.style.setProperty('opacity', '1', 'important');
+  column.style.setProperty('overflow', 'visible', 'important');
+  column.style.setProperty('clip-path', 'none', 'important');
+  column.style.setProperty('pointer-events', 'none', 'important');
+  column.style.setProperty('z-index', '8', 'important');
+  column.style.setProperty('display', 'block', 'important');
+
+  if (side === 'right') {
+    column.style.setProperty('right', '0px', 'important');
+    column.style.setProperty('left', 'auto', 'important');
+  } else {
+    column.style.setProperty('left', '0px', 'important');
+    column.style.setProperty('right', 'auto', 'important');
+  }
 }
 
-function scheduleColumnAlignment() {
-  /* MutationObserver 比测试/浏览器下一帧更早执行；先同步对齐，再做两帧兜底。 */
-  alignColumns();
+function portalAndAlignColumns(view) {
+  const wrap = view.viewRoot?.querySelector?.('.battle-game-wrap')
+    ?? document.querySelector('.battle-game-wrap');
+  if (!wrap) return;
+
+  /* renderBattle 可能在同一个 BattleView 上重建 DOM，先清理上一场遗留的 body portal。 */
+  removePortalColumns(view);
+
+  const left = portalColumn(wrap.querySelector('.bg-layer-left-column'), 'left');
+  const right = portalColumn(wrap.querySelector('.bg-layer-right-column'), 'right');
+  view.__viewportColumnNodes = [left, right].filter(Boolean);
+
+  alignPortalColumn(left, 'left');
+  alignPortalColumn(right, 'right');
+}
+
+function alignExistingPortalColumns(view) {
+  for (const column of view.__viewportColumnNodes ?? []) {
+    alignPortalColumn(column, column.dataset.battleViewportPortal || 'left');
+  }
+}
+
+function scheduleColumnAlignment(view) {
+  alignExistingPortalColumns(view);
   requestAnimationFrame(() => {
-    alignColumns();
-    requestAnimationFrame(alignColumns);
+    alignExistingPortalColumns(view);
+    requestAnimationFrame(() => alignExistingPortalColumns(view));
   });
 }
 
@@ -153,24 +187,16 @@ function installForView(view) {
   document.addEventListener('dragover', dragHandler);
   view.__transformCompDragHandler = dragHandler;
 
+  portalAndAlignColumns(view);
+
   if (view.__transformCompResizeHandler) {
     window.removeEventListener('resize', view.__transformCompResizeHandler);
   }
-  window.addEventListener('resize', scheduleColumnAlignment);
-  view.__transformCompResizeHandler = scheduleColumnAlignment;
+  const resizeHandler = () => scheduleColumnAlignment(view);
+  window.addEventListener('resize', resizeHandler);
+  view.__transformCompResizeHandler = resizeHandler;
 
-  view.__transformCompObserver?.disconnect();
-  const pageRoot = document.querySelector('.battle-page');
-  if (pageRoot) {
-    const observer = new MutationObserver(scheduleColumnAlignment);
-    observer.observe(pageRoot, {
-      attributes: true,
-      attributeFilter: ['style', 'class'],
-    });
-    view.__transformCompObserver = observer;
-  }
-
-  scheduleColumnAlignment();
+  scheduleColumnAlignment(view);
 }
 
 export function installBattlefieldTransformCompensationFinal() {
@@ -194,8 +220,7 @@ export function installBattlefieldTransformCompensationFinal() {
       window.removeEventListener('resize', this.__transformCompResizeHandler);
       this.__transformCompResizeHandler = null;
     }
-    this.__transformCompObserver?.disconnect();
-    this.__transformCompObserver = null;
+    removePortalColumns(this);
     return previousDestroy.call(this);
   };
 
