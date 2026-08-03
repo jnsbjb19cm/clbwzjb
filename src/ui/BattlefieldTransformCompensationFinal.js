@@ -119,6 +119,7 @@ function portalColumn(column, side) {
 function alignPortalColumn(column, side) {
   if (!column) return;
   const width = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
+  const height = Math.max(1, window.innerHeight);
 
   /*
    * 柱子必须是浏览器视口装饰，而不是战斗页子元素。
@@ -126,8 +127,8 @@ function alignPortalColumn(column, side) {
    */
   column.style.setProperty('position', 'fixed', 'important');
   column.style.setProperty('top', '0px', 'important');
-  column.style.setProperty('bottom', '0px', 'important');
-  column.style.setProperty('height', 'auto', 'important');
+  column.style.setProperty('bottom', 'auto', 'important');
+  column.style.setProperty('height', `${height}px`, 'important');
   column.style.setProperty('width', `${width}px`, 'important');
   column.style.setProperty('transform', 'none', 'important');
   column.style.setProperty('opacity', '1', 'important');
