@@ -9,12 +9,17 @@ async function enterBattle(page) {
   await page.waitForTimeout(900);
 }
 
-test('unit size groups use fixed first-row and second-row baselines on every lane', async ({ page }) => {
+test('unit size groups keep the approved visible baselines on every lane', async ({ page }) => {
   await enterBattle(page);
 
   const audit = await page.evaluate(() => window.__verifyBattlefieldUnitSizeFinal?.());
   expect(audit?.enabled).toBeTruthy();
   expect(audit?.sourceLaneFactors).toEqual([0.82, 1, 1, 1, 1]);
+  expect(audit?.targetFactors).toEqual({
+    normal: 1.78,
+    oversized: 1.46,
+    undersized: 2.22,
+  });
 
   const byName = Object.fromEntries(audit.samples.map((sample) => [sample.name, sample]));
   expect(byName['花生射手']?.group).toBe('normal');
@@ -33,7 +38,7 @@ test('unit size groups use fixed first-row and second-row baselines on every lan
   }
 });
 
-test('projectiles use runtime y interpolation instead of stale target visualLane', async ({ page }) => {
+test('projectile at progress zero is drawn at the source muzzle, not stale visualLane', async ({ page }) => {
   await enterBattle(page);
 
   const audit = await page.evaluate(() => {
@@ -44,6 +49,7 @@ test('projectiles use runtime y interpolation instead of stale target visualLane
       owner: 'player',
       launched: true,
       sourceLane: 2,
+      sourceCol: 2,
       lane: 2,
       y: 2,
       visualLane: 0,
@@ -54,27 +60,27 @@ test('projectiles use runtime y interpolation instead of stale target visualLane
       progress: 0,
       arcOffset: 0,
       trajectory: 'straight',
+      sourceUid: null,
       sourceRes: null,
       color: '#fff',
       flightT: 0,
     };
     view.engine.projectiles.push(projectile);
     view.renderer.drawProjectiles(view.renderer.ctx, view.engine);
+    const result = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
     view.engine.projectiles = view.engine.projectiles.filter((item) => item !== projectile);
-    return window.__verifyBattlefieldLaneFxFinal?.();
+    return result;
   });
 
   expect(audit?.enabled).toBeTruthy();
-  expect(audit?.visualLanePriorityProbe).toBe(2);
-  const projectile = audit.projectiles.find((item) => item.id === 990001);
+  const projectile = audit.runtime.projectiles.find((item) => item.id === 990001);
   expect(projectile?.sourceLane).toBe(2);
-  expect(projectile?.hitLane).toBe(0);
-  expect(projectile?.storedVisualLane).toBe(0);
   expect(projectile?.visualLane).toBe(2);
-  expect(Math.abs(projectile.drawY - audit.laneCenters[2])).toBeLessThan(1e-9);
+  expect(Math.abs(projectile.drawClientX - projectile.muzzleClientX)).toBeLessThan(2);
+  expect(Math.abs(projectile.drawClientY - projectile.muzzleClientY)).toBeLessThan(2);
 });
 
-test('tomato bomb keeps the selected target cell and uses a ground anchor', async ({ page }) => {
+test('tomato bomb uses the selected target cell screen center', async ({ page }) => {
   await enterBattle(page);
 
   const audit = await page.evaluate(() => {
@@ -82,16 +88,12 @@ test('tomato bomb keeps the selected target cell and uses a ground anchor', asyn
       ?? document.querySelector('.game-container')?.__battleView;
     view.engine.pushSkillEffect('aoe_damage', { lane: 3.2, col: 7.4 }, 1, 500, 1.2, false);
     view.renderer.drawSkillFx(view.renderer.ctx, view.engine);
-    return window.__verifyBattlefieldSkillTargetFinal?.();
+    return window.__verifyBattlefieldCoordinateAuthorityFinal?.();
   });
 
   expect(audit?.enabled).toBeTruthy();
-  const pending = audit.pendingEffects.filter((effect) => Number(effect.skillId) === 500).at(-1);
-  expect(pending).toMatchObject({ lane: 3, col: 7, radius: 1 });
-
-  const rendered = audit.runtime.filter((effect) => Number(effect.skillId) === 500).at(-1);
-  expect(rendered).toMatchObject({ targetLane: 3, targetCol: 7, positionType: 1 });
-  expect(rendered.drawX).toBe(rendered.targetX);
-  expect(rendered.anchorOffsetY).toBeLessThan(0);
-  expect(Math.abs(rendered.anchorOffsetY - audit.tomatoAnchorOffsetY)).toBeLessThan(1e-9);
+  const rendered = audit.runtime.skills.filter((effect) => Number(effect.skillId) === 500).at(-1);
+  expect(rendered).toMatchObject({ targetLane: 3, targetCol: 7 });
+  expect(Math.abs(rendered.drawClientX - rendered.cellClientX)).toBeLessThan(2);
+  expect(Math.abs(rendered.drawClientY - rendered.cellClientY)).toBeLessThan(2);
 });
