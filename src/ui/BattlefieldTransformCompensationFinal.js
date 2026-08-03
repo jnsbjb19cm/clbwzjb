@@ -80,6 +80,8 @@ function placeGhostAtClientPoint(ghost, clientX, clientY) {
 }
 
 function transformedAncestorScale(element) {
+  let scaleX = 1;
+  let scaleY = 1;
   let node = element?.parentElement;
   while (node && node !== document.body) {
     const style = getComputedStyle(node);
@@ -87,14 +89,12 @@ function transformedAncestorScale(element) {
       const rect = node.getBoundingClientRect();
       const width = Math.max(1, node.offsetWidth || node.clientWidth || rect.width);
       const height = Math.max(1, node.offsetHeight || node.clientHeight || rect.height);
-      return {
-        scaleX: Math.max(0.001, rect.width / width),
-        scaleY: Math.max(0.001, rect.height / height),
-      };
+      scaleX *= Math.max(0.001, rect.width / width);
+      scaleY *= Math.max(0.001, rect.height / height);
     }
     node = node.parentElement;
   }
-  return { scaleX: 1, scaleY: 1 };
+  return { scaleX, scaleY };
 }
 
 function alignColumnToViewport(column, side) {
@@ -135,6 +135,13 @@ function alignColumns() {
   alignColumnToViewport(document.querySelector('.bg-layer-right-column'), 'right');
 }
 
+function scheduleColumnAlignment() {
+  requestAnimationFrame(() => {
+    alignColumns();
+    requestAnimationFrame(alignColumns);
+  });
+}
+
 function installForView(view) {
   if (view.__transformCompDragHandler) {
     document.removeEventListener('dragover', view.__transformCompDragHandler);
@@ -149,14 +156,22 @@ function installForView(view) {
   if (view.__transformCompResizeHandler) {
     window.removeEventListener('resize', view.__transformCompResizeHandler);
   }
-  const resizeHandler = () => requestAnimationFrame(alignColumns);
+  const resizeHandler = scheduleColumnAlignment;
   window.addEventListener('resize', resizeHandler);
   view.__transformCompResizeHandler = resizeHandler;
 
-  requestAnimationFrame(() => {
-    alignColumns();
-    requestAnimationFrame(alignColumns);
-  });
+  view.__transformCompObserver?.disconnect();
+  const pageRoot = document.querySelector('.battle-page');
+  if (pageRoot) {
+    const observer = new MutationObserver(scheduleColumnAlignment);
+    observer.observe(pageRoot, {
+      attributes: true,
+      attributeFilter: ['style', 'class'],
+    });
+    view.__transformCompObserver = observer;
+  }
+
+  scheduleColumnAlignment();
 }
 
 export function installBattlefieldTransformCompensationFinal() {
@@ -180,6 +195,8 @@ export function installBattlefieldTransformCompensationFinal() {
       window.removeEventListener('resize', this.__transformCompResizeHandler);
       this.__transformCompResizeHandler = null;
     }
+    this.__transformCompObserver?.disconnect();
+    this.__transformCompObserver = null;
     return previousDestroy.call(this);
   };
 
