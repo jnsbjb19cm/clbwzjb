@@ -78,9 +78,7 @@ function placeGhostAtClientPoint(ghost, clientX, clientY) {
 }
 
 function removePortalColumns(view) {
-  for (const column of view.__viewportColumnNodes ?? []) {
-    column?.remove?.();
-  }
+  document.querySelectorAll('[data-battle-viewport-portal]').forEach((column) => column.remove());
   view.__viewportColumnNodes = [];
 }
 
@@ -90,30 +88,36 @@ function captureColumnVisual(column) {
   return {
     width: Math.max(1, rect.width || Number.parseFloat(computed.width) || 240),
     backgroundImage: computed.backgroundImage,
-    backgroundSize: computed.backgroundSize,
     backgroundPosition: computed.backgroundPosition,
     backgroundRepeat: computed.backgroundRepeat,
   };
 }
 
-function portalColumn(column, side) {
-  if (!column) return null;
-
-  const visual = captureColumnVisual(column);
-  column.dataset.battleViewportPortal = side;
-  column.dataset.viewportBaseWidth = String(visual.width);
+function createPortalColumn(source, side) {
+  if (!source) return null;
+  const visual = captureColumnVisual(source);
 
   /*
-   * 柱子的背景 URL 原本来自 battle-game-wrap 上的 CSS 变量。
-   * 移到 body 前先固化计算后的背景值，避免离开原父级后变量丢失。
+   * 不再把旧 .bg-layer 节点本身移到 body。旧节点承载了多轮场景 CSS，离开原父级后
+   * 会被遗留规则折叠成 0 高。改为创建一个完全独立、all:initial 的视口装饰节点，
+   * 只保留测试和语义需要的左右柱类名以及已经计算出的背景图片。
    */
-  column.style.setProperty('background-image', visual.backgroundImage, 'important');
-  column.style.setProperty('background-size', '100% 100%', 'important');
-  column.style.setProperty('background-position', visual.backgroundPosition || 'center top', 'important');
-  column.style.setProperty('background-repeat', visual.backgroundRepeat || 'no-repeat', 'important');
+  const portal = document.createElement('div');
+  portal.className = side === 'right'
+    ? 'bg-layer-right-column battle-viewport-column'
+    : 'bg-layer-left-column battle-viewport-column';
+  portal.dataset.battleViewportPortal = side;
+  portal.dataset.viewportBaseWidth = String(visual.width);
+  portal.setAttribute('aria-hidden', 'true');
+  portal.style.setProperty('all', 'initial', 'important');
+  portal.style.setProperty('background-image', visual.backgroundImage, 'important');
+  portal.style.setProperty('background-size', '100% 100%', 'important');
+  portal.style.setProperty('background-position', visual.backgroundPosition || 'center top', 'important');
+  portal.style.setProperty('background-repeat', visual.backgroundRepeat || 'no-repeat', 'important');
 
-  document.body.appendChild(column);
-  return column;
+  source.remove();
+  document.body.appendChild(portal);
+  return portal;
 }
 
 function alignPortalColumn(column, side) {
@@ -121,22 +125,31 @@ function alignPortalColumn(column, side) {
   const width = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
   const height = Math.max(1, window.innerHeight);
 
-  /*
-   * 柱子必须是浏览器视口装饰，而不是战斗页子元素。
-   * 挂到 body 后，battle-page/game-container 的任何 transform 都不会再缩短柱子。
-   */
   column.style.setProperty('position', 'fixed', 'important');
   column.style.setProperty('top', '0px', 'important');
   column.style.setProperty('bottom', 'auto', 'important');
   column.style.setProperty('height', `${height}px`, 'important');
+  column.style.setProperty('min-height', `${height}px`, 'important');
+  column.style.setProperty('max-height', `${height}px`, 'important');
+  column.style.setProperty('block-size', `${height}px`, 'important');
+  column.style.setProperty('min-block-size', `${height}px`, 'important');
+  column.style.setProperty('max-block-size', `${height}px`, 'important');
   column.style.setProperty('width', `${width}px`, 'important');
+  column.style.setProperty('min-width', `${width}px`, 'important');
+  column.style.setProperty('max-width', `${width}px`, 'important');
+  column.style.setProperty('inline-size', `${width}px`, 'important');
+  column.style.setProperty('box-sizing', 'border-box', 'important');
+  column.style.setProperty('display', 'block', 'important');
+  column.style.setProperty('visibility', 'visible', 'important');
+  column.style.setProperty('content-visibility', 'visible', 'important');
+  column.style.setProperty('contain', 'none', 'important');
   column.style.setProperty('transform', 'none', 'important');
+  column.style.setProperty('scale', '1', 'important');
   column.style.setProperty('opacity', '1', 'important');
   column.style.setProperty('overflow', 'visible', 'important');
   column.style.setProperty('clip-path', 'none', 'important');
   column.style.setProperty('pointer-events', 'none', 'important');
   column.style.setProperty('z-index', '8', 'important');
-  column.style.setProperty('display', 'block', 'important');
 
   if (side === 'right') {
     column.style.setProperty('right', '0px', 'important');
@@ -152,11 +165,10 @@ function portalAndAlignColumns(view) {
     ?? document.querySelector('.battle-game-wrap');
   if (!wrap) return;
 
-  /* renderBattle 可能在同一个 BattleView 上重建 DOM，先清理上一场遗留的 body portal。 */
   removePortalColumns(view);
 
-  const left = portalColumn(wrap.querySelector('.bg-layer-left-column'), 'left');
-  const right = portalColumn(wrap.querySelector('.bg-layer-right-column'), 'right');
+  const left = createPortalColumn(wrap.querySelector('.bg-layer-left-column'), 'left');
+  const right = createPortalColumn(wrap.querySelector('.bg-layer-right-column'), 'right');
   view.__viewportColumnNodes = [left, right].filter(Boolean);
 
   alignPortalColumn(left, 'left');
@@ -227,13 +239,26 @@ export function installBattlefieldTransformCompensationFinal() {
 
   window.__verifyBattlefieldTransformCompensationFinal = () => {
     const ghost = document.querySelector('#drag-ghost')?.getBoundingClientRect();
-    const left = document.querySelector('.bg-layer-left-column')?.getBoundingClientRect();
-    const right = document.querySelector('.bg-layer-right-column')?.getBoundingClientRect();
+    const leftNode = document.querySelector('.bg-layer-left-column');
+    const rightNode = document.querySelector('.bg-layer-right-column');
+    const left = leftNode?.getBoundingClientRect();
+    const right = rightNode?.getBoundingClientRect();
+    const styleAudit = (node) => node ? {
+      parent: node.parentElement?.tagName ?? null,
+      className: node.className,
+      inlineHeight: node.style.getPropertyValue('height'),
+      computedHeight: getComputedStyle(node).height,
+      display: getComputedStyle(node).display,
+      position: getComputedStyle(node).position,
+      offsetHeight: node.offsetHeight,
+    } : null;
     return {
       enabled: true,
       ghost: ghost ? centerOf(ghost) : null,
       left: left ? { left: left.left, top: left.top, bottom: left.bottom } : null,
       right: right ? { right: right.right, top: right.top, bottom: right.bottom } : null,
+      leftStyle: styleAudit(leftNode),
+      rightStyle: styleAudit(rightNode),
       viewport: { width: window.innerWidth, height: window.innerHeight },
     };
   };
