@@ -68,7 +68,6 @@ function placeGhostAtClientPoint(ghost, clientX, clientY) {
   ghost.style.setProperty('left', `${localX}px`, 'important');
   ghost.style.setProperty('top', `${localY}px`, 'important');
 
-  /* 一次屏幕空间闭环修正，吸收边框、transform-origin 和亚像素误差。 */
   const rect = ghost.getBoundingClientRect();
   const center = centerOf(rect);
   localX += (finite(clientX) - center.x) / map.scaleX;
@@ -77,24 +76,6 @@ function placeGhostAtClientPoint(ghost, clientX, clientY) {
   ghost.style.setProperty('top', `${localY}px`, 'important');
   ghost.dataset.pointerX = String(clientX);
   ghost.dataset.pointerY = String(clientY);
-}
-
-function transformedAncestorScale(element) {
-  let scaleX = 1;
-  let scaleY = 1;
-  let node = element?.parentElement;
-  while (node && node !== document.body) {
-    const style = getComputedStyle(node);
-    if (style.transform && style.transform !== 'none') {
-      const rect = node.getBoundingClientRect();
-      const width = Math.max(1, node.offsetWidth || node.clientWidth || rect.width);
-      const height = Math.max(1, node.offsetHeight || node.clientHeight || rect.height);
-      scaleX *= Math.max(0.001, rect.width / width);
-      scaleY *= Math.max(0.001, rect.height / height);
-    }
-    node = node.parentElement;
-  }
-  return { scaleX, scaleY };
 }
 
 function alignColumnToViewport(column, side) {
@@ -106,28 +87,45 @@ function alignColumnToViewport(column, side) {
     );
   }
   const baseWidth = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
-  const { scaleX, scaleY } = transformedAncestorScale(column);
+  const targetHeight = Math.max(1, window.innerHeight);
 
   column.style.setProperty('position', 'fixed', 'important');
   column.style.setProperty('right', 'auto', 'important');
   column.style.setProperty('bottom', 'auto', 'important');
-  column.style.setProperty('width', `${baseWidth / scaleX}px`, 'important');
-  column.style.setProperty('height', `${window.innerHeight / scaleY}px`, 'important');
+  column.style.setProperty('transform', 'none', 'important');
+  column.style.setProperty('width', `${baseWidth}px`, 'important');
+  column.style.setProperty('height', `${targetHeight}px`, 'important');
   column.style.setProperty('left', '0px', 'important');
   column.style.setProperty('top', '0px', 'important');
 
+  /*
+   * 直接用元素自身屏幕尺寸反推真实缩放，不再依赖寻找 transformed ancestor。
+   * 例如页面被 scale(.91) 后，864 CSS px 实际只显示 786.24 px；这里会测得 .91，
+   * 再把 CSS 高度补偿到 864/.91，使最终屏幕高度仍为 864。
+   */
   let rect = column.getBoundingClientRect();
-  let left = (side === 'right' ? window.innerWidth - rect.right : -rect.left) / scaleX;
-  let top = -rect.top / scaleY;
-  column.style.setProperty('left', `${left}px`, 'important');
-  column.style.setProperty('top', `${top}px`, 'important');
+  const screenScaleX = Math.max(0.001, rect.width / baseWidth);
+  const screenScaleY = Math.max(0.001, rect.height / targetHeight);
+  column.style.setProperty('width', `${baseWidth / screenScaleX}px`, 'important');
+  column.style.setProperty('height', `${targetHeight / screenScaleY}px`, 'important');
 
-  /* 二次闭环，确保 transformed ancestor 和小数缩放下仍贴 0/viewport 边。 */
+  const map = measureElementCoordinateSystem(column);
   rect = column.getBoundingClientRect();
-  left += (side === 'right' ? window.innerWidth - rect.right : -rect.left) / scaleX;
-  top += -rect.top / scaleY;
-  column.style.setProperty('left', `${left}px`, 'important');
-  column.style.setProperty('top', `${top}px`, 'important');
+  let localLeft = side === 'right'
+    ? (window.innerWidth - rect.right) / map.scaleX
+    : -rect.left / map.scaleX;
+  let localTop = -rect.top / map.scaleY;
+  column.style.setProperty('left', `${localLeft}px`, 'important');
+  column.style.setProperty('top', `${localTop}px`, 'important');
+
+  /* 屏幕空间闭环，吸收亚像素、边框和复合缩放误差。 */
+  rect = column.getBoundingClientRect();
+  localLeft += side === 'right'
+    ? (window.innerWidth - rect.right) / map.scaleX
+    : -rect.left / map.scaleX;
+  localTop += -rect.top / map.scaleY;
+  column.style.setProperty('left', `${localLeft}px`, 'important');
+  column.style.setProperty('top', `${localTop}px`, 'important');
 }
 
 function alignColumns() {
@@ -156,9 +154,8 @@ function installForView(view) {
   if (view.__transformCompResizeHandler) {
     window.removeEventListener('resize', view.__transformCompResizeHandler);
   }
-  const resizeHandler = scheduleColumnAlignment;
-  window.addEventListener('resize', resizeHandler);
-  view.__transformCompResizeHandler = resizeHandler;
+  window.addEventListener('resize', scheduleColumnAlignment);
+  view.__transformCompResizeHandler = scheduleColumnAlignment;
 
   view.__transformCompObserver?.disconnect();
   const pageRoot = document.querySelector('.battle-page');
