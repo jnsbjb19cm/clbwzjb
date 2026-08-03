@@ -97,3 +97,28 @@
 
 ### 25. 拖拽虚线框全局兜底
 - **修改**：`src/ui/BattlefieldGridRebuild.js`（document capture 阶段 dragstart 强制 `setDragImage(TRANSPARENT_DRAG_IMAGE 1×1)`，无论哪个元素拖拽都隐藏浏览器默认虚线框/加号）
+
+## 2026-08-03（选卡等级、战斗路线与冰柱复测）
+
+### 26. 重置战团按钮未按预期清空
+- **根因**：V3 的“重置”仍解释为恢复最近一次确认状态，用户要求的是重置当前战团所选卡牌。
+- **修改**：新增 `src/ui/BattleRoomDeckResetV4.js`，在 document capture 阶段优先处理重置，清空当前战团草稿、待替换槽位和分页；“取消”仍可恢复打开抽屉前快照，“确定”后才持久化空战团。
+- **检测**：`tests/deck-room.spec.mjs` 增加“重置为空 → 取消恢复 → 再次打开”回归测试。
+
+### 27. 选卡抽屉和卡槽缺少1~5级原版颜色底板
+- **修改**：`src/ui/BattleRoomDeckAtlasV3.js` 读取卡牌自身 `card.quality`，并从 `cardParts.png` 的 `card_bg_1~card_bg_5` 原图集提取背景；新增 `src/ui/BattleRoomCardGradeFinal.css` 保证卡图、资源类型、消耗数和功能图标叠在原底板上。
+- **规则**：1级灰白、2级绿、3级蓝、4级紫、5级金；旧数据6级在 `src/core/Card.js` 载入时统一降为5级。
+- **制作限制**：现有 `CRAFTABLE_MAX_QUALITY = 4` 保持生效，因此5级（金卡）不可制作。
+
+### 28. 子弹位于路线顶部而非路线中心
+- **根因**：旧弹道纵坐标在整数路线时使用格子顶部；视觉上比单位发射点高半格。
+- **修改**：新增 `src/ui/BattlefieldLaneFxFinal.js`，子弹整数路线使用 `cellCenterY`，跨路线仅在前段插值，抛物线只叠加垂直弧高；三头仙人掌每发子弹继续保持独立 `hitLane`。
+- **检测**：新增 `window.__verifyBattlefieldLaneFxFinal`，输出5条路线中心、当前子弹和命中特效路线。
+
+### 29. 命中特效路线漂移
+- **修改**：`BattlefieldLaneFxFinal.js` 包装 `spawnImpactFx`，命中特效路线固定为实际命中路线的整数行，列保留真实碰撞位置；新增 Playwright 测试验证0、2、4路线特效不会串行。
+
+### 30. 左右冰柱缩放裁切与单位被柱子遮挡
+- **根因**：旧样式使用 `background-size: auto 100vh`，素材缩放后宽度超过承载层，背景会在元素盒内被截断；柱层 z-index 高于战斗 Canvas。
+- **修改**：新增 `src/ui/BattlefieldFrameAlignmentFinal.css`，左右柱使用完整素材 `100% 100%` 映射、贴齐视口0边缘；柱层置于战斗 Canvas 后方，HUD仍保持最高层。
+- **检测**：`tests/battle-layout.spec.mjs` 检查左右柱顶/底/边缘覆盖、柱宽和 Canvas 层级。
