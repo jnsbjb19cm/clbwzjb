@@ -102,7 +102,7 @@ function alignColumnToViewport(column, side) {
   const computed = getComputedStyle(column);
   if (!column.dataset.viewportBaseWidth) {
     column.dataset.viewportBaseWidth = String(
-      Math.max(1, finite.parseFloat?.(computed.width) ?? Number.parseFloat(computed.width) || column.offsetWidth || 240),
+      Math.max(1, Number.parseFloat(computed.width) || column.offsetWidth || 240),
     );
   }
   const baseWidth = Math.max(1, Number.parseFloat(column.dataset.viewportBaseWidth) || 240);
