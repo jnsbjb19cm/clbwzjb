@@ -67,7 +67,9 @@ import { installBattleRoomDeckAtlasV3 } from './ui/BattleRoomDeckAtlasV3.js';
 import { installBattlefieldSceneV3Final } from './ui/BattlefieldSceneV3Final.js';
 import { installBattlefieldViewportCanvasFixV3 } from './ui/BattlefieldViewportCanvasFixV3.js';
 import { installBattlefieldInputMappingV3 } from './ui/BattlefieldInputMappingV3.js';
+import { installBattlefieldUnitSizeFinal } from './ui/BattlefieldUnitSizeFinal.js';
 import { installBattlefieldLaneFxFinal } from './ui/BattlefieldLaneFxFinal.js';
+import { installBattlefieldSkillTargetFinal } from './ui/BattlefieldSkillTargetFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { App } from './ui/App.js';
 
@@ -105,7 +107,9 @@ installBattleRoomDeckAtlasV3();
 installBattlefieldSceneV3Final();
 installBattlefieldViewportCanvasFixV3();
 installBattlefieldInputMappingV3();
+installBattlefieldUnitSizeFinal();
 installBattlefieldLaneFxFinal();
+installBattlefieldSkillTargetFinal();
 installBattleHandAvailabilityFinal();
 
 const app = new App(document.getElementById('app'));
