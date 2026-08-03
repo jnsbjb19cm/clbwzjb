@@ -134,6 +134,8 @@ function alignColumns() {
 }
 
 function scheduleColumnAlignment() {
+  /* MutationObserver 比测试/浏览器下一帧更早执行；先同步对齐，再做两帧兜底。 */
+  alignColumns();
   requestAnimationFrame(() => {
     alignColumns();
     requestAnimationFrame(alignColumns);
