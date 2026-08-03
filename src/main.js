@@ -28,6 +28,7 @@ import './ui/MainCityBottomNavFinal.css';
 import './ui/BattlefieldCombatPresentationFinal.css';
 import './ui/BattleHandCooldownFinal.css';
 import './ui/BattleRoomDeckRulesFinal.css';
+import './ui/BattleRoomDeckInteractionFinal.css';
 import './ui/BattlefieldAlignmentAuditFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
@@ -59,6 +60,7 @@ import { installMainCityBottomNavFinal } from './ui/MainCityBottomNavFinal.js';
 import { installBattlefieldCombatPresentationFinal } from './ui/BattlefieldCombatPresentationFinal.js';
 import { installBattleRoomDeckRulesFinal } from './ui/BattleRoomDeckRulesFinal.js';
 import { installBattlefieldAlignmentAuditFinal } from './ui/BattlefieldAlignmentAuditFinal.js';
+import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -91,6 +93,7 @@ installMainCityBottomNavFinal();
 installBattlefieldCombatPresentationFinal();
 installBattleRoomDeckRulesFinal();
 installBattlefieldAlignmentAuditFinal();
+installBattleHandAvailabilityFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
