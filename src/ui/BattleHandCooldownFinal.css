@@ -1,9 +1,10 @@
 /*
- * 战斗手牌最终样式：卡槽本体透明；冷却只用半透明液面遮罩，
- * 保留品质背景、卡牌立绘和星级原本的颜色，不再整张灰度化。
+ * 战斗手牌最终状态：
+ * 1. 卡槽透明，品质色和立绘正常显示；
+ * 2. 冷却中使用浅灰蓝液面和左上角倒计时，不把整张卡灰化；
+ * 3. 资源不足才把整张卡压暗变灰。
  */
 
-/* 手牌承载区只保留轻微玻璃感，不铺实色底板。 */
 body.battle-immersive .battle-fullscreen-final .top-ui .slots-container {
   background: rgba(27, 54, 66, .08) !important;
   border-left-color: rgba(98, 70, 42, .58) !important;
@@ -15,6 +16,7 @@ body.battle-immersive .battle-fullscreen-final .top-ui .slots-container {
 
 body.battle-immersive #hand.transparent-battle-hand .deck-slot,
 body.battle-immersive #hand.video-battle-hand .deck-slot {
+  position: relative !important;
   opacity: 1 !important;
   filter: none !important;
   background: rgba(35, 66, 78, .06) !important;
@@ -38,7 +40,6 @@ body.battle-immersive #hand.video-battle-hand .slot-face {
   background: transparent !important;
 }
 
-/* 品质底图仅作为淡色框与品质提示，不再形成不透明色块。 */
 body.battle-immersive #hand.transparent-battle-hand .slot-bg,
 body.battle-immersive #hand.video-battle-hand .slot-bg {
   opacity: .52 !important;
@@ -53,58 +54,96 @@ body.battle-immersive #hand.video-battle-hand .slot-stars {
   filter: none !important;
 }
 
-/*
- * unavailable 同时用于“冷却中”和“资源不足”。旧规则直接给整个按钮 grayscale，
- * 导致品质框、立绘、星级全部变灰。最终层统一取消整卡滤镜，状态交给遮罩和数字表达。
- */
-body.battle-immersive #hand.transparent-battle-hand .deck-slot.unavailable:not(.locked),
-body.battle-immersive #hand.video-battle-hand .deck-slot.unavailable:not(.locked) {
+/* unavailable 不再统一灰化，具体状态由 state-cooling / state-resource-low 区分。 */
+body.battle-immersive #hand .deck-slot.unavailable:not(.locked) {
   opacity: 1 !important;
   filter: none !important;
 }
 
-/* 冷却液面保留原色，只降低被覆盖区域亮度；遮罩高度仍随剩余冷却比例变化。 */
-body.battle-immersive #hand.transparent-battle-hand .slot-cd-mask,
-body.battle-immersive #hand.video-battle-hand .slot-cd-mask {
+/* 冷却中：保留原色，只在剩余冷却比例范围内覆盖浅灰蓝液面。 */
+body.battle-immersive #hand .deck-slot.state-cooling:not(.locked) {
+  filter: none !important;
+  opacity: 1 !important;
+}
+
+body.battle-immersive #hand .deck-slot.state-cooling .slot-cd-mask {
   left: 0 !important;
   right: 0 !important;
   bottom: 0 !important;
   top: auto !important;
   z-index: 12 !important;
-  border-top: 1px solid rgba(179, 232, 255, .72) !important;
+  border-top: 1px solid rgba(225, 244, 252, .94) !important;
   background:
-    linear-gradient(180deg, rgba(89, 174, 216, .18), rgba(7, 21, 31, .48)) !important;
+    linear-gradient(180deg, rgba(231, 239, 241, .52), rgba(92, 117, 127, .62)) !important;
   box-shadow:
-    inset 0 2px 5px rgba(189, 235, 255, .08),
-    0 -1px 2px rgba(31, 127, 174, .26) !important;
-  backdrop-filter: brightness(.74) saturate(.92) !important;
+    inset 0 2px 4px rgba(255,255,255,.26),
+    0 -1px 2px rgba(31, 76, 96, .35) !important;
+  backdrop-filter: brightness(.82) saturate(.84) !important;
   mix-blend-mode: normal !important;
   transition: height .06s linear !important;
 }
 
-body.battle-immersive #hand.transparent-battle-hand .slot-cd,
-body.battle-immersive #hand.video-battle-hand .slot-cd {
-  color: #fff0a0 !important;
-  text-shadow:
-    0 2px 2px #000,
-    0 0 5px rgba(0,0,0,.96),
-    0 0 2px rgba(255,223,93,.76) !important;
+/* 中央旧倒计时隐藏，参考样式改为左上角徽章。 */
+body.battle-immersive #hand .deck-slot.state-cooling .slot-cd {
+  display: none !important;
 }
 
-/* 选中状态仍保留蓝色外框，但内部继续透明。 */
-body.battle-immersive #hand.transparent-battle-hand .deck-slot.selected,
-body.battle-immersive #hand.video-battle-hand .deck-slot.selected {
-  background: rgba(39, 157, 211, .14) !important;
+body.battle-immersive #hand .deck-slot .slot-state-badge {
+  position: absolute !important;
+  left: -2px !important;
+  top: -2px !important;
+  z-index: 30 !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  padding: 0 3px !important;
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  border: 2px solid #ffe94f !important;
+  border-radius: 2px 2px 8px 2px !important;
+  color: #fff066 !important;
+  background: linear-gradient(180deg, #dc3d2c, #8d1718) !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,255,255,.32) !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 1000 !important;
+  line-height: 1 !important;
+  text-shadow: 0 1px 1px #5d0707 !important;
+  pointer-events: none !important;
+}
+
+/* 资源不足：整张卡压暗变灰，但仍保留轮廓、消耗与功能图标。 */
+body.battle-immersive #hand .deck-slot.state-resource-low:not(.locked) {
+  opacity: .93 !important;
+  filter: grayscale(.86) saturate(.38) brightness(.58) contrast(.96) !important;
+}
+
+body.battle-immersive #hand .deck-slot.state-resource-low:not(.locked)::after {
+  content: '' !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 24 !important;
+  display: block !important;
+  pointer-events: none !important;
+  background:
+    linear-gradient(180deg, rgba(80, 96, 103, .20), rgba(17, 27, 31, .48)) !important;
+  box-shadow: inset 0 0 0 1px rgba(180, 198, 204, .26) !important;
+}
+
+body.battle-immersive #hand .deck-slot.state-ready:not(.locked) {
+  opacity: 1 !important;
   filter: none !important;
+}
+
+body.battle-immersive #hand .deck-slot.selected {
+  background: rgba(39, 157, 211, .14) !important;
   box-shadow:
     inset 0 0 0 2px rgba(221, 251, 255, .46),
     0 0 0 2px #45c9ff,
     0 0 11px rgba(42, 191, 255, .76) !important;
 }
 
-/* 锁定槽继续保持锁定表现，不受透明卡槽规则影响。 */
-body.battle-immersive #hand.transparent-battle-hand .deck-slot.locked,
-body.battle-immersive #hand.video-battle-hand .deck-slot.locked {
+body.battle-immersive #hand .deck-slot.locked {
   opacity: 1 !important;
   filter: none !important;
 }
