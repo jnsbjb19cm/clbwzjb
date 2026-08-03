@@ -13,6 +13,8 @@ import { DeckSelectView } from './DeckSelectView.js';
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRoomDeckRulesFinal');
 const ATLAS_URL = '/resources/img/cardParts.png';
 const ATLAS_SIZE = 1024;
+const DECK_TABS = ['default', 'team1', 'team2', 'team3'];
+const DECK_STATE_KEY = 'clbwz_room_deck_tabs_v2';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -21,6 +23,10 @@ function escapeHtml(value) {
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;');
+}
+
+function cloneDeck(deck) {
+  return Array.isArray(deck) ? deck.map(Number).filter(Number.isInteger) : [];
 }
 
 function getFrame(view, name) {
@@ -94,14 +100,17 @@ function cardMeta(view, bagIndex) {
     resourceLabel: resourceIsFood ? '食物' : '阳光',
     resourceIcon: resourceIsFood ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun,
     stars: Math.max(0, Number(instance.star ?? instance.strengthLv ?? 0) || 0),
+    group: typeof card.isPlant === 'function'
+      ? (card.isPlant() ? 'plant' : 'monster')
+      : (resourceIsFood ? 'monster' : 'plant'),
   };
 }
 
-function normalizeDeck(view) {
+function normalizeDeck(view, source = view?._selected) {
   const result = [];
   const usedBag = new Set();
   const usedNames = new Set();
-  for (const raw of Array.isArray(view?._selected) ? view._selected : []) {
+  for (const raw of Array.isArray(source) ? source : []) {
     const bagIndex = Number(raw);
     const instance = view?._bagSlots?.[bagIndex];
     const card = instance ? view?._db?.getById(instance.cardId) : null;
@@ -113,7 +122,6 @@ function normalizeDeck(view) {
     result.push(bagIndex);
     if (result.length >= HAND_SLOT_COUNT) break;
   }
-  view._selected = result;
   return result;
 }
 
@@ -131,6 +139,58 @@ function selectedNameMap(view) {
   return map;
 }
 
+function loadDeckStates() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DECK_STATE_KEY) || '{}');
+    const result = {};
+    for (const tab of DECK_TABS) result[tab] = cloneDeck(parsed?.[tab]);
+    return result;
+  } catch {
+    return Object.fromEntries(DECK_TABS.map((tab) => [tab, []]));
+  }
+}
+
+function saveDeckStates(view) {
+  try {
+    const payload = {};
+    for (const tab of DECK_TABS) payload[tab] = cloneDeck(view._deckSelections?.[tab]);
+    localStorage.setItem(DECK_STATE_KEY, JSON.stringify(payload));
+  } catch {}
+}
+
+function initializeDeckStates(view, initialDeck) {
+  const stored = loadDeckStates();
+  view._deckSelections = Object.fromEntries(
+    DECK_TABS.map((tab) => [tab, normalizeDeck(view, stored[tab])]),
+  );
+  const currentTab = DECK_TABS.includes(view._deckTab) ? view._deckTab : 'default';
+  if (!view._deckSelections[currentTab].length) {
+    view._deckSelections[currentTab] = normalizeDeck(view, initialDeck);
+  }
+  view._deckTab = currentTab;
+  view._selected = cloneDeck(view._deckSelections[currentTab]);
+  view._drawerFilter = view._drawerFilter || 'all';
+}
+
+function syncCurrentTab(view) {
+  if (!view._deckSelections) initializeDeckStates(view, view._selected);
+  view._selected = normalizeDeck(view);
+  view._deckSelections[view._deckTab] = cloneDeck(view._selected);
+  saveDeckStates(view);
+}
+
+function switchDeckTab(view, root, nextTab) {
+  if (!DECK_TABS.includes(nextTab)) return;
+  syncCurrentTab(view);
+  view._deckTab = nextTab;
+  view._selected = cloneDeck(view._deckSelections[nextTab] || []);
+  view._activeSwapSlot = null;
+  root.querySelectorAll('.deck-tab').forEach((button) => {
+    button.classList.toggle('active', button.dataset.tab === nextTab);
+  });
+  refreshDeck(view, root);
+}
+
 function starsMarkup(stars) {
   const count = Math.min(6, Math.max(0, stars));
   return count
@@ -142,8 +202,6 @@ function cardMarkup(view, meta, { selected = false, duplicate = false, compact =
   const bgStyle = atlasStyle(view, `card_bg_${meta.level}`);
   const typeStyle = atlasStyle(view, meta.function.frame);
   const shortFeature = meta.feature.length > 13 ? `${meta.feature.slice(0, 13)}…` : meta.feature;
-  const stateLabel = selected ? '<span class="room-card-selected-mark">已上阵</span>' : '';
-  const duplicateLabel = duplicate ? '<span class="room-card-duplicate-mark">同名已上阵</span>' : '';
   return `
     <span class="room-card-quality-bg room-atlas-sprite" style="${bgStyle};--quality-color:${meta.quality.color}" aria-hidden="true"></span>
     <span class="room-card-stars-wrap">${starsMarkup(meta.stars)}</span>
@@ -157,8 +215,29 @@ function cardMarkup(view, meta, { selected = false, duplicate = false, compact =
         ${compact ? '' : `<em>${meta.function.label}</em>`}
       </span>
     </span>
-    ${stateLabel}${duplicateLabel}
+    ${selected ? '<span class="room-card-selected-mark">已上阵</span>' : ''}
+    ${duplicate ? '<span class="room-card-duplicate-mark">同名已上阵</span>' : ''}
   `;
+}
+
+function ensureFilterToolbar(view, root) {
+  const drawer = root.querySelector('#card-drawer');
+  const header = drawer?.querySelector('.drawer-header');
+  if (!drawer || !header) return;
+  let toolbar = drawer.querySelector('.room-card-filter-toolbar');
+  if (!toolbar) {
+    toolbar = document.createElement('div');
+    toolbar.className = 'room-card-filter-toolbar';
+    toolbar.innerHTML = `
+      <button type="button" data-room-filter="all">全部</button>
+      <button type="button" data-room-filter="plant">植物</button>
+      <button type="button" data-room-filter="monster">怪物</button>
+      <button type="button" data-room-filter-reset="1">重置</button>`;
+    header.insertAdjacentElement('afterend', toolbar);
+  }
+  toolbar.querySelectorAll('[data-room-filter]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.roomFilter === view._drawerFilter);
+  });
 }
 
 function openDrawer(view, root) {
@@ -167,12 +246,15 @@ function openDrawer(view, root) {
   view._drawerOpen = true;
   drawer?.classList.add('open');
   swapButton?.classList.add('active');
+  ensureFilterToolbar(view, root);
 }
 
 function refreshDeck(view, root) {
-  normalizeDeck(view);
+  view._selected = normalizeDeck(view);
+  if (view._deckSelections) view._deckSelections[view._deckTab] = cloneDeck(view._selected);
   view._renderDeckSlots(root);
   view._renderDrawer(root);
+  ensureFilterToolbar(view, root);
 }
 
 function showToast(view, root, message) {
@@ -181,17 +263,13 @@ function showToast(view, root, message) {
 
 function swapSlots(view, first, second) {
   const selected = normalizeDeck(view);
-  if (first === second) return false;
-  const firstValue = selected[first];
+  if (first === second || selected[first] == null) return false;
   const secondValue = selected[second];
-  if (firstValue == null) return false;
-
   if (secondValue == null) {
-    selected.splice(first, 1);
-    selected.splice(Math.min(second, selected.length), 0, firstValue);
+    const [moving] = selected.splice(first, 1);
+    selected.splice(Math.min(second, selected.length), 0, moving);
   } else {
-    selected[first] = secondValue;
-    selected[second] = firstValue;
+    [selected[first], selected[second]] = [selected[second], selected[first]];
   }
   view._selected = selected;
   return true;
@@ -200,11 +278,11 @@ function swapSlots(view, first, second) {
 function renderDeckSlots(root) {
   const container = root.querySelector('#deck-slots-row');
   if (!container) return;
-  const selected = normalizeDeck(this);
-  const unlocked = Math.max(4, Math.min(HAND_SLOT_COUNT, selected.length + 1));
+  this._selected = normalizeDeck(this);
+  const unlocked = Math.max(4, Math.min(HAND_SLOT_COUNT, this._selected.length + 1));
 
   container.innerHTML = Array.from({ length: HAND_SLOT_COUNT }, (_, slotIndex) => {
-    const bagIndex = selected[slotIndex];
+    const bagIndex = this._selected[slotIndex];
     const meta = bagIndex != null ? cardMeta(this, bagIndex) : null;
     const active = this._activeSwapSlot === slotIndex;
     if (!meta) {
@@ -226,66 +304,30 @@ function renderDeckSlots(root) {
         ${cardMarkup(this, meta, { compact: true })}
       </button>`;
   }).join('');
-
-  container.querySelectorAll('.deck-slot-item:not(.locked)').forEach((slot) => {
-    slot.addEventListener('click', (event) => {
-      if (event.detail > 1) return;
-      audio.playSfx('click');
-      const slotIndex = Number(slot.dataset.slotIdx);
-      const active = Number.isInteger(this._activeSwapSlot) ? this._activeSwapSlot : null;
-
-      if (active == null || active === slotIndex) {
-        this._activeSwapSlot = slotIndex;
-        openDrawer(this, root);
-        refreshDeck(this, root);
-        return;
-      }
-
-      const activeHasCard = this._selected?.[active] != null;
-      const targetHasCard = this._selected?.[slotIndex] != null;
-      if (activeHasCard && (targetHasCard || slotIndex <= this._selected.length)) {
-        swapSlots(this, active, slotIndex);
-        this._activeSwapSlot = null;
-        refreshDeck(this, root);
-        return;
-      }
-
-      this._activeSwapSlot = slotIndex;
-      openDrawer(this, root);
-      refreshDeck(this, root);
-    });
-
-    slot.addEventListener('dblclick', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      const slotIndex = Number(slot.dataset.slotIdx);
-      if (this._selected?.[slotIndex] == null) return;
-      audio.playSfx('click');
-      this._selected.splice(slotIndex, 1);
-      this._activeSwapSlot = null;
-      refreshDeck(this, root);
-    });
-  });
 }
 
 function renderDrawer(root) {
   const drawerCards = root.querySelector('#drawer-cards');
   if (!drawerCards) return;
-  const selected = normalizeDeck(this);
-  const selectedBag = new Set(selected);
+  ensureFilterToolbar(this, root);
+  this._selected = normalizeDeck(this);
+  const selectedBag = new Set(this._selected);
   const names = selectedNameMap(this);
+  const filter = this._drawerFilter || 'all';
+  const pool = (this._pool || []).filter(({ index }) => {
+    const meta = cardMeta(this, index);
+    return meta && (filter === 'all' || meta.group === filter);
+  });
 
-  drawerCards.innerHTML = this._pool?.length
-    ? this._pool.map(({ index }) => {
+  drawerCards.innerHTML = pool.length
+    ? pool.map(({ index }) => {
         const meta = cardMeta(this, index);
-        if (!meta) return '';
         const nameKey = cardNameKey(this, index);
         const picked = selectedBag.has(index);
         const duplicate = names.has(nameKey) && !picked;
-        const activeTarget = Number.isInteger(this._activeSwapSlot);
         return `
           <button type="button"
-            class="drawer-card card-level-${meta.level}${picked ? ' selected' : ''}${duplicate ? ' same-name-disabled' : ''}${activeTarget ? ' replacement-mode' : ''}"
+            class="drawer-card card-level-${meta.level}${picked ? ' selected' : ''}${duplicate ? ' same-name-disabled' : ''}${Number.isInteger(this._activeSwapSlot) ? ' replacement-mode' : ''}"
             data-idx="${index}" data-card-name-key="${escapeHtml(nameKey)}"
             style="--quality-color:${meta.quality.color}"
             aria-disabled="${duplicate ? 'true' : 'false'}"
@@ -293,55 +335,154 @@ function renderDrawer(root) {
             ${cardMarkup(this, meta, { selected: picked, duplicate, compact: false })}
           </button>`;
       }).join('')
-    : '<p class="drawer-empty">卡牌背包为空，请先到背包领取或制作卡牌</p>';
+    : '<p class="drawer-empty">当前分类没有可用卡牌</p>';
+}
 
-  root.querySelector('#card-drawer')?.__exactRefresh?.();
+function handleSlotSingleClick(view, root, slotIndex) {
+  const active = Number.isInteger(view._activeSwapSlot) ? view._activeSwapSlot : null;
+  if (active == null || active === slotIndex) {
+    view._activeSwapSlot = active === slotIndex ? null : slotIndex;
+    if (view._activeSwapSlot != null) openDrawer(view, root);
+    refreshDeck(view, root);
+    return;
+  }
 
-  root.querySelectorAll('#drawer-cards .drawer-card').forEach((button) => {
-    button.addEventListener('click', () => {
+  if (view._selected?.[active] != null) {
+    swapSlots(view, active, slotIndex);
+    view._activeSwapSlot = null;
+    refreshDeck(view, root);
+    return;
+  }
+
+  view._activeSwapSlot = slotIndex;
+  openDrawer(view, root);
+  refreshDeck(view, root);
+}
+
+function handleDrawerCard(view, root, bagIndex) {
+  const meta = cardMeta(view, bagIndex);
+  if (!meta) return;
+  const active = Number.isInteger(view._activeSwapSlot) ? view._activeSwapSlot : null;
+  const pickedSlot = view._selected.indexOf(bagIndex);
+  const sameName = selectedNameMap(view).get(cardNameKey(view, bagIndex));
+
+  /* 替换当前同名卡时允许选择另一实例；只有同名卡位于其他槽位时才禁止。 */
+  if (sameName && pickedSlot < 0 && sameName.slotIndex !== active) {
+    showToast(view, root, `“${meta.card.name}”已在战团中，同名卡不能重复上阵`);
+    return;
+  }
+
+  if (active != null) {
+    if (pickedSlot >= 0) {
+      if (pickedSlot !== active) swapSlots(view, active, pickedSlot);
+    } else if (active < view._selected.length) {
+      view._selected[active] = bagIndex;
+    } else if (view._selected.length < HAND_SLOT_COUNT) {
+      view._selected.push(bagIndex);
+    }
+    view._activeSwapSlot = null;
+    syncCurrentTab(view);
+    refreshDeck(view, root);
+    return;
+  }
+
+  if (pickedSlot >= 0) {
+    view._activeSwapSlot = pickedSlot;
+    openDrawer(view, root);
+    refreshDeck(view, root);
+    return;
+  }
+
+  if (view._selected.length >= HAND_SLOT_COUNT) {
+    showToast(view, root, `最多携带 ${HAND_SLOT_COUNT} 张卡牌，请先选择要替换的卡槽`);
+    return;
+  }
+
+  view._selected.push(bagIndex);
+  syncCurrentTab(view);
+  refreshDeck(view, root);
+}
+
+function bindRoomDeckEvents(view, root) {
+  const room = root.querySelector('.game-room');
+  if (!room || room.__roomDeckRulesBound) return;
+  room.__roomDeckRulesBound = true;
+
+  room.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const tab = target.closest('.deck-tab');
+    if (tab) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      audio.playSfx('click');
+      switchDeckTab(view, root, tab.dataset.tab);
+      return;
+    }
+
+    const filter = target.closest('[data-room-filter]');
+    if (filter) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      view._drawerFilter = filter.dataset.roomFilter || 'all';
+      view._renderDrawer(root);
+      ensureFilterToolbar(view, root);
+      return;
+    }
+
+    if (target.closest('[data-room-filter-reset]')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      view._drawerFilter = 'all';
+      view._activeSwapSlot = null;
+      refreshDeck(view, root);
+      return;
+    }
+
+    const slot = target.closest('#deck-slots-row .deck-slot-item:not(.locked)');
+    if (slot) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.detail > 1) {
+        clearTimeout(view._deckSlotClickTimer);
+        return;
+      }
+      clearTimeout(view._deckSlotClickTimer);
+      const slotIndex = Number(slot.dataset.slotIdx);
+      view._deckSlotClickTimer = setTimeout(() => {
+        audio.playSfx('click');
+        handleSlotSingleClick(view, root, slotIndex);
+      }, 180);
+      return;
+    }
+
+    const drawerCard = target.closest('#drawer-cards .drawer-card');
+    if (drawerCard) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
       audio.playClickCard();
-      const bagIndex = Number(button.dataset.idx);
-      const meta = cardMeta(this, bagIndex);
-      if (!meta) return;
-      const nameKey = cardNameKey(this, bagIndex);
-      const duplicateEntry = selectedNameMap(this).get(nameKey);
-      const pickedSlot = this._selected.indexOf(bagIndex);
-      const active = Number.isInteger(this._activeSwapSlot) ? this._activeSwapSlot : null;
+      handleDrawerCard(view, root, Number(drawerCard.dataset.idx));
+      return;
+    }
 
-      if (duplicateEntry && pickedSlot < 0) {
-        showToast(this, root, `“${meta.card.name}”已在战团中，同名卡不能重复上阵`);
-        return;
-      }
+    if (target.closest('#room-ready-btn')) syncCurrentTab(view);
+  }, true);
 
-      if (active != null) {
-        if (pickedSlot >= 0) {
-          if (pickedSlot !== active) swapSlots(this, active, pickedSlot);
-        } else if (active < this._selected.length) {
-          this._selected[active] = bagIndex;
-        } else if (this._selected.length < HAND_SLOT_COUNT) {
-          this._selected.push(bagIndex);
-        }
-        this._activeSwapSlot = null;
-        refreshDeck(this, root);
-        return;
-      }
-
-      if (pickedSlot >= 0) {
-        this._activeSwapSlot = pickedSlot;
-        openDrawer(this, root);
-        refreshDeck(this, root);
-        return;
-      }
-
-      if (this._selected.length >= HAND_SLOT_COUNT) {
-        showToast(this, root, `最多携带 ${HAND_SLOT_COUNT} 张卡牌，请先选择要替换的卡槽`);
-        return;
-      }
-
-      this._selected.push(bagIndex);
-      refreshDeck(this, root);
-    });
-  });
+  room.addEventListener('dblclick', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const slot = target?.closest('#deck-slots-row .deck-slot-item.filled');
+    if (!slot) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    clearTimeout(view._deckSlotClickTimer);
+    const slotIndex = Number(slot.dataset.slotIdx);
+    if (view._selected?.[slotIndex] == null) return;
+    view._selected.splice(slotIndex, 1);
+    view._activeSwapSlot = null;
+    syncCurrentTab(view);
+    refreshDeck(view, root);
+  }, true);
 }
 
 export function installBattleRoomDeckRulesFinal() {
@@ -353,15 +494,30 @@ export function installBattleRoomDeckRulesFinal() {
 
   const originalRender = DeckSelectView.prototype.render;
   DeckSelectView.prototype.render = function renderWithFinalDeckRules(root, options = {}) {
+    const previousTabs = this._deckSelections
+      ? Object.fromEntries(DECK_TABS.map((tab) => [tab, cloneDeck(this._deckSelections[tab])]))
+      : null;
+    const previousTab = DECK_TABS.includes(this._deckTab) ? this._deckTab : 'default';
     const result = originalRender.call(this, root, options);
-    normalizeDeck(this);
+
+    if (previousTabs) {
+      this._deckSelections = previousTabs;
+      this._deckTab = previousTab;
+      this._selected = normalizeDeck(this, previousTabs[previousTab]);
+    } else {
+      initializeDeckStates(this, this._selected);
+    }
+
     const room = root.querySelector('.game-room');
     if (room) {
       room.__deckSelectView = this;
       room.classList.add('room-deck-rules-final');
     }
-    this._renderDeckSlots(root);
-    this._renderDrawer(root);
+    bindRoomDeckEvents(this, root);
+    root.querySelectorAll('.deck-tab').forEach((button) => {
+      button.classList.toggle('active', button.dataset.tab === this._deckTab);
+    });
+    refreshDeck(this, root);
     return result;
   };
 
@@ -371,10 +527,13 @@ export function installBattleRoomDeckRulesFinal() {
     const selected = view ? normalizeDeck(view) : [];
     return {
       enabled: Boolean(room),
+      deckTab: view?._deckTab ?? null,
+      drawerFilter: view?._drawerFilter ?? null,
       selected,
       selectedNames: selected.map((index) => cardMeta(view, index)?.card?.name ?? null),
       activeSwapSlot: view?._activeSwapSlot ?? null,
       duplicateDisabled: room?.querySelectorAll('.drawer-card.same-name-disabled').length ?? 0,
+      filterToolbar: Boolean(room?.querySelector('.room-card-filter-toolbar')),
     };
   };
 }
