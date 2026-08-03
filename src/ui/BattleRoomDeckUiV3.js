@@ -11,9 +11,19 @@ import { audio } from '../core/AudioManager.js';
 import { DeckSelectView } from './DeckSelectView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRoomDeckUiV3');
-const STORAGE_KEY = 'clbwz_room_decks_v3';
+const STORAGE_KEY = 'clbwz_room_decks_v4';
+const LEGACY_V3_KEY = 'clbwz_room_decks_v3';
 const TABS = ['default', 'team1', 'team2', 'team3'];
 const PAGE_SIZE = 30;
+const LEGACY_DRAWER_SELECTORS = [
+  '.exact-drawer-category',
+  '.exact-drawer-pager',
+  '.exact-drawer-footer',
+  '.exact-drawer-filter',
+  '.room-card-filter-toolbar',
+  '.room-drawer-track',
+  '.drawer-slide-grip',
+];
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -26,27 +36,38 @@ function escapeHtml(value) {
 
 function cloneDeck(value) {
   return Array.isArray(value)
-    ? value.map(Number).filter((index) => Number.isInteger(index) && index >= 0).slice(0, HAND_SLOT_COUNT)
+    ? value
+        .map(Number)
+        .filter((index) => Number.isInteger(index) && index >= 0)
+        .slice(0, HAND_SLOT_COUNT)
     : [];
 }
 
+function cloneDeckMap(source = {}) {
+  return Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(source?.[tab])]));
+}
+
 function normalizeName(value) {
-  return String(value ?? '').replaceAll('·', '').replaceAll(' ', '').trim().toLocaleLowerCase();
+  return String(value ?? '')
+    .replaceAll('·', '')
+    .replaceAll(' ', '')
+    .trim()
+    .toLocaleLowerCase();
 }
 
 function normalizeDeck(view, source = view?._selected) {
   const result = [];
-  const bagUsed = new Set();
-  const namesUsed = new Set();
+  const usedBagIndices = new Set();
+  const usedNames = new Set();
   for (const raw of Array.isArray(source) ? source : []) {
     const bagIndex = Number(raw);
     const instance = view?._bagSlots?.[bagIndex];
     const card = instance ? view?._db?.getById(instance.cardId) : null;
     if (!Number.isInteger(bagIndex) || bagIndex < 0 || !instance || !card) continue;
     const name = normalizeName(card.name ?? instance.cardId);
-    if (bagUsed.has(bagIndex) || namesUsed.has(name)) continue;
-    bagUsed.add(bagIndex);
-    namesUsed.add(name);
+    if (usedBagIndices.has(bagIndex) || usedNames.has(name)) continue;
+    usedBagIndices.add(bagIndex);
+    usedNames.add(name);
     result.push(bagIndex);
     if (result.length >= HAND_SLOT_COUNT) break;
   }
@@ -58,9 +79,20 @@ function fingerprint(view, bagIndex) {
   if (!slot) return null;
   return {
     index: bagIndex,
-    cardId: slot.cardId,
-    craftQuality: slot.craftQuality ?? 1,
-    strengthLv: slot.strengthLv ?? slot.star ?? 0,
+    cardId: Number(slot.cardId),
+    craftQuality: Number(slot.craftQuality ?? 1),
+    strengthLv: Number(slot.strengthLv ?? slot.star ?? 0),
+  };
+}
+
+function inventoryFingerprint(cardInventory, bagIndex) {
+  const slot = cardInventory?.getSlots?.()?.[bagIndex];
+  if (!slot) return null;
+  return {
+    index: bagIndex,
+    cardId: Number(slot.cardId),
+    craftQuality: Number(slot.craftQuality ?? 1),
+    strengthLv: Number(slot.strengthLv ?? slot.star ?? 0),
   };
 }
 
@@ -78,7 +110,9 @@ function reconcile(view, saved) {
   for (const fp of saved) {
     let index = Number(fp?.index);
     if (!Number.isInteger(index) || used.has(index) || !matches(view?._bagSlots?.[index], fp)) {
-      index = view?._bagSlots?.findIndex((slot, candidate) => !used.has(candidate) && matches(slot, fp)) ?? -1;
+      index = view?._bagSlots?.findIndex(
+        (slot, candidate) => !used.has(candidate) && matches(slot, fp),
+      ) ?? -1;
     }
     if (index >= 0) {
       used.add(index);
@@ -88,58 +122,101 @@ function reconcile(view, saved) {
   return normalizeDeck(view, result);
 }
 
-function loadStoredState(view) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    const decks = {};
-    for (const tab of TABS) decks[tab] = reconcile(view, parsed?.decks?.[tab]);
-    return {
-      activeTab: TABS.includes(parsed?.activeTab) ? parsed.activeTab : 'default',
-      decks,
-    };
-  } catch {
-    return {
-      activeTab: 'default',
-      decks: Object.fromEntries(TABS.map((tab) => [tab, []])),
-    };
+function reconcileInventory(cardInventory, saved) {
+  if (!Array.isArray(saved) || !cardInventory?.getSlots) return [];
+  const slots = cardInventory.getSlots();
+  const result = [];
+  const used = new Set();
+  for (const fp of saved) {
+    let index = Number(fp?.index);
+    if (!Number.isInteger(index) || used.has(index) || !matches(slots[index], fp)) {
+      index = slots.findIndex((slot, candidate) => !used.has(candidate) && matches(slot, fp));
+    }
+    if (index >= 0) {
+      used.add(index);
+      result.push(index);
+    }
   }
+  return cloneDeck(result);
 }
 
-function saveState(view) {
+function readRawStoredState() {
+  for (const key of [STORAGE_KEY, LEGACY_V3_KEY]) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {}
+  }
+  return null;
+}
+
+function loadStoredState(view) {
+  const parsed = readRawStoredState();
+  const decks = {};
+  for (const tab of TABS) decks[tab] = reconcile(view, parsed?.decks?.[tab]);
+  return {
+    activeTab: TABS.includes(parsed?.activeTab) ? parsed.activeTab : 'default',
+    decks,
+  };
+}
+
+function serializeState(view, decks = view?._v3Committed) {
+  const payload = {};
+  for (const tab of TABS) {
+    payload[tab] = normalizeDeck(view, decks?.[tab])
+      .map((index) => fingerprint(view, index))
+      .filter(Boolean);
+  }
+  return {
+    version: 4,
+    activeTab: TABS.includes(view?._deckTab) ? view._deckTab : 'default',
+    decks: payload,
+    updatedAt: Date.now(),
+  };
+}
+
+function persistCommittedState(view) {
+  const state = serializeState(view, view._v3Committed);
   try {
-    const decks = {};
-    for (const tab of TABS) {
-      decks[tab] = normalizeDeck(view, view._v3Decks?.[tab])
-        .map((index) => fingerprint(view, index))
-        .filter(Boolean);
-    }
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ activeTab: view._deckTab, decks }));
+    const json = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, json);
+    localStorage.setItem(LEGACY_V3_KEY, json);
   } catch {}
 }
 
 function initializeState(view, incomingDeck) {
   const stored = loadStoredState(view);
   const incoming = normalizeDeck(view, incomingDeck);
-  const activeTab = TABS.includes(view._deckTab) ? view._deckTab : stored.activeTab;
-  view._deckTab = activeTab;
-  view._v3Decks = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(stored.decks[tab])]));
-  if (!view._v3Decks.default.length) view._v3Decks.default = incoming;
-  if (!view._v3Decks[activeTab].length && activeTab === 'default') {
-    view._v3Decks.default = incoming;
+  const decks = cloneDeckMap(stored.decks);
+  if (!decks.default.length) decks.default = incoming;
+
+  view._deckTab = stored.activeTab;
+  if (!decks[view._deckTab].length && view._deckTab === 'default') {
+    decks.default = incoming;
   }
-  view._selected = cloneDeck(view._v3Decks[activeTab]);
-  view._v3Committed = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(view._v3Decks[tab])]));
-  view._v3Filter ??= 'all';
-  view._v3Page ??= 0;
+
+  view._v3Decks = decks;
+  view._v3Committed = cloneDeckMap(decks);
+  view._selected = cloneDeck(decks[view._deckTab]);
+  view._v3Filter = 'all';
+  view._v3Page = 0;
   view._activeSwapSlot = null;
-  saveState(view);
+  view._v3SessionSnapshots = null;
+  view._drawerOpen = false;
+  view._deckControllerVersion = 4;
 }
 
 function syncDraft(view) {
   view._selected = normalizeDeck(view);
-  view._v3Decks ??= Object.fromEntries(TABS.map((tab) => [tab, []]));
+  view._v3Decks ??= cloneDeckMap();
   view._v3Decks[view._deckTab] = cloneDeck(view._selected);
-  saveState(view);
+}
+
+function commitDrafts(view) {
+  syncDraft(view);
+  view._v3Committed = cloneDeckMap(view._v3Decks);
+  persistCommittedState(view);
+  view.__originalSaveDeck?.(view._selected, view._cardInventory);
 }
 
 function cardMeta(view, bagIndex) {
@@ -217,38 +294,58 @@ function cardMarkup(meta, { compact = false, selected = false, duplicate = false
   `;
 }
 
+function removeLegacyDrawerUi(drawer) {
+  for (const selector of LEGACY_DRAWER_SELECTORS) {
+    drawer.querySelectorAll(selector).forEach((element) => element.remove());
+  }
+}
+
 function ensureDrawerShell(view, root) {
   const drawer = root.querySelector('#card-drawer');
   if (!drawer) return null;
-  if (!drawer.querySelector('.deck-drawer-v3')) {
-    drawer.innerHTML = `
-      <section class="deck-drawer-v3" aria-label="卡牌仓库">
-        <header class="v3-drawer-header">
-          <span></span><strong>卡牌仓库</strong><span></span>
-          <button type="button" class="v3-drawer-close" aria-label="关闭">×</button>
-        </header>
-        <p class="v3-drawer-tip">请单击选择您要上场的卡片；双击已携带卡牌可取消。</p>
-        <div class="v3-drawer-body">
-          <nav class="v3-drawer-filters" aria-label="卡牌分类">
-            <button type="button" data-v3-filter="all">全部</button>
-            <button type="button" data-v3-filter="plant">植物</button>
-            <button type="button" data-v3-filter="monster">怪物</button>
-          </nav>
-          <div class="drawer-cards v3-drawer-grid" id="drawer-cards"></div>
-          <aside class="v3-drawer-pager">
-            <button type="button" data-v3-page="prev">上一页</button>
-            <span id="v3-page-label">1 / 1</span>
-            <button type="button" data-v3-page="next">下一页</button>
-          </aside>
-        </div>
-        <footer class="v3-drawer-actions">
-          <button type="button" data-v3-action="reset">重置</button>
-          <button type="button" data-v3-action="confirm" class="primary">确定</button>
-          <button type="button" data-v3-action="cancel">取消</button>
-        </footer>
-      </section>`;
+  removeLegacyDrawerUi(drawer);
+
+  const shells = [...drawer.querySelectorAll(':scope > .deck-drawer-v3')];
+  shells.slice(1).forEach((shell) => shell.remove());
+  let shell = shells[0] ?? null;
+  if (!shell) {
+    drawer.replaceChildren();
+    shell = document.createElement('section');
+    shell.className = 'deck-drawer-v3';
+    shell.setAttribute('aria-label', '卡牌仓库');
+    shell.innerHTML = `
+      <header class="v3-drawer-header">
+        <span></span><strong>卡牌仓库</strong><span></span>
+        <button type="button" class="v3-drawer-close" aria-label="关闭">×</button>
+      </header>
+      <p class="v3-drawer-tip">请单击选择您要上场的卡片；双击已携带卡牌可取消。</p>
+      <div class="v3-drawer-body">
+        <nav class="v3-drawer-filters" aria-label="卡牌分类">
+          <button type="button" data-v3-filter="all">全部</button>
+          <button type="button" data-v3-filter="plant">植物</button>
+          <button type="button" data-v3-filter="monster">怪物</button>
+        </nav>
+        <div class="drawer-cards v3-drawer-grid" id="drawer-cards"></div>
+        <aside class="v3-drawer-pager">
+          <button type="button" data-v3-page="prev">上一页</button>
+          <span id="v3-page-label">1 / 1</span>
+          <button type="button" data-v3-page="next">下一页</button>
+        </aside>
+      </div>
+      <footer class="v3-drawer-actions">
+        <button type="button" data-v3-action="reset">重置</button>
+        <button type="button" data-v3-action="confirm" class="primary">确定</button>
+        <button type="button" data-v3-action="cancel">取消</button>
+      </footer>`;
+    drawer.append(shell);
   }
+
+  for (const child of [...drawer.children]) {
+    if (child !== shell) child.remove();
+  }
+
   drawer.classList.add('card-drawer-v3-host');
+  drawer.dataset.singleDeckUi = 'true';
   drawer.querySelectorAll('[data-v3-filter]').forEach((button) => {
     button.classList.toggle('active', button.dataset.v3Filter === view._v3Filter);
   });
@@ -324,7 +421,9 @@ function refresh(view, root) {
   view._renderDeckSlots(root);
   view._renderDrawer(root);
   root.querySelectorAll('.deck-tab').forEach((button) => {
-    button.classList.toggle('active', button.dataset.tab === view._deckTab);
+    const active = button.dataset.tab === view._deckTab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-checked', String(active));
   });
 }
 
@@ -332,7 +431,8 @@ function openDrawer(view, root) {
   const drawer = ensureDrawerShell(view, root);
   if (!drawer) return;
   if (!view._drawerOpen) {
-    view._v3SessionSnapshots = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(view._v3Decks?.[tab])]));
+    syncDraft(view);
+    view._v3SessionSnapshots = cloneDeckMap(view._v3Decks);
   }
   view._drawerOpen = true;
   drawer.classList.add('open');
@@ -340,11 +440,12 @@ function openDrawer(view, root) {
   refresh(view, root);
 }
 
-function closeDrawer(view, root, { cancel = false } = {}) {
-  if (cancel && view._v3SessionSnapshots) {
-    view._v3Decks = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(view._v3SessionSnapshots[tab])]));
+function closeDrawer(view, root, { restore = false } = {}) {
+  if (restore && view._v3SessionSnapshots) {
+    view._v3Decks = cloneDeckMap(view._v3SessionSnapshots);
     view._selected = cloneDeck(view._v3Decks[view._deckTab]);
-    saveState(view);
+  } else {
+    syncDraft(view);
   }
   view._v3SessionSnapshots = null;
   view._drawerOpen = false;
@@ -361,7 +462,6 @@ function switchTab(view, root, tab) {
   view._selected = cloneDeck(view._v3Decks?.[tab]);
   view._activeSwapSlot = null;
   view._v3Page = 0;
-  saveState(view);
   refresh(view, root);
 }
 
@@ -424,6 +524,112 @@ function handleDrawerCard(view, root, bagIndex) {
   refresh(view, root);
 }
 
+function handleReady(view, root) {
+  syncDraft(view);
+  const valid = normalizeDeck(view);
+  if (!valid.length) {
+    view._showToast?.(root, '请至少选择1张卡牌');
+    return;
+  }
+
+  if (!view._isOwner) {
+    const me = view._members?.find((member) => member.id === 1);
+    if (me) {
+      me.ready = !me.ready;
+      view._updateReadyBtn?.(root);
+      view._renderMembers?.(root);
+    }
+    return;
+  }
+
+  if (view._mode === 'pvp') {
+    const others = (view._members ?? []).filter((member) => !member.owner);
+    const allReady = others.length === 0 || others.every((member) => member.ready);
+    if (!allReady) {
+      view._showToast?.(root, '等待所有玩家准备');
+      return;
+    }
+  }
+
+  commitDrafts(view);
+  view._onConfirm?.([...valid], view._sid, { trainingMode: view._training });
+}
+
+function bindBaseRoomEvents(view, root) {
+  const moreBtn = root.querySelector('#more-btn');
+  const moreDropdown = root.querySelector('#more-dropdown');
+  moreBtn?.addEventListener('click', (event) => {
+    event.stopPropagation();
+    moreDropdown.style.display = moreDropdown.style.display === 'none' ? 'block' : 'none';
+  });
+  root.addEventListener('click', (event) => {
+    if (!event.target.closest('#more-btn') && moreDropdown) moreDropdown.style.display = 'none';
+  });
+
+  root.querySelector('#setting-btn')?.addEventListener('click', () => {
+    const modal = root.querySelector('#setting-modal');
+    if (modal) modal.style.display = 'flex';
+  });
+  root.querySelector('#setting-close')?.addEventListener('click', () => {
+    const modal = root.querySelector('#setting-modal');
+    if (modal) modal.style.display = 'none';
+  });
+  root.querySelector('#setting-modal')?.addEventListener('click', (event) => {
+    if (event.target === event.currentTarget) event.currentTarget.style.display = 'none';
+  });
+
+  const musicVol = root.querySelector('#music-vol');
+  const sfxVol = root.querySelector('#sfx-vol');
+  const showCardName = root.querySelector('#show-card-name');
+  musicVol?.addEventListener('input', (event) => {
+    view._roomSettings.musicVol = Number(event.target.value);
+    const value = root.querySelector('#music-vol-val');
+    if (value) value.textContent = event.target.value;
+  });
+  sfxVol?.addEventListener('input', (event) => {
+    view._roomSettings.sfxVol = Number(event.target.value);
+    const value = root.querySelector('#sfx-vol-val');
+    if (value) value.textContent = event.target.value;
+  });
+  showCardName?.addEventListener('change', (event) => {
+    view._roomSettings.showCardName = event.target.checked;
+  });
+
+  root.querySelectorAll('.bottom-btn[data-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+      audio.playSfx('click');
+      const route = button.dataset.action;
+      if (['bag', 'smithy', 'shop'].includes(route)) {
+        window.dispatchEvent(new CustomEvent('clbwz:navigate', { detail: { route } }));
+      } else {
+        view._showToast?.(root, `${button.textContent.trim()} 功能即将开放`);
+      }
+    });
+  });
+
+  root.querySelector('#back-btn')?.addEventListener('click', () => {
+    audio.playButton('back');
+    view._onBack?.();
+  });
+
+  view._pendingKickId = null;
+  root.querySelector('#kick-cancel')?.addEventListener('click', () => {
+    const modal = root.querySelector('#kick-modal');
+    if (modal) modal.style.display = 'none';
+    view._pendingKickId = null;
+  });
+  root.querySelector('#kick-confirm')?.addEventListener('click', () => {
+    if (view._pendingKickId != null) {
+      view._members = view._members.filter((member) => member.id !== view._pendingKickId);
+      view._renderMembers?.(root);
+      view._updateReadyBtn?.(root);
+    }
+    const modal = root.querySelector('#kick-modal');
+    if (modal) modal.style.display = 'none';
+    view._pendingKickId = null;
+  });
+}
+
 function bindController(view, root) {
   const room = root.querySelector('.game-room');
   if (!room || room.__deckUiV3Bound) return;
@@ -435,11 +641,11 @@ function bindController(view, root) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    const ready = target.closest('#room-ready-btn');
-    if (ready) {
-      syncDraft(view);
-      view._v3Committed = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(view._v3Decks?.[tab])]));
-      DeckSelectView.saveDeck(view._selected, view._cardInventory);
+    if (target.closest('#room-ready-btn')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      audio.playButton('sure');
+      handleReady(view, root);
       return;
     }
 
@@ -456,7 +662,7 @@ function bindController(view, root) {
       event.preventDefault();
       event.stopImmediatePropagation();
       audio.playSfx('click');
-      if (view._drawerOpen) closeDrawer(view, root, { cancel: false });
+      if (view._drawerOpen) closeDrawer(view, root, { restore: false });
       else openDrawer(view, root);
       return;
     }
@@ -475,7 +681,9 @@ function bindController(view, root) {
     if (pageButton) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      if (!pageButton.disabled) view._v3Page += pageButton.dataset.v3Page === 'next' ? 1 : -1;
+      if (!pageButton.disabled) {
+        view._v3Page += pageButton.dataset.v3Page === 'next' ? 1 : -1;
+      }
       view._renderDrawer(root);
       return;
     }
@@ -486,15 +694,16 @@ function bindController(view, root) {
       event.stopImmediatePropagation();
       if (action === 'reset') {
         view._selected = cloneDeck(view._v3Committed?.[view._deckTab]);
-        syncDraft(view);
+        view._v3Decks[view._deckTab] = cloneDeck(view._selected);
+        view._activeSwapSlot = null;
+        view._v3Page = 0;
         refresh(view, root);
       } else if (action === 'confirm') {
-        syncDraft(view);
-        view._v3Committed = Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(view._v3Decks?.[tab])]));
-        DeckSelectView.saveDeck(view._selected, view._cardInventory);
-        closeDrawer(view, root);
+        commitDrafts(view);
+        closeDrawer(view, root, { restore: false });
+        view._showToast?.(root, '当前战团已保存');
       } else {
-        closeDrawer(view, root, { cancel: true });
+        closeDrawer(view, root, { restore: true });
       }
       return;
     }
@@ -502,7 +711,7 @@ function bindController(view, root) {
     if (target.closest('.v3-drawer-close')) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      closeDrawer(view, root, { cancel: true });
+      closeDrawer(view, root, { restore: true });
       return;
     }
 
@@ -544,24 +753,45 @@ export function installBattleRoomDeckUiV3() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
+  const originalLoadSavedDeck = DeckSelectView.loadSavedDeck.bind(DeckSelectView);
+  const originalSaveDeck = DeckSelectView.saveDeck.bind(DeckSelectView);
+
+  DeckSelectView.loadSavedDeck = function loadConfirmedV4Deck(cardInventory, db) {
+    const parsed = readRawStoredState();
+    const activeTab = TABS.includes(parsed?.activeTab) ? parsed.activeTab : 'default';
+    const saved = reconcileInventory(cardInventory, parsed?.decks?.[activeTab]);
+    return saved.length ? saved : originalLoadSavedDeck(cardInventory, db);
+  };
+
+  DeckSelectView.saveDeck = function saveConfirmedV4Deck(indices, cardInventory) {
+    originalSaveDeck(indices, cardInventory);
+    const parsed = readRawStoredState() ?? { version: 4, activeTab: 'default', decks: {} };
+    const activeTab = TABS.includes(parsed.activeTab) ? parsed.activeTab : 'default';
+    parsed.version = 4;
+    parsed.activeTab = activeTab;
+    parsed.decks ??= {};
+    parsed.decks[activeTab] = cloneDeck(indices)
+      .map((index) => inventoryFingerprint(cardInventory, index))
+      .filter(Boolean);
+    parsed.updatedAt = Date.now();
+    try {
+      const json = JSON.stringify(parsed);
+      localStorage.setItem(STORAGE_KEY, json);
+      localStorage.setItem(LEGACY_V3_KEY, json);
+    } catch {}
+  };
+
+  DeckSelectView.prototype._bindEvents = function bindSingleDeckControllerBase(root) {
+    bindBaseRoomEvents(this, root);
+  };
   DeckSelectView.prototype._renderDeckSlots = renderDeckSlots;
   DeckSelectView.prototype._renderDrawer = renderDrawer;
 
   const previousRender = DeckSelectView.prototype.render;
-  DeckSelectView.prototype.render = function renderWithDeckUiV3(root, options = {}) {
-    const priorTab = TABS.includes(this._deckTab) ? this._deckTab : null;
-    const priorDecks = this._v3Decks
-      ? Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(this._v3Decks[tab])]))
-      : null;
+  DeckSelectView.prototype.render = function renderWithSingleDeckController(root, options = {}) {
+    this.__originalSaveDeck = originalSaveDeck;
     const result = previousRender.call(this, root, options);
-    if (priorDecks) {
-      this._v3Decks = priorDecks;
-      this._deckTab = priorTab ?? 'default';
-      this._selected = cloneDeck(this._v3Decks[this._deckTab]);
-      this._v3Committed ??= Object.fromEntries(TABS.map((tab) => [tab, cloneDeck(priorDecks[tab])]));
-    } else {
-      initializeState(this, this._selected);
-    }
+    initializeState(this, this._selected);
     bindController(this, root);
     refresh(this, root);
     return result;
@@ -570,14 +800,23 @@ export function installBattleRoomDeckUiV3() {
   window.__verifyBattleRoomDeckUiV3 = () => {
     const room = document.querySelector('.game-room.room-deck-ui-v3');
     const view = room?.__deckUiV3View;
+    const drawer = room?.querySelector('#card-drawer');
     return {
       enabled: Boolean(room && view),
+      controllerVersion: view?._deckControllerVersion ?? null,
       activeTab: view?._deckTab ?? null,
       selected: cloneDeck(view?._selected),
+      committed: cloneDeck(view?._v3Committed?.[view?._deckTab]),
       filter: view?._v3Filter ?? null,
       page: view?._v3Page ?? null,
       visibleCards: room?.querySelectorAll('.v3-drawer-card').length ?? 0,
-      drawerOpen: Boolean(room?.querySelector('#card-drawer.open')),
+      drawerOpen: Boolean(drawer?.classList.contains('open')),
+      drawerShellCount: drawer?.querySelectorAll(':scope > .deck-drawer-v3').length ?? 0,
+      legacyDrawerCount: LEGACY_DRAWER_SELECTORS.reduce(
+        (count, selector) => count + (drawer?.querySelectorAll(selector).length ?? 0),
+        0,
+      ),
+      stored: Boolean(readRawStoredState()),
     };
   };
 }
