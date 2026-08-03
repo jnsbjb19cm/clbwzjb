@@ -39,6 +39,8 @@ artifacts/
 
 # 浏览器自动化配置（不入库）
 .codex-browser-profile/
+playwright-report/
+test-results/
 
 # 本地技能安装产物
 .agents/skills/
