@@ -64,11 +64,48 @@ assert.equal(
   '食物应按服务端时间恢复',
 );
 
+// 蓝方装备并释放基地治疗：技能、MP和冷却均由服务端结算。
+battle.setSkillLoadout(1, [504, 503, 505, null, null, null], 120);
+battle.engine.heroHp = 2700;
+const blueHealCast = battle.castSkill(1, { skillId: 504 });
+assert.equal(blueHealCast.team, 'blue');
+assert.ok(blueHealCast.skill.mp < 120);
+battle.tick(2);
+assert.equal(battle.engine.heroHp, 2900, '蓝方基地治疗必须作用于蓝方基地');
+assert.ok(battle.publicSkillState(1).cooldowns[504] > 0);
+
+// 红方同一技能必须在镜像视角中治疗红方基地，不能误治蓝方。
+battle.setSkillLoadout(2, [504, 503, null, null, null, null], 100);
+battle.engine.enemyHeroHp = 2600;
+const redHealCast = battle.castSkill(2, { skillId: 504 });
+assert.equal(redHealCast.team, 'red');
+battle.tick(2);
+assert.equal(battle.engine.enemyHeroHp, 2800, '红方基地治疗必须作用于红方基地');
+assert.equal(battle.engine.heroHp, 2900, '红方技能不得修改蓝方基地');
+
+// 红方冻结技能应冻结蓝方单位，不能冻结己方单位。
+const blueUnit = battle.engine.units.find((unit) => unit.team === 'player');
+const redUnit = battle.engine.units.find((unit) => unit.team === 'enemy');
+assert.ok(blueUnit && redUnit);
+battle.castSkill(2, { skillId: 503 });
+battle.tick(2);
+assert.ok(blueUnit.frozenUntil > battle.engine.time, '红方冻结技能应命中蓝方单位');
+assert.ok(!redUnit.frozenUntil || redUnit.frozenUntil <= battle.engine.time, '红方单位不应被冻结');
+
+battle.setSkillLoadout(3, [null, null, null, null, null, null], 100);
+assert.throws(
+  () => battle.castSkill(3, { skillId: 504 }),
+  /未装备/,
+  '服务端必须拒绝未装备技能',
+);
+
 const snapshot = battle.snapshot();
 assert.equal(snapshot.status, 'playing');
 assert.ok(snapshot.resourcesByUser['1']);
 assert.ok(snapshot.resourcesByUser['2']);
 assert.ok(snapshot.resourcesByUser['3']);
+assert.ok(snapshot.skillsByUser['1']);
+assert.ok(snapshot.skillsByUser['2']);
 assert.equal(snapshot.units.length, 2);
 assert.notDeepEqual(snapshot.resourcesByUser['1'], snapshot.resourcesByUser['3']);
 
@@ -88,4 +125,6 @@ console.log('PVP authority verification passed:', {
   foodCard: foodCard.name,
   units: snapshot.units.length,
   time: snapshot.t,
+  blueMp: snapshot.skillsByUser['1'].mp,
+  redMp: snapshot.skillsByUser['2'].mp,
 });
