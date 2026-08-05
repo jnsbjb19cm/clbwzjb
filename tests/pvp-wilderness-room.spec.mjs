@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test';
+
+test.afterEach(async ({ page }) => {
+  await page.evaluate(() => window.__destroyPvpWildernessFixture?.());
+});
+
+test('PVP preparation room uses wilderness UI with two 3-player teams and 10-card deck', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const audit = await page.evaluate(() => window.__renderPvpWildernessRoomFixture?.());
+
+  expect(audit?.enabled).toBeTruthy();
+  expect(audit?.roomVisible).toBeTruthy();
+  expect(audit?.blueSlots).toBe(3);
+  expect(audit?.redSlots).toBe(3);
+  expect(audit?.deckSlots).toBe(10);
+  expect(audit?.hasVs).toBeTruthy();
+  expect(audit?.hasReady).toBeTruthy();
+
+  const room = page.locator('.pvp-wilderness-room');
+  await expect(room).toBeVisible();
+  await expect(room.locator('.pvp-team-panel.blue .pvp-player-slot')).toHaveCount(3);
+  await expect(room.locator('.pvp-team-panel.red .pvp-player-slot')).toHaveCount(3);
+  await expect(room.locator('.pvp-room-card')).toHaveCount(10);
+  await expect(room.locator('.pvp-room-card:not(.empty) .pvp-room-card-resource').first()).toBeVisible();
+  await expect(room.locator('.pvp-room-card:not(.empty) .pvp-room-card-function').first()).toBeVisible();
+  await expect(room.locator('[data-pvp-action="switch-team"]')).toBeVisible();
+  await expect(room.locator('[data-pvp-action="edit-deck"]')).toBeVisible();
+  await expect(room.locator('[data-pvp-action="random-map"]')).toBeVisible();
+
+  await page.screenshot({
+    path: 'test-results/pvp-wilderness-room.png',
+    fullPage: true,
+  });
+});
+
+test('PVP battle reuses wilderness BattleView, selected room deck and shared room socket', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  const audit = await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+
+  expect(audit?.bridge?.enabled).toBeTruthy();
+  expect(audit?.bridge?.active).toBeTruthy();
+  expect(audit?.bridge?.roomId).toBe('17');
+  expect(audit?.bridge?.team).toBe('blue');
+  expect(audit?.bridge?.mapId).toBe('4');
+  expect(audit?.bridge?.hasWaves).toBeFalsy();
+  expect(audit?.bridge?.hasRestart).toBeFalsy();
+  expect(audit?.enginePvp).toBeTruthy();
+  expect(audit?.waveNumber).toBe(0);
+  expect(audit?.deckCount).toBeGreaterThan(0);
+  expect(audit?.sharedSocket).toBeTruthy();
+
+  await expect(page.locator('.pvp-wilderness-battle')).toBeVisible();
+  await expect(page.locator('.pvp-wilderness-battle #hand .deck-slot').first()).toBeVisible();
+  await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.player .label')).toContainText('蓝方');
+  await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.enemy .label')).toContainText('红方');
+
+  await page.waitForTimeout(700);
+  const waveAfterWait = await page.evaluate(() => window.__pvpFixtureBattle?.engine?.waveNumber ?? null);
+  expect(waveAfterWait).toBe(0);
+
+  await page.screenshot({
+    path: 'test-results/pvp-wilderness-battle.png',
+    fullPage: true,
+  });
+});
