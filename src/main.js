@@ -1,3 +1,4 @@
+import './battle/BattleEngineBaseEdgeCompat.js';
 import './ui/BattleRoomExact.css';
 import './ui/BattleRoomStability.css';
 import './ui/BattleHandExact.css';
