@@ -40,5 +40,8 @@ jobs:
       - name: Check JavaScript syntax
         run: node scripts/ci-syntax-check.mjs
 
+      - name: Verify PVP server authority
+        run: npm run verify:pvp-authority
+
       - name: Build production bundle
         run: npm run build
