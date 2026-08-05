@@ -81,6 +81,7 @@ import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTr
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
+import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal.js';
 import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEditorFinal.js';
 import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
 import { App } from './ui/App.js';
@@ -128,6 +129,7 @@ installBattlefieldTransformCompensationFinal();
 installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
 installPvpAuthoritySyncFinal();
+installPvpAuthorityResourceFinal();
 installPvpWildernessDeckEditorFinal();
 installPvpWildernessRoomDiagnostics();
 
