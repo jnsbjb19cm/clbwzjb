@@ -1,0 +1,477 @@
+import { App } from './App.js';
+import { BattleView } from './BattleView.js';
+import { BattleUnit } from '../battle/BattleUnit.js';
+import { Projectile } from '../battle/Projectile.js';
+import { calculateCardStats } from '../battle/CardStatFormula.js';
+
+const PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritySyncFinal');
+const COLS = 12;
+const VISUAL_SMOOTHING = 14;
+
+function finite(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function isRedPerspective(view) {
+  return String(view.pvp?.team || 'blue') === 'red';
+}
+
+function localTeam(view, canonicalTeam) {
+  if (!isRedPerspective(view)) return canonicalTeam;
+  return canonicalTeam === 'player' ? 'enemy' : 'player';
+}
+
+function localCol(view, canonicalCol) {
+  const col = finite(canonicalCol);
+  return isRedPerspective(view) ? COLS - 1 - col : col;
+}
+
+function localBase(view, canonicalBase) {
+  if (!isRedPerspective(view)) return canonicalBase;
+  if (canonicalBase === 'player') return 'enemy';
+  if (canonicalBase === 'enemy') return 'player';
+  return canonicalBase;
+}
+
+function mapAsset(mapId, side) {
+  const id = String(mapId || '4');
+  if (id === '7') return `/battle/background/${side}rock.png`;
+  if (id === '4') return `/battle/background/${side}ice.png`;
+  return `/battle/background/${side === 'left' ? 'leftcolumn1' : 'rightcolumn1'}.png`;
+}
+
+function ensureColumns(view) {
+  const wrap = view.viewRoot?.querySelector?.('.battle-game-wrap');
+  if (!wrap) return;
+  wrap.querySelectorAll('[data-pvp-authority-column]').forEach((node) => node.remove());
+
+  for (const side of ['left', 'right']) {
+    const column = document.createElement('div');
+    column.className = `pvp-authority-column ${side}`;
+    column.dataset.pvpAuthorityColumn = side;
+    column.setAttribute('aria-hidden', 'true');
+    column.style.backgroundImage = `url('${mapAsset(view.pvp?.mapId, side)}')`;
+    wrap.prepend(column);
+  }
+}
+
+function removeColumns(view) {
+  view.viewRoot?.querySelectorAll?.('[data-pvp-authority-column]')?.forEach((node) => node.remove());
+}
+
+function ensureStatus(view, text = '正在同步服务器战场…') {
+  const page = view.viewRoot?.querySelector?.('.battle-page');
+  if (!page) return null;
+  let status = page.querySelector('.pvp-authority-status');
+  if (!status) {
+    status = document.createElement('div');
+    status.className = 'pvp-authority-status';
+    page.append(status);
+  }
+  status.textContent = text;
+  return status;
+}
+
+function setStatus(view, text, synced = false) {
+  const status = ensureStatus(view, text);
+  status?.classList.toggle('synced', synced);
+}
+
+function updateUnitFromSnapshot(view, unit, data, immediate) {
+  const engine = view.engine;
+  const targetCol = localCol(view, data.col);
+  const targetLane = finite(data.lane);
+
+  unit._prevRenderX = unit.col;
+  unit.team = localTeam(view, data.team);
+  unit.hp = finite(data.hp, unit.hp);
+  unit.maxHp = Math.max(1, finite(data.maxHp, unit.maxHp));
+  unit.atk = finite(data.atk, unit.atk);
+  unit.alive = true;
+  unit.pvpRemote = true;
+  unit.__authorityUid = data.uid;
+  unit.__authorityTargetCol = targetCol;
+  unit.__authorityTargetLane = targetLane;
+
+  if (immediate || Math.abs(unit.col - targetCol) > 2.5) {
+    unit.col = targetCol;
+    unit.lane = targetLane;
+  }
+  unit.renderX = unit.col;
+  unit.renderY = unit.lane;
+
+  unit.attackingBase = Boolean(data.attackingBase);
+  if (data.state === 'attacking') unit._attackAnimUntil = engine.time + 0.22;
+  if (data.state === 'jump') unit._jumpUntil = engine.time + 0.22;
+  unit.stunnedUntil = data.state === 'stun' ? engine.time + 0.2 : 0;
+  unit.frozenUntil = data.state === 'frozen' ? engine.time + 0.2 : 0;
+}
+
+function buildOrUpdateProjectile(view, existing, data, immediate) {
+  const owner = localTeam(view, data.owner);
+  const startCol = localCol(view, data.startCol);
+  const hitCol = localCol(view, data.hitCol);
+  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol);
+  const attackerCol = localCol(view, data.attackerCol ?? data.startCol);
+  const targetX = localCol(view, data.x ?? data.startCol);
+  const targetY = finite(data.y, data.lane);
+
+  const projectile = existing ?? new Projectile({
+    owner,
+    lane: finite(data.lane),
+    startCol,
+    hitLane: finite(data.hitLane, data.lane),
+    hitCol,
+    resolveCol,
+    damage: finite(data.damage),
+    trajectory: data.trajectory,
+    color: data.color,
+    targetUid: data.targetUid,
+    targetBase: localBase(view, data.targetBase),
+    sourceUid: data.sourceUid,
+    sourceRes: data.sourceRes,
+    icon: data.icon,
+    attackPattern: data.attackPattern,
+    attackerCol,
+    attackerLane: finite(data.attackerLane, data.lane),
+    visualOnly: Boolean(data.visualOnly),
+    pierce: Boolean(data.pierce),
+  });
+
+  projectile.id = data.id;
+  projectile.owner = owner;
+  projectile.lane = finite(data.lane);
+  projectile.startCol = startCol;
+  projectile.hitLane = finite(data.hitLane, data.lane);
+  projectile.hitCol = hitCol;
+  projectile.resolveCol = resolveCol;
+  projectile.targetBase = localBase(view, data.targetBase);
+  projectile.attackerCol = attackerCol;
+  projectile.attackerLane = finite(data.attackerLane, data.lane);
+  projectile.progress = finite(data.progress);
+  projectile.flightT = finite(data.flightT);
+  projectile.arcOffset = finite(data.arcOffset);
+  projectile.launched = data.launched !== false;
+  projectile.done = false;
+  projectile.__authorityTargetX = targetX;
+  projectile.__authorityTargetY = targetY;
+  if (immediate || !existing) {
+    projectile.x = targetX;
+    projectile.y = targetY;
+  }
+  return projectile;
+}
+
+function applySnapshot(view, snapshot, { force = false } = {}) {
+  if (!view.engine || !snapshot) return;
+  const seq = Number(snapshot.seq) || 0;
+  if (!force && seq && seq <= (view.__pvpAuthoritySeq || 0)) return;
+  view.__pvpAuthoritySeq = Math.max(view.__pvpAuthoritySeq || 0, seq);
+  view.__pvpLatestSnapshot = snapshot;
+
+  const engine = view.engine;
+  const firstSnapshot = !view.__pvpHasAuthoritySnapshot;
+  view.__pvpHasAuthoritySnapshot = true;
+  engine.time = finite(snapshot.t, engine.time);
+
+  const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.uid), unit]));
+  const units = [];
+  for (const data of snapshot.units ?? []) {
+    const card = view.db?.getById?.(data.cardId);
+    if (!card) continue;
+    let unit = existingUnits.get(Number(data.uid));
+    if (!unit || Number(unit.cardId) !== Number(data.cardId)) {
+      unit = new BattleUnit({
+        card,
+        lane: finite(data.lane),
+        col: localCol(view, data.col),
+        team: localTeam(view, data.team),
+      });
+      unit.uid = Number(data.uid);
+    }
+    updateUnitFromSnapshot(view, unit, data, firstSnapshot || force);
+    units.push(unit);
+    view.renderer?.requestSprite?.(card.spriteRes);
+    view.renderer?.requestBullet?.(card.spriteRes);
+  }
+  engine.units = units;
+
+  const existingProjectiles = new Map((engine.projectiles ?? []).map((item) => [Number(item.id), item]));
+  engine.projectiles = (snapshot.projectiles ?? []).map((data) =>
+    buildOrUpdateProjectile(view, existingProjectiles.get(Number(data.id)), data, firstSnapshot || force));
+
+  const ownTeam = String(view.pvp?.team || 'blue');
+  const enemyTeam = ownTeam === 'red' ? 'blue' : 'red';
+  engine.heroHp = finite(snapshot.heroHp?.[ownTeam], engine.heroHp);
+  engine.enemyHeroHp = finite(snapshot.heroHp?.[enemyTeam], engine.enemyHeroHp);
+  engine.heroMaxHp = Math.max(1, finite(snapshot.heroMaxHp?.[ownTeam], engine.heroMaxHp));
+  engine.enemyHeroMaxHp = Math.max(1, finite(snapshot.heroMaxHp?.[enemyTeam], engine.enemyHeroMaxHp));
+
+  const energy = finite(snapshot.energy?.[ownTeam], engine.sunlight);
+  engine.sunlight = energy;
+  engine.food = energy;
+
+  if (snapshot.status === 'finished') {
+    engine.status = snapshot.winner === ownTeam ? 'win' : 'lose';
+  } else {
+    engine.status = 'playing';
+  }
+
+  engine.waveNumber = 0;
+  engine.totalWaves = 0;
+  engine.floats = [];
+  engine.deployEffects = [];
+  engine.impactFx = [];
+  engine.bumpFx = [];
+
+  view.lastHandKey = '';
+  view.lastInfoKey = '';
+  view.lastSkillKey = '';
+  if (view.viewRoot) {
+    view.renderHand(view.viewRoot);
+    view.renderCardInfo(view.viewRoot);
+    view.renderSkillPanel(view.viewRoot);
+    view.syncHud(view.viewRoot);
+    view.syncPlaceGridOverlay(view.viewRoot);
+  }
+  setStatus(view, `服务器同步 · ${snapshot.t?.toFixed?.(1) ?? snapshot.t ?? 0}s`, true);
+}
+
+function advanceAuthorityVisuals(view, dt) {
+  const amount = Math.min(1, Math.max(0, dt) * VISUAL_SMOOTHING);
+  for (const unit of view.engine?.units ?? []) {
+    unit._prevRenderX = unit.col;
+    if (Number.isFinite(unit.__authorityTargetCol)) {
+      unit.col += (unit.__authorityTargetCol - unit.col) * amount;
+    }
+    if (Number.isFinite(unit.__authorityTargetLane)) {
+      unit.lane += (unit.__authorityTargetLane - unit.lane) * amount;
+    }
+    unit.renderX = unit.col;
+    unit.renderY = unit.lane;
+  }
+  for (const projectile of view.engine?.projectiles ?? []) {
+    if (Number.isFinite(projectile.__authorityTargetX)) {
+      projectile.x += (projectile.__authorityTargetX - projectile.x) * amount;
+    }
+    if (Number.isFinite(projectile.__authorityTargetY)) {
+      projectile.y += (projectile.__authorityTargetY - projectile.y) * amount;
+    }
+  }
+}
+
+function startAuthorityLoop(view) {
+  view.stopLoop();
+  view.lastTs = performance.now();
+
+  const tick = (timestamp) => {
+    if (!view.__pvpAuthorityActive || !view.engine || !view.renderer) {
+      view.raf = null;
+      return;
+    }
+    const dt = Math.min(0.05, Math.max(0, (timestamp - view.lastTs) / 1000));
+    view.lastTs = timestamp;
+    view.engine.time += dt;
+    advanceAuthorityVisuals(view, dt);
+    view.engine.cooldowns = (view.engine.cooldowns ?? []).map((cooldown) => Math.max(0, cooldown - dt));
+    view.renderer.draw(view.engine);
+
+    if (view.viewRoot) {
+      view.renderHand(view.viewRoot);
+      view.syncCooldownOverlay(view.viewRoot);
+      view.renderCardInfo(view.viewRoot);
+      view.syncHud(view.viewRoot);
+      view.syncPlaceGridOverlay(view.viewRoot);
+    }
+
+    if (view.engine.status === 'playing') {
+      view.raf = requestAnimationFrame(tick);
+    } else {
+      view.raf = null;
+    }
+  };
+
+  view.raf = requestAnimationFrame(tick);
+}
+
+function installVisibilityRecovery(view) {
+  if (view.__pvpVisibilityHandler) document.removeEventListener('visibilitychange', view.__pvpVisibilityHandler);
+  view.__pvpVisibilityHandler = () => {
+    view.lastTs = performance.now();
+    if (view.__pvpLatestSnapshot) applySnapshot(view, view.__pvpLatestSnapshot, { force: true });
+    if (!document.hidden) {
+      view.fitBattleScale?.(view.viewRoot);
+      requestAnimationFrame(() => view.fitBattleScale?.(view.viewRoot));
+      if (!view.raf && view.engine?.status === 'playing') startAuthorityLoop(view);
+    }
+  };
+  document.addEventListener('visibilitychange', view.__pvpVisibilityHandler);
+}
+
+async function joinAuthority(view) {
+  if (!view.pvpSocket?.emitAck) {
+    setStatus(view, '当前为本地测试模式');
+    return;
+  }
+  try {
+    const response = await view.pvpSocket.emitAck('pvp:authority:join', {
+      roomId: view.pvp?.roomId,
+    });
+    if (response?.team) view.pvp.team = response.team;
+    if (response?.snapshot) applySnapshot(view, response.snapshot, { force: true });
+  } catch (error) {
+    setStatus(view, `服务器同步失败：${error.message}`);
+  }
+}
+
+function installAuthorityForView(view) {
+  if (!view.pvp || view.__pvpAuthorityInstalled) return;
+  view.__pvpAuthorityInstalled = true;
+  view.__pvpAuthorityActive = true;
+  view.pvpUnsub?.();
+  view.pvpUnsub = null;
+
+  ensureColumns(view);
+  ensureStatus(view);
+  view.viewRoot?.querySelector?.('#settings-restart')?.remove?.();
+  view.viewRoot?.querySelector?.('#result-retry')?.remove?.();
+  view.viewRoot?.querySelector?.('#result-next')?.remove?.();
+
+  if (view.pvpSocket?.on) {
+    view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
+      applySnapshot(view, snapshot);
+    });
+    view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
+      applySnapshot(view, snapshot, { force: true });
+    });
+  }
+
+  installVisibilityRecovery(view);
+  startAuthorityLoop(view);
+  view.fitBattleScale?.(view.viewRoot);
+  requestAnimationFrame(() => {
+    view.fitBattleScale?.(view.viewRoot);
+    ensureColumns(view);
+  });
+  void joinAuthority(view);
+}
+
+function cleanupAuthority(view) {
+  view.__pvpAuthorityActive = false;
+  view.__pvpAuthoritySnapshotUnsub?.();
+  view.__pvpAuthorityFinishedUnsub?.();
+  view.__pvpAuthoritySnapshotUnsub = null;
+  view.__pvpAuthorityFinishedUnsub = null;
+  if (view.__pvpVisibilityHandler) {
+    document.removeEventListener('visibilitychange', view.__pvpVisibilityHandler);
+    view.__pvpVisibilityHandler = null;
+  }
+  removeColumns(view);
+}
+
+export function installPvpAuthoritySyncFinal() {
+  if (globalThis[PATCH_FLAG]) return;
+  globalThis[PATCH_FLAG] = true;
+
+  const previousNavigate = App.prototype.navigate;
+  App.prototype.navigate = function navigateWithSharedHeroSkills(...args) {
+    globalThis.__clbwzHeroSkills = this.heroSkills;
+    return previousNavigate.apply(this, args);
+  };
+
+  const previousEnterBattle = BattleView.prototype.enterBattle;
+  BattleView.prototype.enterBattle = function enterBattleWithPvpSkills(...args) {
+    if (this.pvp && !this.heroSkills) this.heroSkills = globalThis.__clbwzHeroSkills ?? null;
+    return previousEnterBattle.apply(this, args);
+  };
+
+  const previousRenderBattle = BattleView.prototype.renderBattle;
+  BattleView.prototype.renderBattle = async function renderAuthoritativePvp(root) {
+    const result = await previousRenderBattle.call(this, root);
+    if (this.pvp) installAuthorityForView(this);
+    return result;
+  };
+
+  const previousCanDragCard = BattleView.prototype.canDragCard;
+  BattleView.prototype.canDragCard = function canDragAuthorityCard(handIndex) {
+    if (!this.pvp || !this.__pvpAuthorityActive) return previousCanDragCard.call(this, handIndex);
+    const entry = this.engine?.deck?.[handIndex];
+    const card = entry?.card;
+    if (!card) return false;
+    const cost = Math.max(1, Math.round(finite(card.costA ?? card.cost_a ?? card.cost, 1)));
+    return this.engine.status === 'playing'
+      && finite(this.engine.sunlight) >= cost
+      && finite(this.engine.cooldowns?.[handIndex]) <= 0
+      && !this.__pvpDeployPending;
+  };
+
+  const previousTryDeployAt = BattleView.prototype.tryDeployAt;
+  BattleView.prototype.tryDeployAt = async function deployThroughAuthority(root, lane, col, handIndex = this.engine?.selectedHandIndex) {
+    if (!this.pvp || !this.__pvpAuthorityActive || !this.pvpSocket?.emitAck) {
+      return previousTryDeployAt.call(this, root, lane, col, handIndex);
+    }
+    if (this.__pvpDeployPending || !Number.isInteger(handIndex) || handIndex < 0) return false;
+    const entry = this.engine?.deck?.[handIndex];
+    if (!entry?.card) return false;
+
+    this.__pvpDeployPending = true;
+    try {
+      const canonicalCol = isRedPerspective(this) ? COLS - 1 - Number(col) : Number(col);
+      const response = await this.pvpSocket.emitAck('pvp:authority:deploy', {
+        cardId: entry.card.id,
+        lane: Number(lane),
+        col: canonicalCol,
+      });
+      if (response?.snapshot) applySnapshot(this, response.snapshot, { force: true });
+      const stats = calculateCardStats(
+        entry.card,
+        entry.instance?.craftQuality ?? 1,
+        entry.instance?.star ?? entry.instance?.strengthLv ?? 0,
+      );
+      this.engine.cooldowns[handIndex] = Math.max(0, finite(stats.cd));
+      this.engine.cancelPlacing();
+      this.renderer?.setHover?.(-1, -1);
+      this.renderer?.requestSprite?.(entry.card.spriteRes);
+      this.renderer?.requestBullet?.(entry.card.spriteRes);
+      this.lastHandKey = '';
+      this.lastInfoKey = '';
+      return true;
+    } catch (error) {
+      this.engine.lastDeployError = error.message || '服务器拒绝放置';
+      this.lastInfoKey = '';
+      this.renderCardInfo(root);
+      return false;
+    } finally {
+      this.__pvpDeployPending = false;
+    }
+  };
+
+  const previousRestartBattle = BattleView.prototype.restartBattle;
+  BattleView.prototype.restartBattle = async function restartAuthorityBattle(...args) {
+    if (!this.pvp || !this.__pvpAuthorityActive) return previousRestartBattle.apply(this, args);
+    await joinAuthority(this);
+    return undefined;
+  };
+
+  const previousDestroy = BattleView.prototype.destroy;
+  BattleView.prototype.destroy = function destroyPvpAuthority() {
+    cleanupAuthority(this);
+    return previousDestroy.call(this);
+  };
+
+  window.__verifyPvpAuthoritySyncFinal = () => {
+    const battle = document.querySelector('.pvp-wilderness-battle');
+    const wrap = battle?.querySelector('.battle-game-wrap');
+    const rect = wrap?.getBoundingClientRect();
+    return {
+      enabled: true,
+      active: Boolean(battle),
+      authoritative: Boolean(document.querySelector('.pvp-authority-status')),
+      snapshotSeq: Number(document.querySelector('.pvp-wilderness-battle')?.closest('#lobby-battle')?.__pvpAuthoritySeq || 0),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      battleRect: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+      columns: document.querySelectorAll('[data-pvp-authority-column]').length,
+    };
+  };
+}
