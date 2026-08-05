@@ -2,6 +2,7 @@ import http from 'node:http';
 import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
+import '../src/battle/BattleEngineBaseEdgeCompat.js';
 import { config } from './config.js';
 import './database.js';
 import { authRouter } from './routes/auth.js';
