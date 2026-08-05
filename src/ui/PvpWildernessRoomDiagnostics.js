@@ -1,5 +1,6 @@
 import { CardDatabase } from '../core/CardDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
+import { HeroSkillStore } from '../core/HeroSkillStore.js';
 import { RoomView } from './RoomView.js';
 import { BattleView } from './BattleView.js';
 
@@ -14,7 +15,7 @@ function fixtureRoom() {
     maxTeamSize: 3,
     mapId: '4',
     allowUnbalanced: false,
-    status: 'waiting',
+    status: 'battling',
     members: [
       {
         userId: 1,
@@ -47,15 +48,75 @@ function createData() {
   const db = new CardDatabase();
   const inventory = new CardInventoryStore(db);
   if (inventory.getUsedCount() === 0) inventory.grantAllCollectibleCards();
-  return { db, inventory };
+  const heroSkills = new HeroSkillStore(db);
+  return { db, inventory, heroSkills };
 }
 
 function socketStub(room) {
   const handlers = new Map();
+  let seq = 0;
+  const units = [];
+
+  const emitLocal = (event, payload) => {
+    for (const handler of handlers.get(event) ?? []) handler(payload);
+  };
+
+  const snapshot = () => ({
+    protocol: 'server-authoritative-v2',
+    seq: ++seq,
+    serverNow: Date.now(),
+    t: seq / 10,
+    status: 'playing',
+    winner: null,
+    heroHp: { blue: 3000, red: 3000 },
+    heroMaxHp: { blue: 3000, red: 3000 },
+    energy: { blue: 15, red: 15 },
+    units: units.map((unit) => ({ ...unit })),
+    projectiles: [],
+  });
+
+  const addFixtureDeploy = (payload = {}) => {
+    const team = String(payload.team || 'blue');
+    const canonicalTeam = team === 'red' ? 'enemy' : 'player';
+    const incomingCol = Number(payload.col) || 0;
+    // 旧测试事件使用“双方本地己方列”；权威快照统一换成蓝方视角的规范列。
+    const canonicalCol = team === 'red' ? 11 - incomingCol : incomingCol;
+    units.push({
+      uid: 100000 + units.length + 1,
+      cardId: Number(payload.cardId) || 1,
+      res: Number(payload.cardId) || 1,
+      team: canonicalTeam,
+      lane: Math.max(0, Math.min(4, Number(payload.lane) || 0)),
+      col: Math.max(0, Math.min(11, canonicalCol)),
+      hp: 100,
+      maxHp: 100,
+      atk: 10,
+      state: 'idle',
+      attackingBase: false,
+    });
+    const next = snapshot();
+    emitLocal('pvp:authority:snapshot', next);
+    return next;
+  };
+
   return {
     on(event, handler) {
-      handlers.set(event, handler);
-      return () => handlers.delete(event);
+      const list = handlers.get(event) ?? [];
+      list.push(handler);
+      handlers.set(event, list);
+      return () => {
+        const current = handlers.get(event) ?? [];
+        handlers.set(event, current.filter((item) => item !== handler));
+      };
+    },
+    async emitAck(event, payload = {}) {
+      if (event === 'pvp:authority:join') {
+        return { snapshot: snapshot(), team: 'blue', protocol: 'server-authoritative-v2' };
+      }
+      if (event === 'pvp:authority:deploy') {
+        return { snapshot: addFixtureDeploy({ ...payload, team: 'blue' }) };
+      }
+      return { ok: true };
     },
     setDeck: async () => room,
     setReady: async (ready) => {
@@ -78,7 +139,14 @@ function socketStub(room) {
     leaveRoom: async () => null,
     disconnect() {},
     emitFixture(event, payload) {
-      handlers.get(event)?.(payload);
+      if (event === 'pvp:deploy') {
+        addFixtureDeploy(payload);
+        return;
+      }
+      emitLocal(event, payload);
+    },
+    getSnapshot() {
+      return snapshot();
     },
   };
 }
@@ -101,6 +169,7 @@ export function installPvpWildernessRoomDiagnostics() {
     window.__pvpFixtureBattle?.destroy?.();
     const { db, inventory } = createData();
     const room = fixtureRoom();
+    room.status = 'waiting';
     const root = ensureFixtureRoot();
     const view = new RoomView(db, { cardInventory: inventory, onNavigate: () => {} });
     view.root = root;
@@ -115,7 +184,7 @@ export function installPvpWildernessRoomDiagnostics() {
   };
 
   window.__renderPvpWildernessBattleFixture = async () => {
-    const { db, inventory } = createData();
+    const { db, inventory, heroSkills } = createData();
     const root = ensureFixtureRoot();
     root.innerHTML = '<div id="battle-fixture-root" style="position:absolute;inset:0"></div>';
     const target = root.querySelector('#battle-fixture-root');
@@ -127,7 +196,7 @@ export function installPvpWildernessRoomDiagnostics() {
       .slice(0, 10);
     const battle = new BattleView(db, {
       cardInventory: inventory,
-      heroSkills: null,
+      heroSkills,
       pvp: { roomId: room.id, team: 'blue', socket, deckSlots, mapId: room.mapId },
       onNavigate: () => {},
     });
@@ -136,10 +205,14 @@ export function installPvpWildernessRoomDiagnostics() {
     window.__pvpFixtureSocket = socket;
     return {
       bridge: window.__verifyPvpBattleBridgeFinal?.(),
+      authority: window.__verifyPvpAuthoritySyncFinal?.(),
       enginePvp: battle.engine?.pvp === true,
       waveNumber: battle.engine?.waveNumber ?? null,
       deckCount: battle.engine?.deck?.length ?? 0,
       sharedSocket: battle.pvpSocket === socket,
+      skillLoadout: [...(battle.engine?.skillLoadout ?? [])],
+      skillCount: (battle.engine?.skillLoadout ?? []).filter(Boolean).length,
+      authorityActive: Boolean(battle.__pvpAuthorityActive),
     };
   };
 
@@ -153,5 +226,6 @@ export function installPvpWildernessRoomDiagnostics() {
     }
     window.__pvpFixtureView = null;
     document.querySelector('#pvp-wilderness-fixture')?.remove();
+    document.body.classList.remove('pvp-battle-active', 'battle-immersive');
   };
 }
