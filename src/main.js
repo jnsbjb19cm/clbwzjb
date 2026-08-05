@@ -37,6 +37,7 @@ import './ui/BattleHandStateV3.css';
 import './ui/PvpWildernessRoomFinal.css';
 import './ui/PvpWildernessRoomAssetsFinal.css';
 import './ui/PvpWildernessDeckEditorFinal.css';
+import './ui/PvpAuthoritySyncFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -79,6 +80,7 @@ import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityF
 import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTransformCompensationFinal.js';
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
+import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
 import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEditorFinal.js';
 import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
 import { App } from './ui/App.js';
@@ -125,6 +127,7 @@ installBattleHandAvailabilityFinal();
 installBattlefieldTransformCompensationFinal();
 installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
+installPvpAuthoritySyncFinal();
 installPvpWildernessDeckEditorFinal();
 installPvpWildernessRoomDiagnostics();
 
