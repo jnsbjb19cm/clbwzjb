@@ -72,6 +72,7 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const basic = battle.snapshot();
   const team = battle.teamOf(userId);
   const resources = battle.publicResources(userId);
+  const skill = battle.publicSkillState(userId);
   return {
     ...basic,
     protocol: 'server-authoritative-v2',
@@ -80,6 +81,7 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
     viewerUserId: Number(userId),
     viewerTeam: team,
     resources,
+    skill,
     // 兼容尚未升级的客户端；新客户端读取 resources.sun / resources.food。
     energy: {
       blue: team === 'blue' ? resources.sun : 0,
@@ -180,17 +182,27 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
   return entry;
 }
 
+function currentRoomAndBattle(socket, io, cardDb) {
+  const room = roomManager.getRoomByUser(socket.user?.id);
+  if (!room) throw new Error('你不在房间中');
+  return {
+    room,
+    entry: ensureAuthorityBattle(room.id, io, cardDb),
+  };
+}
+
 /**
  * 注册在普通房间 Socket 处理器之后。
  * 认证中间件和 socket.user 均由 registerSocketHandlers 负责。
  */
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
   io.on('connection', (socket) => {
-    socket.on('pvp:authority:join', (_payload = {}, ack) => {
+    socket.on('pvp:authority:join', (payload = {}, ack) => {
       try {
-        const room = roomManager.getRoomByUser(socket.user?.id);
-        if (!room) throw new Error('你不在房间中');
-        const entry = ensureAuthorityBattle(room.id, io, cardDb);
+        const { entry } = currentRoomAndBattle(socket, io, cardDb);
+        if (Array.isArray(payload.loadout)) {
+          entry.battle.setSkillLoadout(socket.user.id, payload.loadout, payload.maxMp);
+        }
         const snapshot = buildSnapshot(entry, socket.user.id);
         socket.emit('pvp:authority:snapshot', snapshot);
         ackOk(ack, {
@@ -204,12 +216,43 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
       }
     });
 
+    socket.on('pvp:authority:set-loadout', (payload = {}, ack) => {
+      try {
+        const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
+        const skill = entry.battle.setSkillLoadout(
+          socket.user.id,
+          payload.loadout,
+          payload.maxMp,
+        );
+        broadcastSnapshots(io, room, entry);
+        ackOk(ack, {
+          skill,
+          snapshot: buildSnapshot(entry, socket.user.id),
+        });
+      } catch (error) {
+        ackError(ack, error);
+      }
+    });
+
     socket.on('pvp:authority:deploy', (payload = {}, ack) => {
       try {
-        const room = roomManager.getRoomByUser(socket.user?.id);
-        if (!room) throw new Error('你不在房间中');
-        const entry = ensureAuthorityBattle(room.id, io, cardDb);
+        const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
         const result = entry.battle.deploy(socket.user.id, payload);
+        broadcastSnapshots(io, room, entry);
+        ackOk(ack, {
+          result,
+          snapshot: buildSnapshot(entry, socket.user.id),
+        });
+      } catch (error) {
+        ackError(ack, error);
+      }
+    });
+
+    socket.on('pvp:authority:cast-skill', (payload = {}, ack) => {
+      try {
+        const { room, entry } = currentRoomAndBattle(socket, io, cardDb);
+        const result = entry.battle.castSkill(socket.user.id, payload);
+        io.to(`room:${room.id}`).emit('pvp:authority:skill-cast', result);
         broadcastSnapshots(io, room, entry);
         ackOk(ack, {
           result,
