@@ -25,6 +25,7 @@
     "verify:room-tools": "node scripts/verify-room-tools.mjs",
     "verify:battlefield": "node scripts/verify-battlefield-grid.mjs",
     "verify:pvp-layout": "node scripts/verify-pvp-placement-skillbar.mjs",
+    "verify:pvp-authority": "node scripts/verify-pvp-authority.mjs",
     "verify:battlefield-runtime": "node scripts/verify-battlefield-runtime.mjs",
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev": "npm run build:data && npm run build:sprites && vite",
