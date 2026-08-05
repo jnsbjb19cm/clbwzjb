@@ -22,6 +22,22 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
+    /*
+     * ef577a2 已启用登录门。浏览器回归测试只验证本地 UI/战斗表现，
+     * 不启动 Node/SQLite 后端，因此预置测试 token；App.restore 即使收到
+     * preview 的 404，也会继续 bootstrap，从而使用真实主城与战斗入口。
+     */
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:4173',
+          localStorage: [
+            { name: 'clbwz_auth_token_v1', value: 'playwright-local-ui-token' },
+          ],
+        },
+      ],
+    },
   },
   webServer: {
     command: 'npm run preview -- --host 127.0.0.1 --port 4173',
