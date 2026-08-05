@@ -35,6 +35,7 @@ import './ui/BattlefieldFrameAlignmentFinal.css';
 import './ui/BattlefieldCoordinateAuthorityFinal.css';
 import './ui/BattleHandStateV3.css';
 import './ui/PvpWildernessRoomFinal.css';
+import './ui/PvpWildernessRoomAssetsFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
