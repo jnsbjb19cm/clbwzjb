@@ -83,6 +83,33 @@ test('PVP battle reuses wilderness BattleView, selected room deck and shared roo
   await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.player .label')).toContainText('蓝方');
   await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.enemy .label')).toContainText('红方');
 
+  const remote = await page.evaluate(() => {
+    const battle = window.__pvpFixtureBattle;
+    const socket = window.__pvpFixtureSocket;
+    socket.emitFixture('pvp:deploy', {
+      cardId: 1,
+      lane: 1,
+      col: 2,
+      team: 'blue',
+      nickname: '蓝方队友',
+    });
+    socket.emitFixture('pvp:deploy', {
+      cardId: 1,
+      lane: 2,
+      col: 2,
+      team: 'red',
+      nickname: '红方玩家',
+    });
+    return battle.engine.units.slice(-2).map((unit) => ({
+      team: unit.team,
+      lane: unit.lane,
+      col: unit.col,
+      remote: Boolean(unit.pvpRemote),
+    }));
+  });
+  expect(remote[0]).toMatchObject({ team: 'player', lane: 1, col: 2, remote: true });
+  expect(remote[1]).toMatchObject({ team: 'enemy', lane: 2, col: 9 });
+
   await page.waitForTimeout(700);
   const waveAfterWait = await page.evaluate(() => window.__pvpFixtureBattle?.engine?.waveNumber ?? null);
   expect(waveAfterWait).toBe(0);
