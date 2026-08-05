@@ -1,6 +1,7 @@
 import { CardDatabase } from '../core/CardDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
 import { HeroSkillStore } from '../core/HeroSkillStore.js';
+import { getSkillCooldownSec, getSkillMpCost } from '../core/SkillRegistry.js';
 import { RoomView } from './RoomView.js';
 import { BattleView } from './BattleView.js';
 
@@ -52,10 +53,17 @@ function createData() {
   return { db, inventory, heroSkills };
 }
 
-function socketStub(room) {
+function socketStub(room, db) {
   const handlers = new Map();
   let seq = 0;
   const units = [];
+  const resources = { sun: 15, food: 12 };
+  const skill = {
+    loadout: [503, 504, 505, null, null, null],
+    mp: 100,
+    maxMp: 100,
+    cooldowns: {},
+  };
 
   const emitLocal = (event, payload) => {
     for (const handler of handlers.get(event) ?? []) handler(payload);
@@ -65,15 +73,30 @@ function socketStub(room) {
     protocol: 'server-authoritative-v2',
     seq: ++seq,
     serverNow: Date.now(),
+    viewerUserId: 1,
+    viewerTeam: 'blue',
     t: seq / 10,
     status: 'playing',
     winner: null,
     heroHp: { blue: 3000, red: 3000 },
     heroMaxHp: { blue: 3000, red: 3000 },
-    energy: { blue: 15, red: 15 },
+    resources: { ...resources },
+    skill: {
+      loadout: [...skill.loadout],
+      mp: skill.mp,
+      maxMp: skill.maxMp,
+      cooldowns: { ...skill.cooldowns },
+    },
+    energy: { blue: resources.sun, red: 0 },
     units: units.map((unit) => ({ ...unit })),
     projectiles: [],
   });
+
+  const publishSnapshot = () => {
+    const next = snapshot();
+    emitLocal('pvp:authority:snapshot', next);
+    return next;
+  };
 
   const addFixtureDeploy = (payload = {}) => {
     const team = String(payload.team || 'blue');
@@ -94,9 +117,7 @@ function socketStub(room) {
       state: 'idle',
       attackingBase: false,
     });
-    const next = snapshot();
-    emitLocal('pvp:authority:snapshot', next);
-    return next;
+    return publishSnapshot();
   };
 
   return {
@@ -111,10 +132,40 @@ function socketStub(room) {
     },
     async emitAck(event, payload = {}) {
       if (event === 'pvp:authority:join') {
-        return { snapshot: snapshot(), team: 'blue', protocol: 'server-authoritative-v2' };
+        return {
+          snapshot: snapshot(),
+          userId: 1,
+          team: 'blue',
+          protocol: 'server-authoritative-v2',
+        };
+      }
+      if (event === 'pvp:authority:set-loadout') {
+        if (Array.isArray(payload.loadout)) {
+          skill.loadout = Array.from({ length: 6 }, (_, index) => Number(payload.loadout[index]) || null);
+        }
+        skill.maxMp = Math.max(100, Number(payload.maxMp) || 100);
+        skill.mp = Math.min(skill.mp, skill.maxMp);
+        return { skill: { ...skill }, snapshot: publishSnapshot() };
       }
       if (event === 'pvp:authority:deploy') {
         return { snapshot: addFixtureDeploy({ ...payload, team: 'blue' }) };
+      }
+      if (event === 'pvp:authority:cast-skill') {
+        const skillId = Number(payload.skillId);
+        if (!skill.loadout.includes(skillId)) throw new Error('该技能未装备');
+        const card = db.getById(skillId);
+        const mpCost = getSkillMpCost(card);
+        if (skill.mp < mpCost) throw new Error('MP不足');
+        skill.mp -= mpCost;
+        skill.cooldowns[skillId] = getSkillCooldownSec(card);
+        const result = {
+          userId: 1,
+          team: 'blue',
+          skillId,
+          target: payload.target ?? null,
+        };
+        emitLocal('pvp:authority:skill-cast', result);
+        return { result, snapshot: publishSnapshot() };
       }
       return { ok: true };
     },
@@ -176,7 +227,7 @@ export function installPvpWildernessRoomDiagnostics() {
     view.room = room;
     view.myTeam = 'blue';
     view.currentUserId = () => 1;
-    view.socket = socketStub(room);
+    view.socket = socketStub(room, db);
     view.notice = () => {};
     view.renderRoomInside();
     window.__pvpFixtureView = view;
@@ -189,7 +240,7 @@ export function installPvpWildernessRoomDiagnostics() {
     root.innerHTML = '<div id="battle-fixture-root" style="position:absolute;inset:0"></div>';
     const target = root.querySelector('#battle-fixture-root');
     const room = fixtureRoom();
-    const socket = socketStub(room);
+    const socket = socketStub(room, db);
     const deckSlots = inventory.getSlots()
       .map((slot, index) => (slot ? index : -1))
       .filter((index) => index >= 0)
@@ -213,6 +264,11 @@ export function installPvpWildernessRoomDiagnostics() {
       skillLoadout: [...(battle.engine?.skillLoadout ?? [])],
       skillCount: (battle.engine?.skillLoadout ?? []).filter(Boolean).length,
       authorityActive: Boolean(battle.__pvpAuthorityActive),
+      resources: {
+        sun: battle.engine?.sunlight ?? null,
+        food: battle.engine?.food ?? null,
+      },
+      mp: battle.engine?.heroMp ?? null,
     };
   };
 
