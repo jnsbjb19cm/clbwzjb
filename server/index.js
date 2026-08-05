@@ -6,7 +6,9 @@ import { config } from './config.js';
 import './database.js';
 import { authRouter } from './routes/auth.js';
 import { playerRouter } from './routes/player.js';
+import { getPvpCardDb } from './battle/PvpCardDb.js';
 import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
+import { registerPvpAuthorityHandlers } from './socket/registerPvpAuthorityHandlers.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -29,6 +31,7 @@ const io = new Server(server, {
   transports: ['websocket', 'polling'],
 });
 registerSocketHandlers(io);
+registerPvpAuthorityHandlers(io, { cardDb: getPvpCardDb() });
 
 server.listen(config.port, () => {
   console.log(`[clbwzzz] server listening on http://localhost:${config.port}`);
