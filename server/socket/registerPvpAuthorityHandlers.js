@@ -66,16 +66,25 @@ function unitSnapshot(battle, unit) {
   };
 }
 
-function buildSnapshot(entry) {
+function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const battle = entry.battle;
   const engine = battle.engine;
   const basic = battle.snapshot();
-  entry.seq += 1;
+  const team = battle.teamOf(userId);
+  const resources = battle.publicResources(userId);
   return {
     ...basic,
     protocol: 'server-authoritative-v2',
-    seq: entry.seq,
+    seq,
     serverNow: Date.now(),
+    viewerUserId: Number(userId),
+    viewerTeam: team,
+    resources,
+    // 兼容尚未升级的客户端；新客户端读取 resources.sun / resources.food。
+    energy: {
+      blue: team === 'blue' ? resources.sun : 0,
+      red: team === 'red' ? resources.sun : 0,
+    },
     heroMaxHp: {
       blue: Math.round(engine.heroMaxHp),
       red: Math.round(engine.enemyHeroMaxHp),
@@ -83,6 +92,22 @@ function buildSnapshot(entry) {
     units: engine.units.filter((unit) => unit.alive).map((unit) => unitSnapshot(battle, unit)),
     projectiles: engine.projectiles.filter((projectile) => !projectile.done).map(projectileSnapshot),
   };
+}
+
+function emitPersonalized(io, room, entry, eventName) {
+  const seq = ++entry.seq;
+  for (const member of room.members.values()) {
+    if (!member.socketId) continue;
+    io.to(member.socketId).emit(eventName, buildSnapshot(entry, member.userId, seq));
+  }
+}
+
+function broadcastSnapshots(io, room, entry) {
+  emitPersonalized(io, room, entry, 'pvp:authority:snapshot');
+}
+
+function broadcastFinished(io, room, entry) {
+  emitPersonalized(io, room, entry, 'pvp:authority:finished');
 }
 
 function stopAuthorityBattle(roomId) {
@@ -98,7 +123,7 @@ function scheduleFinishedCleanup(roomId, entry) {
   entry.cleanupTimer = setTimeout(() => stopAuthorityBattle(roomId), FINISHED_RETENTION_MS);
 }
 
-function ensureAuthorityBattle(roomId, io) {
+function ensureAuthorityBattle(roomId, io, cardDb) {
   const numericRoomId = Number(roomId);
   const existing = authorityBattles.get(numericRoomId);
   if (existing) return existing;
@@ -113,7 +138,7 @@ function ensureAuthorityBattle(roomId, io) {
       roomId: numericRoomId,
       teamBlue: teams.teamBlue,
       teamRed: teams.teamRed,
-      db: globalThis.__clbwzPvpCardDb,
+      db: cardDb,
     }),
     timer: null,
     lastAt: Date.now(),
@@ -122,9 +147,6 @@ function ensureAuthorityBattle(roomId, io) {
     seq: 0,
     cleanupTimer: null,
   };
-
-  // registerSocketHandlers 暴露的卡库不可直接访问；PvpBattle 构造前在下方补齐。
-  if (!entry.battle.db) throw new Error('PVP卡牌数据库未初始化');
 
   entry.timer = setInterval(() => {
     const room = roomManager.getRoom(numericRoomId);
@@ -146,10 +168,9 @@ function ensureAuthorityBattle(roomId, io) {
 
     if (entry.broadcastAccumulator >= BROADCAST_SECONDS || entry.battle.status !== 'playing') {
       entry.broadcastAccumulator = 0;
-      const snapshot = buildSnapshot(entry);
-      io.to(`room:${numericRoomId}`).emit('pvp:authority:snapshot', snapshot);
+      broadcastSnapshots(io, room, entry);
       if (entry.battle.status !== 'playing') {
-        io.to(`room:${numericRoomId}`).emit('pvp:authority:finished', snapshot);
+        broadcastFinished(io, room, entry);
         scheduleFinishedCleanup(numericRoomId, entry);
       }
     }
@@ -164,18 +185,17 @@ function ensureAuthorityBattle(roomId, io) {
  * 认证中间件和 socket.user 均由 registerSocketHandlers 负责。
  */
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
-  globalThis.__clbwzPvpCardDb = cardDb;
-
   io.on('connection', (socket) => {
     socket.on('pvp:authority:join', (_payload = {}, ack) => {
       try {
         const room = roomManager.getRoomByUser(socket.user?.id);
         if (!room) throw new Error('你不在房间中');
-        const entry = ensureAuthorityBattle(room.id, io);
-        const snapshot = buildSnapshot(entry);
+        const entry = ensureAuthorityBattle(room.id, io, cardDb);
+        const snapshot = buildSnapshot(entry, socket.user.id);
         socket.emit('pvp:authority:snapshot', snapshot);
         ackOk(ack, {
           snapshot,
+          userId: Number(socket.user.id),
           team: entry.battle.teamOf(socket.user.id),
           protocol: 'server-authoritative-v2',
         });
@@ -188,11 +208,13 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
       try {
         const room = roomManager.getRoomByUser(socket.user?.id);
         if (!room) throw new Error('你不在房间中');
-        const entry = ensureAuthorityBattle(room.id, io);
-        entry.battle.deploy(socket.user.id, payload);
-        const snapshot = buildSnapshot(entry);
-        io.to(`room:${room.id}`).emit('pvp:authority:snapshot', snapshot);
-        ackOk(ack, { snapshot });
+        const entry = ensureAuthorityBattle(room.id, io, cardDb);
+        const result = entry.battle.deploy(socket.user.id, payload);
+        broadcastSnapshots(io, room, entry);
+        ackOk(ack, {
+          result,
+          snapshot: buildSnapshot(entry, socket.user.id),
+        });
       } catch (error) {
         ackError(ack, error);
       }
