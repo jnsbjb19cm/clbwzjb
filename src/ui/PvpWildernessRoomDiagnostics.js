@@ -133,6 +133,7 @@ export function installPvpWildernessRoomDiagnostics() {
     });
     await battle.render(target);
     window.__pvpFixtureBattle = battle;
+    window.__pvpFixtureSocket = socket;
     return {
       bridge: window.__verifyPvpBattleBridgeFinal?.(),
       enginePvp: battle.engine?.pvp === true,
@@ -145,6 +146,7 @@ export function installPvpWildernessRoomDiagnostics() {
   window.__destroyPvpWildernessFixture = () => {
     window.__pvpFixtureBattle?.destroy?.();
     window.__pvpFixtureBattle = null;
+    window.__pvpFixtureSocket = null;
     if (window.__pvpFixtureView) {
       window.__pvpFixtureView.room = null;
       window.__pvpFixtureView.destroy?.();
