@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - fix/fullscreen-battle-20260803
+      - fix/pvp-wilderness-room-20260805
   pull_request:
     branches:
       - main
