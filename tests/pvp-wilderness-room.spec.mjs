@@ -80,6 +80,8 @@ test('PVP battle uses server authority, keeps skills and fills the viewport afte
   expect(audit?.sharedSocket).toBeTruthy();
   expect(audit?.authorityActive).toBeTruthy();
   expect(audit?.skillCount).toBeGreaterThan(0);
+  expect(audit?.resources).toEqual({ sun: 15, food: 12 });
+  expect(audit?.mp).toBe(100);
 
   await expect(page.locator('.pvp-wilderness-battle')).toBeVisible();
   await expect(page.locator('.pvp-wilderness-battle #hand .deck-slot').first()).toBeVisible();
@@ -130,6 +132,27 @@ test('PVP battle uses server authority, keeps skills and fills the viewport afte
   });
   expect(remote[0]).toMatchObject({ team: 'player', lane: 1, col: 2, remote: true });
   expect(remote[1]).toMatchObject({ team: 'enemy', lane: 2, col: 9, remote: true });
+
+  const skillResult = await page.evaluate(async () => {
+    const battle = window.__pvpFixtureBattle;
+    const skillId = battle.engine.skillLoadout.find(Boolean);
+    const beforeMp = battle.engine.heroMp;
+    battle.tryCastSkillBySlot(battle.engine.skillLoadout.indexOf(skillId));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return {
+      skillId,
+      beforeMp,
+      afterMp: battle.engine.heroMp,
+      cooldown: battle.engine.skills.cooldowns[skillId] ?? 0,
+      fxCount: battle.engine.skillFx.length,
+      pendingSkillId: battle.engine.skills.pendingSkillId,
+    };
+  });
+  expect(skillResult.skillId).toBeTruthy();
+  expect(skillResult.afterMp).toBeLessThan(skillResult.beforeMp);
+  expect(skillResult.cooldown).toBeGreaterThan(0);
+  expect(skillResult.fxCount).toBeGreaterThan(0);
+  expect(skillResult.pendingSkillId).toBeNull();
 
   const before = await page.evaluate(() => ({
     battleTick: window.__pvpFixtureBattle?.engine?.battleTick ?? null,
