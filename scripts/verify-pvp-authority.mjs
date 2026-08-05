@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import '../src/battle/BattleEngineBaseEdgeCompat.js';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 import { PvpBattle } from '../server/battle/PvpBattle.js';
 import { usesFoodCost } from '../src/battle/BattleConfig.js';
