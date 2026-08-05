@@ -1,0 +1,19 @@
+.pvp-wilderness-backdrop {
+  background:
+    linear-gradient(180deg, rgba(12, 43, 24, .10), rgba(8, 31, 17, .54)),
+    url('/battle/background/gameroom.png') center / cover no-repeat,
+    url('/battle/background/backice.png') center / cover no-repeat !important;
+}
+
+.pvp-wilderness-room::before {
+  background-image: url('/battle/background/leftice.png') !important;
+}
+
+.pvp-wilderness-room::after {
+  background-image: url('/battle/background/rightice.png') !important;
+}
+
+.pvp-room-card-bg,
+.pvp-room-card-function i {
+  background-image: url('/atlas/cardParts.png') !important;
+}
