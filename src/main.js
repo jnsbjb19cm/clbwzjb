@@ -34,6 +34,7 @@ import './ui/BattlefieldSceneV3Final.css';
 import './ui/BattlefieldFrameAlignmentFinal.css';
 import './ui/BattlefieldCoordinateAuthorityFinal.css';
 import './ui/BattleHandStateV3.css';
+import './ui/PvpWildernessRoomFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -74,6 +75,8 @@ import { installBattlefieldSkillTargetFinal } from './ui/BattlefieldSkillTargetF
 import { installBattlefieldCoordinateAuthorityFinal } from './ui/BattlefieldCoordinateAuthorityFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTransformCompensationFinal.js';
+import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
+import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -116,6 +119,8 @@ installBattlefieldSkillTargetFinal();
 installBattlefieldCoordinateAuthorityFinal();
 installBattleHandAvailabilityFinal();
 installBattlefieldTransformCompensationFinal();
+installPvpWildernessRoomFinal();
+installPvpBattleBridgeFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
