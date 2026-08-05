@@ -78,6 +78,7 @@ import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityF
 import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTransformCompensationFinal.js';
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
+import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -122,6 +123,7 @@ installBattleHandAvailabilityFinal();
 installBattlefieldTransformCompensationFinal();
 installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
+installPvpWildernessRoomDiagnostics();
 
 const app = new App(document.getElementById('app'));
 app.mount();
