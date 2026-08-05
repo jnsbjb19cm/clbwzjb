@@ -62,7 +62,8 @@ test('PVP room opens one card drawer and returns after confirming the selected d
   });
 });
 
-test('PVP battle reuses wilderness BattleView, selected room deck and shared room socket', async ({ page }) => {
+test('PVP battle uses server authority, keeps skills and fills the viewport after resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const audit = await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
 
@@ -77,11 +78,31 @@ test('PVP battle reuses wilderness BattleView, selected room deck and shared roo
   expect(audit?.waveNumber).toBe(0);
   expect(audit?.deckCount).toBeGreaterThan(0);
   expect(audit?.sharedSocket).toBeTruthy();
+  expect(audit?.authorityActive).toBeTruthy();
+  expect(audit?.skillCount).toBeGreaterThan(0);
 
   await expect(page.locator('.pvp-wilderness-battle')).toBeVisible();
   await expect(page.locator('.pvp-wilderness-battle #hand .deck-slot').first()).toBeVisible();
   await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.player .label')).toContainText('蓝方');
   await expect(page.locator('.pvp-wilderness-battle .base-hp-slot.enemy .label')).toContainText('红方');
+  await expect(page.locator('[data-pvp-authority-column]')).toHaveCount(2);
+
+  const initialRect = await page.locator('.pvp-wilderness-battle .battle-game-wrap').boundingBox();
+  expect(initialRect).not.toBeNull();
+  expect(Math.abs(initialRect.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(initialRect.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(initialRect.width - 1600)).toBeLessThanOrEqual(2);
+  expect(Math.abs(initialRect.height - 900)).toBeLessThanOrEqual(2);
+
+  await page.setViewportSize({ width: 880, height: 620 });
+  await page.waitForTimeout(150);
+  const resizedRect = await page.locator('.pvp-wilderness-battle .battle-game-wrap').boundingBox();
+  expect(resizedRect).not.toBeNull();
+  expect(Math.abs(resizedRect.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(resizedRect.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(resizedRect.width - 880)).toBeLessThanOrEqual(2);
+  expect(Math.abs(resizedRect.height - 620)).toBeLessThanOrEqual(2);
+  await expect(page.locator('[data-pvp-authority-column]')).toHaveCount(2);
 
   const remote = await page.evaluate(() => {
     const battle = window.__pvpFixtureBattle;
@@ -108,11 +129,22 @@ test('PVP battle reuses wilderness BattleView, selected room deck and shared roo
     }));
   });
   expect(remote[0]).toMatchObject({ team: 'player', lane: 1, col: 2, remote: true });
-  expect(remote[1]).toMatchObject({ team: 'enemy', lane: 2, col: 9 });
+  expect(remote[1]).toMatchObject({ team: 'enemy', lane: 2, col: 9, remote: true });
 
-  await page.waitForTimeout(700);
-  const waveAfterWait = await page.evaluate(() => window.__pvpFixtureBattle?.engine?.waveNumber ?? null);
-  expect(waveAfterWait).toBe(0);
+  const before = await page.evaluate(() => ({
+    battleTick: window.__pvpFixtureBattle?.engine?.battleTick ?? null,
+    hp: window.__pvpFixtureBattle?.engine?.heroHp ?? null,
+  }));
+  await page.waitForTimeout(500);
+  const after = await page.evaluate(() => ({
+    battleTick: window.__pvpFixtureBattle?.engine?.battleTick ?? null,
+    hp: window.__pvpFixtureBattle?.engine?.heroHp ?? null,
+    wave: window.__pvpFixtureBattle?.engine?.waveNumber ?? null,
+  }));
+  // 客户端只插值渲染，不再自行推进伤害/移动结算；切后台也不会产生另一套结果。
+  expect(after.battleTick).toBe(before.battleTick);
+  expect(after.hp).toBe(before.hp);
+  expect(after.wave).toBe(0);
 
   await page.screenshot({
     path: 'test-results/pvp-wilderness-battle.png',
