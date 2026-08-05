@@ -2,7 +2,7 @@ import { audio } from '../core/AudioManager.js';
 
 const BUILDINGS = [
   { id: 'hall', icon: '', name: '名人堂', x:14.8, y:33.2, size:34 },
-  { id: 'battle', icon: '', name: '游戏大厅', x:46.3, y:17.9, size:34 },
+  { id: 'room', icon: '', name: '游戏大厅', x:46.3, y:17.9, size:34 },
   { id: 'worldmap', icon: '', name: '野外冒险', x:70.9, y:17.6, size:34 },
   { id: 'quest', icon: '', name: '任务', x:86.6, y:19.5, size:40 },
   { id: 'smithy', icon: '', name: '铁匠铺', x:89.2, y:47.7, size:34 },

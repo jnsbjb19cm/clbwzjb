@@ -3,6 +3,7 @@ import { ItemDatabase, InventoryStore } from '../core/ItemDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
 import { HeroSkillStore } from '../core/HeroSkillStore.js';
 import { audio } from '../core/AudioManager.js';
+import { authStore } from '../core/AuthStore.js';
 import { CardGallery } from './CardGallery.js';
 import { BattleView } from './BattleView.js';
 import { MainCityView } from './MainCityView.js';
@@ -13,6 +14,8 @@ import { PlaceholderView } from './PlaceholderView.js';
 import { QuestView } from './QuestView.js';
 import { ShopView } from './ShopView.js';
 import { WorldMapView, markWorldStageCleared } from './WorldMapView.js';
+import { RoomView } from './RoomView.js';
+import { LoginView } from './LoginView.js';
 import { getBattleRewards, grantPlayerExp } from '../core/PlayerProgression.js';
 
 const BOTTOM_NAV = [
@@ -26,7 +29,7 @@ const BOTTOM_NAV = [
   { id: 'bag', label: '\u80CC\u5305' },
   { id: 'social', label: '\u793E\u4EA4' },
   { id: 'main', label: '\u5927\u5385' },
-];
+];                                                   /*UI索引值  */
 
 const PLACEHOLDER_MODULES = new Set(['guild', 'social']);
 const CITY_OVERLAY_ROUTES = new Set(['gallery', 'bag', 'smithy', 'talent', 'shop', 'guild', 'quest', 'worldmap', 'social']);
@@ -60,6 +63,27 @@ export class App {
   }
 
   mount() {
+    // 登录门：未登录先注册/登录（取名），登录后才进入主城
+    if (!authStore.isLoggedIn()) {
+      this.root.innerHTML = '';
+      const login = new LoginView({
+        onSuccess: () => {
+          this.root.innerHTML = '';
+          this.bootstrap();
+        },
+      });
+      login.render(this.root);
+      return;
+    }
+    // 已有 token：刷新页面后恢复用户/快照（否则 currentUserId 为空，房主判定失效）
+    if (!authStore.user) {
+      authStore.restore().catch(() => {}).then(() => this.bootstrap());
+      return;
+    }
+    this.bootstrap();
+  }
+
+  bootstrap() {
     this.root.innerHTML = '';
     this.root.append(this.renderShell());
     this.bindInteractionGuards();
@@ -113,7 +137,9 @@ export class App {
     el.innerHTML = `
       <div id="view-root" class="view-root"></div>
       <div id="global-notice" class="global-notice hidden"><div><h2 id="global-notice-title"></h2><p id="global-notice-desc"></p><button type="button" id="global-notice-close">\u786E\u5B9A</button></div></div>
-      <nav class="bottom-nav">${BOTTOM_NAV.map((n) => `<button type="button" class="bottom-nav-btn" data-route="${n.id}">${n.label}</button>`).join('')}</nav>
+      <nav class="bottom-nav">${BOTTOM_NAV.map((n) => `<button type="button" class="bottom-nav-btn" data-route="${n.id}">${n.label}</button>`).join('')}
+        <button type="button" class="bottom-nav-btn bottom-nav-logout" data-route="__logout" title="切换账号">登出</button>
+      </nav>
     `;
     return el;
   }
@@ -122,6 +148,12 @@ export class App {
     this.root.querySelectorAll('.bottom-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         audio.playSfx('click');
+        if (btn.dataset.route === '__logout') {
+          authStore.logout();
+          this.views = {};
+          this.mount();
+          return;
+        }
         this.navigate(btn.dataset.route);
       });
     });
@@ -250,6 +282,11 @@ export class App {
 
   syncRouteBgm(route, prevRoute) {
     if (route === 'battle') return;
+    // 房间（含房间 PVP 编队/等待）：房间专属音乐 gameRoom.mp3
+    if (route === 'room') {
+      audio.playBgm('room', { fade: prevRoute === 'battle' });
+      return;
+    }
     if (!CITY_BGM_ROUTES.has(route)) return;
     const fromBattle = prevRoute === 'battle';
     const firstBoot = audio.getBgmKey() == null;
@@ -262,6 +299,10 @@ export class App {
     if (this.views.battle) {
       this.views.battle.destroy();
       this.views.battle = null;
+    }
+    if (this.views.room) {
+      this.views.room.destroy();
+      this.views.room = null;
     }
     document.body.classList.toggle('battle-immersive', route === 'battle');
 
@@ -358,12 +399,21 @@ export class App {
         onQuestEvent: (event, data) => QuestView.dispatch(event, data),
         onBattleResult: (result) => this.handleBattleResult(result),
         onNavigate: (route, opts) => this.navigate(route, opts),
+        pvp: opts?.pvp,
         stageId: opts?.stageId,
         enemyRandomMode: opts?.enemyRandomMode ?? false,
         boss: opts?.boss || null,
       });
       battle.render(renderRoot);
       this.views.battle = battle;
+    } else if (route === 'room') {
+      const room = new RoomView(this.db, {
+        cardInventory: this.cardInventory,
+        createBoss: opts?.createBoss,
+        onNavigate: (r, o) => this.navigate(r, o),
+      });
+      room.render(renderRoot);
+      this.views.room = room;
     } else if (PLACEHOLDER_MODULES.has(route)) {
       new PlaceholderView(route).render(renderRoot);
       this.updateResourceDisplay('--', '--');

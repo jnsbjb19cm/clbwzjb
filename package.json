@@ -15,6 +15,8 @@
     "capture:battle-ui": "node scripts/capture-battle-ui.mjs",
     "verify:battle-ui": "npm run extract:card-slot && node scripts/capture-battle-ui.mjs && node scripts/diff-battle-ui.mjs",
     "verify:cooldown": "node scripts/verify-cooldown-regression.mjs",
+    "verify:card-traits": "node scripts/verify-card-traits.mjs",
+    "verify:card-specials": "node scripts/verify-card-specials.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:room": "node scripts/verify-room-rebuild.mjs",
     "verify:room-polish": "node scripts/verify-room-polish.mjs",

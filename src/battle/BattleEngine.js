@@ -41,6 +41,7 @@ import { BattleUnit } from './BattleUnit.js';
 import { Projectile, resolveProjectileHit } from './Projectile.js';
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 import { WaveManager } from './WaveManager.js';
+import { getCardTraits, getAttackPattern, isSuicideCard } from '../core/CardTraitRegistry.js';
 
 export class BattleEngine {
   constructor(
@@ -48,7 +49,7 @@ export class BattleEngine {
     stageId = 1,
     deckSlotIndices = [],
     cardInventory = null,
-    { skillLoadout = [], heroMpMax = HERO_MP_START, trainingMode = false } = {},
+    { skillLoadout = [], heroMpMax = HERO_MP_START, trainingMode = false, pvp = false } = {},
   ) {
     this.db = db;
     this.cardInventory = cardInventory;
@@ -248,8 +249,69 @@ export class BattleEngine {
         const dc = Math.abs(u.col - unit.col);
         if (dr <= 1 && dc <= 1) bonus += 4;
       }
+      if (u.cardId === 32) {
+        // 嗜血稻草人：全屏 +4 攻击
+        bonus += 4;
+      }
     }
-    return bonus;
+    // 图鉴：可叠加，上限20
+    return Math.min(20, bonus);
+  }
+
+  /** 移速光环：部落野人（单行）/ 太古野人（全屏），不可叠加 → 取最大加成（+50%） */
+  getMoveSpeedMult(unit) {
+    if (!unit.isMovable?.()) return 1;
+    let mult = 1;
+    for (const u of this.units) {
+      if (!u.alive || u.team !== unit.team || u === unit) continue;
+      if (u.cardId === 24 && u.lane === unit.lane) mult = Math.max(mult, 1.5);
+      if (u.cardId === 39) mult = Math.max(mult, 1.5);
+    }
+    return mult;
+  }
+
+  /** 攻速光环：部落巫婆（3x3）/ 太古巫婆（全屏），不可叠加 → 攻速+50%（冷却×2/3） */
+  getAtkSpeedMult(unit) {
+    let mult = 1;
+    for (const u of this.units) {
+      if (!u.alive || u.team !== unit.team || u === unit) continue;
+      if (u.cardId === 51) {
+        mult = Math.min(mult, 2 / 3);
+      } else if (u.cardId === 26) {
+        const dr = Math.abs(u.lane - unit.lane);
+        const dc = Math.abs(u.col - unit.col);
+        if (dr <= 1 && dc <= 1) mult = Math.min(mult, 2 / 3);
+      }
+    }
+    return mult;
+  }
+
+  /** 树精守卫（3x3）/ 巨型树精守卫（全屏）：己方生命上限 +10%（可叠加，上限50%） */
+  updateMaxHpAuras() {
+    for (const unit of this.units) {
+      if (!unit.alive) continue;
+      let pct = 0;
+      for (const u of this.units) {
+        if (!u.alive || u.team !== unit.team || u === unit) continue;
+        if (u.cardId === 103) {
+          pct += 10;
+        } else if (u.cardId === 68) {
+          const dr = Math.abs(u.lane - unit.lane);
+          const dc = Math.abs(u.col - unit.col);
+          if (dr <= 1 && dc <= 1) pct += 10;
+        }
+      }
+      const target = pct > 0
+        ? Math.max(1, roundBattleAmount(((unit.baseMaxHp ?? unit.maxHp) * Math.min(50, pct)) / 100))
+        : 0;
+      const current = unit._treeGuardBonus ?? 0;
+      if (target !== current) {
+        const diff = target - current;
+        unit.maxHp = roundBattleAmount(Math.max(1, unit.maxHp + diff));
+        unit.hp = roundBattleAmount(Math.min(unit.maxHp, unit.hp + Math.max(0, diff)));
+        unit._treeGuardBonus = target;
+      }
+    }
   }
 
   canDeploy(lane, col, handIndex = this.selectedHandIndex, { silent = false } = {}) {
@@ -331,6 +393,13 @@ export class BattleEngine {
     return true;
   }
 
+  /** PVP：对手部署单位到敌方半场（发送者视角 col 镜像到 11-col） */
+  spawnOpponent(card, lane, senderCol) {
+    if (!card) return;
+    const mirrorCol = COLS - 1 - Number(senderCol);
+    this.placeEnemyUnit(card, Number(lane), false, mirrorCol);
+  }
+
   spawnEnemy(wave) {
     const card = wave.card;
     if (!card) return;
@@ -340,16 +409,39 @@ export class BattleEngine {
     const count = wave.count ?? 1;
     for (let i = 0; i < count; i++) {
       const lane = wave.lane != null && count === 1 ? wave.lane : Math.floor(Math.random() * 5);
-      this.placeEnemyUnit(card, lane, wave.isBoss);
+      this.placeEnemyUnit(card, lane, wave.isBoss, wave.col);
     }
   }
 
-  placeEnemyUnit(card, lane, isBoss = false) {
+  placeEnemyUnit(card, lane, isBoss = false, preferredCol = null) {
     const isMovable = card.moveSpeed > 0;
+    // 不可移动（防御/放置型）单位：优先放配置列（如核桃卫兵在敌方最前排 col 7），
+    // 指定列被占则就近找空位；可移动单位忽略配置列，从后排出生。
+    if (!isMovable && preferredCol != null) {
+      const target = Math.max(0, Math.min(COLS - 1, Math.round(Number(preferredCol) || 0)));
+      const placeAt = (c) => {
+        if (c < ENEMY_PLACE_MIN || c > ENEMY_PLACE_MAX) return false;
+        if (this.getUnitsAt(lane, c).length > 0) return false;
+        const unit = new BattleUnit({ card, lane, col: c, team: 'enemy' });
+        unit.isBoss = isBoss;
+        this.initUnitSpawnFade(unit);
+        this.units.push(unit);
+        this.pushDeployEffect(lane, c, 1);
+        this.pushLog(`${isBoss ? 'BOSS ' : ''}【${card.name}】→ 第${lane + 1}路 ${c}列`);
+        audio.playSummon(card.id);
+        return true;
+      };
+      if (placeAt(target)) return true;
+      for (let d = 1; d <= 4; d++) {
+        if (placeAt(target - d) || placeAt(target + d)) return true;
+      }
+      return false;
+    }
     for (let c = ENEMY_PLACE_MAX; c >= ENEMY_PLACE_MIN; c--) {
       if (this.getUnitsAt(lane, c).length > 0) continue;
       if (isMovable && c < ENEMY_MOVABLE_MIN_COL) continue;
       const unit = new BattleUnit({ card, lane, col: c, team: 'enemy' });
+        unit.isBoss = isBoss;
       this.initUnitSpawnFade(unit);
       this.units.push(unit);
       this.pushDeployEffect(lane, c, 1);
@@ -399,10 +491,12 @@ export class BattleEngine {
       this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
     }
 
-    this.wave.tick(dt, (w) => {
-      this.waveNumber = w.waveIndex ?? this.waveNumber + 1;
-      this.spawnEnemy(w);
-    });
+    if (!this.pvp) {
+      this.wave.tick(dt, (w) => {
+        this.waveNumber = w.waveIndex ?? this.waveNumber + 1;
+        this.spawnEnemy(w);
+      });
+    }
 
     this.tickAcc += dt;
     while (this.tickAcc >= TICK_INTERVAL) {
@@ -423,17 +517,55 @@ export class BattleEngine {
 
   processBattleTick() {
     this.battleTick++;
+    this.updateMaxHpAuras();
     const snapshot = [...this.units];
 
     for (const unit of snapshot) {
       if (!unit.alive) continue;
       if (unit.isFrozen(this.time)) continue;
 
-      if (unit.cardId === 22) {
-        if (this.battleTick - unit.lastHealTick > 32) {
+      // 蒲公英医生/精灵：常态化攻击就是治疗（每5秒，与图鉴描述一致）
+      if (unit.cardId === 22 || unit.cardId === 36) {
+        if (this.battleTick - unit.lastHealTick > 50) {
           unit.lastHealTick = this.battleTick;
-          this.doAreaHeal(unit.lane, unit.col, unit.team, 10, 1);
+          const radius = unit.cardId === 22 ? 1 : 12;
+          this.doAreaHeal(unit.lane, unit.col, unit.team, 10, radius);
+          // 治疗即攻击：播放治疗音（addHP.mp3）+ 攻击动画
+          audio.playAttack(unit.cardId, unit);
+          unitAnimPlayer.triggerAttack(unit, this);
         }
+      }
+      // 丛林守护者：移动同时持续为周围3x3格己方单位加血
+      if (unit.cardId === 114) {
+        if (this.battleTick - unit.lastHealTick > 12) {
+          unit.lastHealTick = this.battleTick;
+          this.doAreaHeal(unit.lane, unit.col, unit.team, 3, 1);
+        }
+      }
+
+      // 怪物工厂/怪物作坊：每隔 15/18 秒制造一只小怪物
+      if (unit.cardId === 66 || unit.cardId === 93) {
+        const intervalTicks = unit.cardId === 66 ? 96 : 116; // 15s / 18s @ TICK_INTERVAL=0.155
+        if (this.battleTick - (unit._lastSummonTick ?? 0) > intervalTicks) {
+          unit._lastSummonTick = this.battleTick;
+          this.spawnSummon(unit.cardId === 66 ? 67 : 94, unit.lane, unit.col, unit.team);
+        }
+      }
+      // 死神：召出小鬼（每15秒一只）
+      if (unit.cardId === 57) {
+        if (this.battleTick - (unit._lastSummonTick ?? 0) > 96) {
+          unit._lastSummonTick = this.battleTick;
+          this.spawnSummon(59, unit.lane, unit.col, unit.team);
+        }
+      }
+
+      // 接触型特殊功能：吞噬/吸走/魅惑/冰冻（功能性防御单位，不主动攻击）
+      const contactHandler = { 34: 'trySwallow', 38: 'tryAbduct', 53: 'tryCharm', 88: 'tryIceShield' }[unit.cardId];
+      if (contactHandler) {
+        this[contactHandler](unit);
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
       }
 
       if (this.trySuicideBomber(unit)) continue;
@@ -486,7 +618,21 @@ export class BattleEngine {
       };
     }
 
-    const best = this.pickPriorityTarget(unit, this.getEnemiesInLane(unit, unit.lane));
+    const enemies = this.getEnemiesInLane(unit, unit.lane);
+    const traits = getCardTraits(unit.cardId) || {};
+    let candidates = enemies;
+    // 南瓜投手/怪物面包机：优先对空中单位打击
+    if (traits.preferFlying) {
+      const flying = enemies.filter((e) => e.unit.isFlying());
+      if (flying.length) candidates = flying;
+    }
+    // 黑暗精灵/暗影法师：直接攻击同行最远的1个敌方单位
+    let best;
+    if (traits.farthestInLane && candidates.length) {
+      best = [...candidates].sort((a, b) => b.dist - a.dist)[0].unit;
+    } else {
+      best = this.pickPriorityTarget(unit, candidates);
+    }
     if (best) return best;
 
     // 可移动卡牌必须抵达敌方最后一格（attackingBase）才能攻击基地；
@@ -531,9 +677,9 @@ export class BattleEngine {
     unitAnimPlayer.resetClock(unit);
   }
 
-  /** special_atk_effect=7：遇敌自爆（热血火龙果/飞行水蜜桃等） */
+  /** 自爆：仅图鉴标记为自爆的卡（40 飞行水蜜桃/61 黑铁土豆雷/65 热血火龙果） */ 
   trySuicideBomber(unit) {
-    if (unit.specialEffect !== 7 || !unit.alive || unit._suicideRemoved) return false;
+    if (!isSuicideCard(unit) || !unit.alive || unit._suicideRemoved) return false;
 
     const victims = this.findSuicideVictims(unit);
     const atHero = unit.attackingBase && !this.hasBaseLaneBlocker(unit);
@@ -561,6 +707,96 @@ export class BattleEngine {
 
     this.finishSuicideUnit(unit);
     if (victims.length) this.pushLog(`${unit.name} 自爆`);
+    return true;
+  }
+
+  /** 接触判定：同路、相距 <0.62 列的敌方单位 */
+  contactEnemies(unit) {
+    return this.units.filter(
+      (u) =>
+        u.alive &&
+        u.team !== unit.team &&
+        u.lane === unit.lane &&
+        Math.abs(u.col - unit.col) < 0.62 &&
+        !u.isLowTarget?.(),
+    );
+  }
+
+  /** 飞鞋怪：仅首次碰到敌方目标时立刻释放特殊攻击击晕（2.5s），先手于敌方攻击 */
+  tryFirstContactStun(unit) {
+    if (unit.cardId !== 23 || unit._firstContactStun || !unit.alive) return false;
+    const victims = this.contactEnemies(unit);
+    if (!victims.length) return false;
+    unit._firstContactStun = true;
+    if (unitAnimPlayer.hasAnimState(unit.res, 'secondAttackStatus')) {
+      const dur = unitAnimPlayer.animDurationOf(unit.res, 'secondAttackStatus', 0.85);
+      unitAnimPlayer.triggerState(unit, this, 'secondAttackStatus', dur);
+    }
+    audio.playSfx('vertigo', { tier: 'subtle' });
+    audio.playSfx('stunning', { tier: 'subtle' });
+    for (const v of victims) {
+      v.stunnedUntil = Math.max(v.stunnedUntil ?? 0, this.time + 2.5);
+      this.pushLog(`【${unit.name}】碰到 ${v.name}，立刻击晕 2.5 秒`);
+    }
+    return true;
+  }
+
+  /** 怪物吸尘器：吸入低品质（非橙/红）敌方单位，10秒消化至死 */
+  trySwallow(unit) {
+    if (!unit.alive || (unit._swallowCdUntil && this.time < unit._swallowCdUntil)) return false;
+    const victims = this.contactEnemies(unit).filter((u) => !u.isFlying?.() && (u.quality ?? 1) < 5);
+    if (!victims.length) return false;
+    unit._swallowCdUntil = this.time + 2;
+    for (const v of victims) {
+      v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 10);
+      v.dots = v.dots ?? [];
+      v.dots.push({ kind: 'swallow', dps: Math.max(1, v.maxHp / 10), until: this.time + 10, every: 1 });
+      this.pushLog(`【${unit.name}】吸入 ${v.name}，开始消化`);
+    }
+    return true;
+  }
+
+  /** 外星哨兵：吸走低品质敌方地面单位，吸收过程5秒 */
+  tryAbduct(unit) {
+    if (!unit.alive || (unit._abductCdUntil && this.time < unit._abductCdUntil)) return false;
+    const victims = this.contactEnemies(unit).filter((u) => !u.isFlying?.() && (u.quality ?? 1) < 5);
+    if (!victims.length) return false;
+    unit._abductCdUntil = this.time + 2;
+    for (const v of victims) {
+      v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 5);
+      v.dots = v.dots ?? [];
+      v.dots.push({ kind: 'abduct', dps: Math.max(1, v.maxHp / 5), until: this.time + 5, every: 1 });
+      this.pushLog(`【${unit.name}】吸走 ${v.name}，吸收中…`);
+    }
+    return true;
+  }
+
+  /** 魅惑妖灵：魅惑低品质敌方单位，使其变为己方单位 */
+  tryCharm(unit) {
+    if (!unit.alive || (unit._charmCdUntil && this.time < unit._charmCdUntil)) return false;
+    const victims = this.contactEnemies(unit).filter((u) => (u.quality ?? 1) < 5);
+    if (!victims.length) return false;
+    unit._charmCdUntil = this.time + 2;
+    audio.playSfx('sound/effect/fire/c53.mp3', { tier: 'subtle' });
+    for (const v of victims) {
+      v.team = unit.team;
+      v._charmed = true;
+      this.pushLog(`【${unit.name}】魅惑 ${v.name} → 加入我方`);
+    }
+    return true;
+  }
+
+  /** 魔法冰盾：抵挡远程伤害（隐式挡子弹），靠近的敌方单位被冰冻并减速 */
+  tryIceShield(unit) {
+    if (!unit.alive || (unit._iceShieldCdUntil && this.time < unit._iceShieldCdUntil)) return false;
+    const victims = this.contactEnemies(unit);
+    if (!victims.length) return false;
+    unit._iceShieldCdUntil = this.time + 2;
+    for (const v of victims) {
+      v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 1.5);
+      v.slowedUntil = Math.max(v.slowedUntil ?? 0, this.time + 4);
+      this.pushLog(`【${unit.name}】冰冻 ${v.name}`);
+    }
     return true;
   }
 
@@ -606,7 +842,7 @@ export class BattleEngine {
 
   tryAttack(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
-    if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
+    if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
     if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
     // 减速：攻速减半（冷却计时器递减减半）
@@ -621,7 +857,7 @@ export class BattleEngine {
     const target = this.chooseTarget(unit);
     if (!target) return false;
 
-    unit.atkTimer = getAttackCooldown(unit.atkSpeed);
+    unit.atkTimer = getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit);
     const dmg = roundBattleAmount(
       Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
     );
@@ -657,10 +893,9 @@ export class BattleEngine {
           this.pushLog(`【${unit.name}】首次攻击击晕 ${target.name}`);
         }
       }
-      target.takeDamage(dmg, this.time);
-      this.spawnFloat(target.lane, target.col, -dmg);
+      // 统一近战结算（包含溅射、特性处理）
+      this.resolveMeleeImpact(unit, target, dmg);
       if (!target.alive) {
-        this.onUnitDeath(target);
         this.pushLog(`${unit.name} 击败 ${target.name}`);
       }
     }
@@ -668,7 +903,7 @@ export class BattleEngine {
   }
 
   tryTripleAttack(unit) {
-    unit.atkTimer = getAttackCooldown(unit.atkSpeed);
+    unit.atkTimer = getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit);
     const dmg = roundBattleAmount(
       Math.max(1, (unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)) * 0.5),
     );
@@ -741,6 +976,9 @@ export class BattleEngine {
         resolveCol,
         damage,
         trajectory,
+        attackPattern: getAttackPattern(unit.cardId) || null,
+        // 黑暗精灵雷电直接命中同行最远目标，无视路径阻挡
+        pierce: unit.cardId === 46 || opts.pierce === true,
         targetUid: isBaseShot ? null : (opts.targetUid ?? target.uid),
         targetBase,
         sourceUid: unit.uid,
@@ -758,7 +996,7 @@ export class BattleEngine {
       p.update(dt);
       if (p.launched) p.flightT = (p.flightT ?? 0) + dt;
       // 即使本帧已经飞到终点，也必须先做整段扫掠碰撞；否则大 dt 会直接越过目标。
-      if (p.launched && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase) {
+      if (p.launched && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase && !p.pierce) {
         const dir = p.owner === 'player' ? 1 : -1;
         const lo = Math.min(prevX, p.x);
         const hi = Math.max(prevX, p.x);
@@ -786,6 +1024,12 @@ export class BattleEngine {
   updateUnitMovement(dt) {
     for (const unit of this.units) {
       if (!unit.alive || !unit.isMovable()) continue;
+
+      // 钻地单位（地道工兵/钻地大蒜）：从地下直达敌方阵营最后一格，爬出后攻击基地
+      if (unit.atkStyle === 6) {
+        this.updateBurrowMovement(unit, dt);
+        continue;
+      }
 
       if (unit.attackingBase) {
         if (this.hasBaseLaneBlocker(unit)) continue;
@@ -834,13 +1078,18 @@ export class BattleEngine {
             unit._jumpUntil = this.time + 0.9;
             unit.renderX = unit.col;
             unit.renderY = unit.lane;
+            // 跳跃大耳怪：跳跃音效（jump_31.mp3）
+            audio.playSfx('jump_31', { tier: 'subtle' });
             continue;
           }
         }
       }
 
       // 攻击范围内有敌方目标 → 禁止移动，原地攻击（贴脸打）
-      if (this.getEnemiesInLane(unit, unit.lane).length > 0) {
+      // 飞鞋怪例外：必须「碰到」目标才触发特殊攻击击晕，接触前继续前进
+      if (unit.cardId === 23 && !unit._firstContactStun) {
+        // 继续移动，直到撞到敌人触发 tryFirstContactStun
+      } else if (this.getEnemiesInLane(unit, unit.lane).length > 0) {
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
         continue;
@@ -852,7 +1101,9 @@ export class BattleEngine {
           unit._lastBumpAt = this.time;
           this.spawnBumpFx(unit.lane, unit.col);
         }
-        if (unit.specialEffect === 7 && this.trySuicideBomber(unit)) {
+        // 飞鞋怪：首次碰到敌方目标立刻释放特殊攻击击晕（先手控制）
+        this.tryFirstContactStun(unit);
+        if (isSuicideCard(unit) && this.trySuicideBomber(unit)) {
           unit.renderX = unit.col;
           unit.renderY = unit.lane;
         }
@@ -861,8 +1112,9 @@ export class BattleEngine {
 
       let slowFactor = 1;
       if (unit.slowedUntil && this.time < unit.slowedUntil) slowFactor = 0.45;
+      const moveMult = this.getMoveSpeedMult(unit);
 
-      const speed = getMoveColPerSec(unit.moveSpeed) * slowFactor;
+      const speed = getMoveColPerSec(unit.moveSpeed) * slowFactor * moveMult;
       if (speed <= 0) continue;
 
       let nextCol = unit.col + dir * speed * dt;
@@ -895,7 +1147,9 @@ export class BattleEngine {
 
       const nextGridCol = Math.max(0, Math.min(COLS - 1, Math.round(nextCol)));
       if (nextGridCol !== gridCol && this.hasBlockingEnemyInCell(unit, nextGridCol)) {
-        if (unit.specialEffect === 7 && this.trySuicideBomber(unit)) {
+        // 飞鞋怪：接近到接触距离时立刻释放特殊攻击击晕
+        this.tryFirstContactStun(unit);
+        if (isSuicideCard(unit) && this.trySuicideBomber(unit)) {
           unit.renderX = unit.col;
           unit.renderY = unit.lane;
           continue;
@@ -906,7 +1160,7 @@ export class BattleEngine {
         }
       }
 
-      if (unit.specialEffect === 7 && this.unitsInSuicideContact(unit).length) {
+      if (isSuicideCard(unit) && this.unitsInSuicideContact(unit).length) {
         if (this.trySuicideBomber(unit)) {
           unit.renderX = unit.col;
           unit.renderY = unit.lane;
@@ -920,6 +1174,38 @@ export class BattleEngine {
       unit.renderX = unit.col;
       unit.renderY = unit.lane;
     }
+  }
+
+  /** 钻地移动：无视沿途阻挡直达敌方阵营最后一格，随后爬出攻击基地 */
+  updateBurrowMovement(unit, dt) {
+    if (unit.attackingBase) {
+      unit.renderX = unit.col;
+      unit.renderY = unit.lane;
+      return;
+    }
+    if (unit._burrowTargetCol == null) {
+      unit._burrowTargetCol = unit.team === 'player' ? COLS - 1 : 0;
+    }
+    const dir = this.getMoveDir(unit);
+    const speed = getMoveColPerSec(unit.moveSpeed);
+    if (speed <= 0) return;
+    const targetCol = unit._burrowTargetCol;
+    let nextCol = unit.col + dir * speed * dt;
+    const arrived = dir > 0 ? nextCol >= targetCol - 0.05 : nextCol <= targetCol + 0.05;
+    if (arrived) {
+      unit.col = targetCol;
+      unit.attackingBase = true;
+      this.pushLog(`【${unit.name}】爬出地面，开始攻击基地`);
+    } else {
+      unit.col = nextCol;
+      // 钻地移动音（move_43，节流）
+      if (!unit._burrowSoundAt || this.time - unit._burrowSoundAt > 1.2) {
+        unit._burrowSoundAt = this.time;
+        audio.playMove(unit.cardId);
+      }
+    }
+    unit.renderX = unit.col;
+    unit.renderY = unit.lane;
   }
 
   damageBase(side, amount) {
@@ -936,9 +1222,103 @@ export class BattleEngine {
   onUnitDeath(unit) {
     unitAnimPlayer.markDeath(unit, this);
     audio.playDeath(unit.cardId);
-    if (unit.specialEffect === 1 && unit.team === 'player') {
-      // 自爆类预留
+
+    // 重生史莱姆：死亡后满血原地复活，只能复活1次
+    if (unit.cardId === 109 && !unit._revivedOnce) {
+      unit._revivedOnce = true;
+      unit.alive = true;
+      unit.hp = unit.maxHp;
+      unit._deathUntil = undefined;
+      this.pushLog(`【${unit.name}】满血复活！`);
+      return;
     }
+
+    // 死神：死亡后满血原地复活2次
+    if (unit.cardId === 57 && (unit._reviveCount ?? 0) < 2) {
+      unit._reviveCount = (unit._reviveCount ?? 0) + 1;
+      unit.alive = true;
+      unit.hp = unit.maxHp;
+      unit._deathUntil = undefined;
+      this.pushLog(`【${unit.name}】满血复活（${unit._reviveCount}/2）`);
+      return;
+    }
+
+    // 软泥忍者怪：死亡后分身出2只小软泥
+    if (unit.cardId === 28 && unit.team === 'player') {
+      for (let i = 0; i < 2; i++) this.spawnSummon(29, unit.lane, unit.col, unit.team);
+    }
+    // 真.西瓜太郎：死亡后爆炸，对周围3x3格范围内敌方单位造成伤害
+    if (unit.cardId === 30) {
+      this.deathExplosion(unit, 1, unit.atk);
+    }
+    // 猕猴桃剑客：死亡后单格附近所有敌方单位眩晕
+    if (unit.cardId === 69) {
+      this.deathStun(unit, 0, 1.5);
+    }
+    // 超级猕猴桃剑客：死亡后3x3格范围内所有敌方单位眩晕
+    if (unit.cardId === 102) {
+      this.deathStun(unit, 1, 2);
+    }
+  }
+
+  /** 召唤一只卡牌单位到指定位置附近（用于死亡分身/定时造怪） */
+  spawnSummon(cardId, lane, col, team) {
+    const card = this.db.getById(cardId);
+    if (!card) return null;
+    let placeCol = col;
+    const candidates = [col, col - 1, col + 1].filter((x) => x >= 0 && x < COLS);
+    for (const cand of candidates) {
+      if (this.getUnitsAt(lane, cand).length === 0) {
+        placeCol = cand;
+        break;
+      }
+    }
+    const unit = new BattleUnit({ card, lane, col: placeCol, team });
+    this.initUnitSpawnFade(unit);
+    this.units.push(unit);
+    this.pushDeployEffect(lane, placeCol, unit.craftQuality);
+    this.pushLog(`【${card.name}】被召唤 → 第${lane + 1}路 ${placeCol}列`);
+    return unit;
+  }
+
+  /** 死亡爆炸：对周围 (2r+1)x(2r+1) 敌方单位造成伤害，可选眩晕 */
+  deathExplosion(unit, radius, damage, stunSec = 0) {
+    const t = this.time;
+    const centerCol = Math.round(unit.col);
+    for (let dr = -radius; dr <= radius; dr++) {
+      for (let dc = -radius; dc <= radius; dc++) {
+        const tr = unit.lane + dr;
+        const tc = centerCol + dc;
+        if (tr < 0 || tr >= LANES || tc < 0 || tc >= COLS) continue;
+        for (const u of this.getUnitsAt(tr, tc)) {
+          if (!u.alive || u.team === unit.team || u.isLowTarget?.()) continue;
+          const dmg = roundBattleAmount(Math.max(1, damage));
+          const dealt = u.takeDamage(dmg, t);
+          if (dealt > 0) this.spawnFloat(u.lane, u.col, -dealt);
+          if (stunSec && u.alive) u.stunnedUntil = Math.max(u.stunnedUntil ?? 0, t + stunSec);
+          if (!u.alive) this.onUnitDeath(u);
+        }
+      }
+    }
+    if (radius >= 1) this.pushLog(`【${unit.name}】死亡爆炸 ${2 * radius + 1}x${2 * radius + 1}`);
+  }
+
+  /** 死亡眩晕：周围 (2r+1)x(2r+1) 敌方单位眩晕 */
+  deathStun(unit, radius, stunSec) {
+    const t = this.time;
+    const centerCol = Math.round(unit.col);
+    for (let dr = -radius; dr <= radius; dr++) {
+      for (let dc = -radius; dc <= radius; dc++) {
+        const tr = unit.lane + dr;
+        const tc = centerCol + dc;
+        if (tr < 0 || tr >= LANES || tc < 0 || tc >= COLS) continue;
+        for (const u of this.getUnitsAt(tr, tc)) {
+          if (!u.alive || u.team === unit.team) continue;
+          u.stunnedUntil = Math.max(u.stunnedUntil ?? 0, t + stunSec);
+        }
+      }
+    }
+    this.pushLog(`【${unit.name}】死亡眩晕 ${2 * radius + 1}x${2 * radius + 1}`);
   }
 
   /** 技能释放特效（由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制） */
@@ -967,6 +1347,221 @@ export class BattleEngine {
       t: 0,
       life: 2,
     });
+  }
+
+  /** 白光斩（帶刀中尉）：对自身前方所有敌方单位造成伤害 */
+  whiteSlashStrike(attacker, damage) {
+    if (!attacker?.alive) return;
+    const dir = attacker.team === 'player' ? 1 : -1;
+    const selfC = Math.round(attacker.col ?? 0);
+    for (const u of this.units) {
+      if (!u.alive || u.team === attacker.team || u.isLowTarget?.()) continue;
+      if (u.lane !== attacker.lane) continue;
+      const ah = dir * (Math.round(u.col) - selfC);
+      if (ah < 0) continue;
+      const dealt = u.takeDamage(damage, this.time);
+      if (dealt > 0) this.spawnFloat(u.lane, u.col, -dealt);
+      if (!u.alive) this.onUnitDeath(u);
+    }
+  }
+
+  /**
+   * 统一命中结算：伤害 + 全部卡牌特性（近战与远程共用）。
+   * 覆盖：吸血/命中回血/总生命回血/偷资源/中毒/眩晕/定身/冰冻/减速/灼烧/
+   * 克制倍率/加资源/秒杀/白光斩/受害者反射/火图腾灼烧近战。
+   */
+  applyCardHit(attacker, vic, baseDamage, { ranged = false } = {}) {
+    if (!attacker || !vic || !vic.alive) return 0;
+    const traits = getCardTraits(attacker.cardId) || {};
+    const t = this.time;
+
+    // 火龙：攻击力 = 基础攻击 + 当前所有资源量之和
+    let dmg = baseDamage;
+    if (getAttackPattern(attacker.cardId)?.addResources) {
+      dmg += roundBattleAmount((this.sunlight ?? 0) + (this.food ?? 0));
+    }
+    // 邪恶狼骑：对防御类伤害 ×2；疯狂战士：对远程/法师伤害 ×2
+    if (traits.doubleVsDefender && (vic.isProtector?.() || vic.isDefensive?.() || vic.atkStyle === 1)) dmg *= 2;
+    if (traits.doubleVsRanged && vic.isRanged?.()) dmg *= 2;
+    // 石巨人：重拳秒杀敌方地面单位，对橙、红卡（quality>=5）无效
+    if (traits.executeLowQuality && !vic.isFlying?.() && (vic.quality ?? 1) < 5) dmg = Math.max(dmg, vic.hp);
+    dmg = roundBattleAmount(Math.max(1, dmg));
+
+    const dealt = vic.takeDamage(dmg, t);
+    if (dealt > 0) this.spawnFloat(vic.lane, vic.col, -dealt);
+
+    if (traits.lifestealRatio) {
+      const heal = Math.max(0, dealt * traits.lifestealRatio);
+      if (heal > 0) attacker.heal(heal);
+    }
+    if (traits.healOnHitRatio) {
+      const heal = Math.max(0, dealt * traits.healOnHitRatio);
+      if (heal > 0) attacker.heal(heal);
+    }
+    // 恢复史莱姆：每攻击一次恢复自身总生命值的20%（8秒冷却）
+    if (traits.healMaxHpOnHit && (!attacker._healMaxHpCdUntil || t >= attacker._healMaxHpCdUntil)) {
+      attacker.heal(attacker.maxHp * traits.healMaxHpOnHit);
+      attacker._healMaxHpCdUntil = t + (traits.healCooldownSec ?? 0);
+    }
+    // 大肚神偷：偷取1点资源（对英雄无效——打基地不经过此路径）
+    if (traits.stealResource) {
+      if (this.sunlight < MAX_RESOURCE) this.sunlight += 1;
+      if (this.food < MAX_RESOURCE) this.food += 1;
+    }
+
+    if (traits.poisonChance && Math.random() < traits.poisonChance) {
+      vic.dots = vic.dots ?? [];
+      vic.dots.push({ kind: 'poison', dps: traits.poisonDps || 3, until: t + (traits.poisonSec || 5), every: 1 });
+    }
+    if (traits.stunChance && Math.random() < traits.stunChance) {
+      vic.stunnedUntil = Math.max(vic.stunnedUntil || 0, t + (traits.stunSec || 1.5));
+    }
+    // 超级小麦：定身
+    if (traits.rootChance && Math.random() < traits.rootChance) {
+      vic.stunnedUntil = Math.max(vic.stunnedUntil || 0, t + (traits.rootSec || 2.5));
+    }
+    // 极寒大法师：冻结
+    if (traits.freezeChance && Math.random() < traits.freezeChance) {
+      vic.frozenUntil = Math.max(vic.frozenUntil || 0, t + (traits.freezeSec || 1.5));
+    }
+    if (traits.slowSec) {
+      vic.slowedUntil = Math.max(vic.slowedUntil || 0, t + traits.slowSec);
+    }
+    if (traits.burnDps && traits.burnSec) {
+      vic.dots = vic.dots ?? [];
+      vic.dots.push({ kind: 'burn', dps: traits.burnDps, until: t + traits.burnSec, every: 1 });
+    }
+    // 帶刀中尉：白光斩
+    if (traits.whiteSlashChance && Math.random() < traits.whiteSlashChance && attacker.alive) {
+      this.whiteSlashStrike(attacker, dealt);
+    }
+
+    // 受害者反射：荆棘战士/巨盾核桃卫兵（近战）、战盔巨头怪（远程子弹）
+    const vicTraits = getCardTraits(vic.cardId) || {};
+    const reflectChance = ranged ? vicTraits.projectileReflectChance : vicTraits.meleeReflectChance;
+    if (attacker.alive && reflectChance && Math.random() < reflectChance) {
+      const reflectDmg = roundBattleAmount(Math.max(1, dealt * (vicTraits.reflectRatio ?? 0.5)));
+      attacker.takeDamage(reflectDmg, t);
+      if (!attacker.alive) this.onUnitDeath(attacker);
+    }
+    // 火图腾：被近战攻击时使攻击者灼烧
+    if (!ranged && vicTraits.burnMelee && attacker.alive) {
+      attacker.dots = attacker.dots ?? [];
+      attacker.dots.push({ kind: 'burn', dps: vicTraits.burnDps || 3, until: t + (vicTraits.burnSec || 5), every: 1 });
+    }
+
+    if (!vic.alive) this.onUnitDeath(vic);
+    return dealt;
+  }
+
+  /** 统一处理子弹命中结算，应用溅射与卡牌特性（中毒、眩晕、吸血、治疗、减速等） */
+  resolveProjectileImpact(proj, primary) {
+    const engine = this;
+    if (!proj) return;
+    const p = proj.attackPattern || null;
+
+    function splashVictimsLocal(proj, primary) {
+      const pat = proj.attackPattern;
+      const dir = proj.owner === 'player' ? 1 : -1;
+      const ctr = Math.round(primary.col);
+      const selfC = Math.round(proj.attackerCol ?? proj.startCol ?? 0);
+      const selfL = proj.attackerLane ?? proj.lane;
+      const es = engine.units.filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+      const check = (u) => {
+        const c = Math.round(u.col);
+        const dl = Math.abs(u.lane - primary.lane);
+        const dc = Math.abs(c - ctr);
+        const ah = dir * (c - selfC);
+        if (!pat) return u.uid === primary.uid;
+        switch (pat.kind) {
+          case 'forward':     return u.lane === selfL && ah >= -0.15 && ah <= pat.cells + 0.5;
+          case 'row_splash':  return u.lane === primary.lane && dc <= pat.radius;
+          case 'col_splash':  return Math.abs(u.lane - primary.lane) <= pat.radius && Math.abs(c - ctr) <= 0.5;
+          case 'square':      return dl <= pat.radius && dc <= pat.radius;
+          case 'square_self': return Math.abs(u.lane - selfL) <= pat.radius && Math.abs(c - selfC) <= pat.radius;
+          case 'x':           return dl === dc && dl <= pat.radius;
+          case 'cross':       return (dl === 0 || dc === 0) && Math.max(dl, dc) <= pat.radius;
+          case 'rect':        return dl <= pat.laneRadius && dir*(c-ctr) >= -pat.colBack && dir*(c-ctr) <= pat.colForward;
+          default:            return u.uid === primary.uid;
+        }
+      };
+      const v = es.filter(check);
+      if (primary.alive && !v.some(u => u.uid === primary.uid)) v.unshift(primary);
+      return v;
+    }
+
+    const attacker = this.units.find(u => u.uid === proj.sourceUid) ?? null;
+
+    // spawn impact FX (visual)
+    if (primary) this.spawnImpactFx(primary.lane, primary.col, proj.damage, proj.sourceRes);
+
+    // determine victims
+    let victims = [];
+    if (primary && p && p.kind !== 'all') {
+      victims = splashVictimsLocal(proj, primary);
+    } else if (p && p.kind === 'all') {
+      victims = this.units.filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+    } else if (primary) {
+      victims = [primary];
+    }
+
+    for (const vic of victims) {
+      if (!vic.alive) continue;
+      this.applyCardHit(attacker, vic, proj.damage, { ranged: true });
+    }
+  }
+
+  /** 统一处理近战命中结算（近战直接命中时调用），应用溅射与卡牌特性 */
+  resolveMeleeImpact(attacker, primary, damage) {
+    if (!attacker || !primary) return;
+    const pat = getAttackPattern(attacker.cardId) || null;
+
+    const splashVictims = (attacker, primary) => {
+      const dir = attacker.team === 'player' ? 1 : -1;
+      const ctr = Math.round(primary.col);
+      const selfC = Math.round(attacker.col ?? 0);
+      const selfL = attacker.lane;
+      const es = this.units.filter(u => u.alive && u.team !== attacker.team && !u.isLowTarget());
+      const check = (u) => {
+        const c = Math.round(u.col);
+        const dl = Math.abs(u.lane - primary.lane);
+        const dc = Math.abs(c - ctr);
+        const ah = dir * (c - selfC);
+        if (!pat) return u.uid === primary.uid;
+        switch (pat.kind) {
+          case 'forward':     return u.lane === selfL && ah >= -0.15 && ah <= pat.cells + 0.5;
+          case 'row_splash':  return u.lane === primary.lane && dc <= pat.radius;
+          case 'col_splash':  return Math.abs(u.lane - primary.lane) <= pat.radius && Math.abs(c - ctr) <= 0.5;
+          case 'square':      return dl <= pat.radius && dc <= pat.radius;
+          case 'square_self': return Math.abs(u.lane - selfL) <= pat.radius && Math.abs(c - selfC) <= pat.radius;
+          case 'x':           return dl === dc && dl <= pat.radius;
+          case 'cross':       return (dl === 0 || dc === 0) && Math.max(dl, dc) <= pat.radius;
+          case 'rect':        return dl <= pat.laneRadius && dir*(c-ctr) >= -pat.colBack && dir*(c-ctr) <= pat.colForward;
+          default:            return u.uid === primary.uid;
+        }
+      };
+      const v = es.filter(check);
+      if (primary.alive && !v.some(u => u.uid === primary.uid)) v.unshift(primary);
+      return v;
+    };
+
+    // spawn visual fx
+    this.spawnImpactFx(primary.lane, primary.col, damage, attacker.res);
+
+    // determine victims
+    let victims = [];
+    if (pat && pat.kind !== 'all') {
+      victims = splashVictims(attacker, primary);
+    } else if (pat && pat.kind === 'all') {
+      victims = this.units.filter(u => u.alive && u.team !== attacker.team && !u.isLowTarget());
+    } else {
+      victims = [primary];
+    }
+
+    for (const vic of victims) {
+      if (!vic.alive) continue;
+      this.applyCardHit(attacker, vic, damage, { ranged: false });
+    }
   }
 
   /** 碰撞特效（bump）：移动单位撞到阻挡敌人时爆闪 */

@@ -56,12 +56,15 @@ import {
   resolveCraftQuality,
 } from '../core/constants.js';
 import { audio } from '../core/AudioManager.js';
+import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
 import {
   getSkillIcon,
   getSkillMpCost,
   SKILL_HOTKEYS,
 } from '../core/SkillRegistry.js';
 import { DeckSelectView } from './DeckSelectView.js';
+import { SocketClient } from '../network/SocketClient.js';
+import { authStore } from '../core/AuthStore.js';
 
 const SKILL_HOTKEY_INDEX = { q: 0, w: 1, e: 2, r: 3, t: 4, y: 5 };
 
@@ -74,7 +77,7 @@ function resolveHandIndexFromTransfer(dataTransfer, fallback) {
 }
 
 export class BattleView {
-  constructor(db, { cardInventory, heroSkills, onResourceChange, onHeroHpChange, onNavigate, boss = null } = {}) {
+  constructor(db, { cardInventory, heroSkills, onResourceChange, onHeroHpChange, onNavigate, boss = null, pvp = null } = {}) {
     this.db = db;
     this.cardInventory = cardInventory;
     this.heroSkills = heroSkills;
@@ -82,6 +85,7 @@ export class BattleView {
     this.onHeroHpChange = onHeroHpChange;
     this.onNavigate = onNavigate;
     this.boss = boss;
+    this.pvp = pvp || null;
     this.phase = 'deck-select';
     this.stageId = 1;
     this.trainingMode = false;
@@ -111,6 +115,12 @@ export class BattleView {
     if (this.boss) {
       this.deckSlots = DeckSelectView.loadSavedDeck(this.cardInventory, this.db) ?? DeckSelectView.defaultDeckSlots(this.cardInventory, this.db);
       this.enterBattle(this.deckSlots, 1, { trainingMode: true, boss: this.boss });
+      return;
+    }
+    if (this.pvp) {
+      // PVP：房间容器内渲染野外战斗（本地引擎 + 部署转发，不出怪）
+      this.deckSlots = DeckSelectView.loadSavedDeck(this.cardInventory, this.db) ?? DeckSelectView.defaultDeckSlots(this.cardInventory, this.db);
+      this.enterBattle(this.deckSlots, 1, {});
       return;
     }
     if (this.phase === 'deck-select') {
@@ -143,11 +153,30 @@ export class BattleView {
       heroMpMax: this.heroSkills?.getMpMax() ?? 100,
       trainingMode,
       boss,
+      pvp: Boolean(this.pvp),
     });
     await this.renderBattle(this.viewRoot);
   }
 
+  /** PVP：连接房间 socket，订阅对手部署（本地引擎敌方半场镜像生成） */
+  initPvpSocket() {
+    if (!this.pvp || this.pvpSocket) return;
+    this.pvpSocket = new SocketClient({ getToken: () => authStore.token });
+    this.pvpSocket
+      .joinRoom(Number(this.pvp.roomId))
+      .then(() => {
+        this.pvpUnsub = this.pvpSocket.on('pvp:deploy', (payload) => {
+          if (!payload || !this.engine) return;
+          const card = this.db.getById(payload.cardId);
+          if (!card) return;
+          this.engine.spawnOpponent(card, payload.lane, payload.col);
+        });
+      })
+      .catch(() => {});
+  }
+
   async renderBattle(root) {
+    if (this.pvp) this.initPvpSocket();
     const stages = this.db.stages.slice(0, 20);
     const stage = this.engine.stage;
     const training = this.trainingMode;
@@ -262,7 +291,7 @@ export class BattleView {
 
             <div id="result-overlay" class="result-overlay hidden">
               <div class="result-card">
-                <h2 id="result-title"></h2>
+                <canvas id="result-icon" width="636" height="214"></canvas>
                 <p id="result-desc"></p>
                 <div class="result-actions">
                   <button id="result-retry" class="btn-sm">再战</button>
@@ -613,15 +642,39 @@ export class BattleView {
     }
     overlay.classList.remove('hidden');
     const win = this.engine.status === 'win';
-    root.querySelector('#result-title').textContent = win ? '战斗胜利！' : '战斗失败';
     root.querySelector('#result-desc').textContent = win
       ? `成功通关 ${this.engine.stage.stage_name}`
       : '己方基地被攻破，请调整阵容再试';
+    // 胜利/失败图标：使用 battle.png 图集的 win_icon / lose_icon（原版 UI 资源）
+    this.drawResultIcon(root, win);
     const nextBtn = root.querySelector('#result-next');
     const hasNext = this.db.stages.some(
       (s) => s.stage_id === this.engine.stage.stage_id + 1,
     );
     nextBtn.classList.toggle('hidden', !win || !hasNext);
+  }
+
+  /** 从 battle.png 图集绘制 win_icon / lose_icon（替代 debug 文字标题） */
+  drawResultIcon(root, win) {
+    const iconCanvas = root.querySelector('#result-icon');
+    if (!iconCanvas) return;
+    const img = this.renderer?.battleAtlasImage;
+    const sprite = (battleAtlasData.sprites ?? []).find(
+      (s) => s.name === (win ? 'win_icon' : 'lose_icon'),
+    );
+    if (!img || !sprite) return;
+    const scale = 0.62;
+    const w = Math.round(sprite.width * scale);
+    const h = Math.round(sprite.height * scale);
+    iconCanvas.width = w;
+    iconCanvas.height = h;
+    const ictx = iconCanvas.getContext('2d');
+    ictx.clearRect(0, 0, w, h);
+    ictx.drawImage(
+      img,
+      sprite.x, sprite.y, sprite.width, sprite.height,
+      0, 0, w, h,
+    );
   }
 
   isBaseFloatCol(col) {
@@ -788,6 +841,9 @@ export class BattleView {
     const entry = this.engine.deck[handIndex];
     try {
       if (await this.engine.deploy(lane, col, handIndex)) {
+        if (this.pvp) {
+          this.pvpSocket?.sendPvpDeploy?.({ cardId: entry.card.id, lane, col });
+        }
         this.renderer.requestSprite(entry.card.spriteRes);
         this.renderer.requestBullet(entry.card.spriteRes);
         this.engine.cancelPlacing();
@@ -1156,12 +1212,22 @@ export class BattleView {
       this.engine.tick(dt);
       this.renderer.draw(this.engine);
 
+      // boss 战音乐：场上存在存活 boss → fireBoss.mp3，否则战斗 BGM
+      if (this.engine.status === 'playing') {
+        const hasBoss = this.engine.units.some((u) => u.alive && u.isBoss);
+        const desiredBgm = hasBoss ? 'boss' : 'battle';
+        if (desiredBgm !== audio.getBgmKey()) {
+          audio.playBgm(desiredBgm, { fade: true });
+        }
+      }
+
       if (this.engine.status !== this.lastStatus) {
         if (this.engine.status === 'win' || this.engine.status === 'lose') {
-          audio.playBattleResult(this.engine.status === 'win');
-          // PVE 战斗结束：停止战斗循环、BGM 与全部音效，避免房间残留子弹命中声
+          // PVE 战斗结束：先停止战斗循环与战斗音效，再播胜利/失败音（顺序不能反，
+          // 否则 stopAll 会把刚播的结果音一起掐断——之前 debug 时静音的根因）
           this.stopLoop();
           audio.stopAll();
+          audio.playBattleResult(this.engine.status === 'win');
         }
         this.lastStatus = this.engine.status;
       }

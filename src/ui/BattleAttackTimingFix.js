@@ -5,6 +5,7 @@ import {
   roundBattleAmount,
 } from '../battle/BattleConfig.js';
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
+import { getCardTraits, isSuicideCard } from '../core/CardTraitRegistry.js';
 import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
@@ -20,6 +21,29 @@ function queueAttackRelease(engine, action) {
 function resolveReleasedAttack(engine, action) {
   const unit = engine.units.find((candidate) => candidate.uid === action.sourceUid && candidate.alive);
   if (!unit) return;
+
+  // 直接作用类攻击：出手音已由 tryAttack 播（蘑菇仙人 58.mp3），此处只播命中音（b58.mp3）
+  if (action.directStrike === 'all') {
+    audio.playSfx('sound/effect/fire/b58.mp3', { tier: 'combat' });
+    const victims = engine.units.filter((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.());
+    for (const vic of victims) {
+      engine.applyCardHit(unit, vic, action.damage, { ranged: true });
+      engine.spawnImpactFx(vic.lane, vic.col, action.damage, unit.res);
+    }
+    engine.pushLog(`【${unit.name}】召唤小蘑菇，全屏造成 ${action.damage} 伤害`);
+    return;
+  }
+  if (action.directStrike === 'farthest') {
+    audio.playAttack(unit.cardId, unit);
+    const enemies = engine.getEnemiesInLane(unit, unit.lane);
+    if (enemies.length) {
+      const far = [...enemies].sort((a, b) => b.dist - a.dist)[0].unit;
+      engine.applyCardHit(unit, far, action.damage, { ranged: true });
+      engine.spawnImpactFx(far.lane, far.col, action.damage, unit.res);
+      engine.pushLog(`【${unit.name}】雷电击中 ${far.name}`);
+    }
+    return;
+  }
 
   audio.playAttack(unit.cardId, unit);
 
@@ -70,18 +94,19 @@ function resolveReleasedAttack(engine, action) {
       hitCol: action.hitCol,
       resolveCol: action.hitCol,
     });
+    // 小麦/超级小麦：连续吐出2个（仅首发触发，第二发不再触发）
+    if ((getCardTraits(unit.cardId) || {}).shots === 2 && !action._isSecondShot) {
+      queueAttackRelease(engine, { ...action, _isSecondShot: true, at: action.at + 0.22 });
+    }
     return;
   }
 
   if (!target || target.lane !== unit.lane) return;
   if (Math.abs(target.col - unit.col) > 1.28) return;
 
-  const applied = target.takeDamage(action.damage, engine.time);
-  if (applied > 0) engine.spawnFloat(target.lane, target.col, -applied);
-  if (!target.alive) {
-    engine.onUnitDeath(target);
-    engine.pushLog(`${unit.name} 击败 ${target.name}`);
-  }
+  // 统一近战结算（溅射形状、特性、死亡链路）——原 BattleEngine.resolveMeleeImpact
+  engine.resolveMeleeImpact(unit, target, action.damage);
+  if (!target.alive) engine.pushLog(`${unit.name} 击败 ${target.name}`);
 }
 
 export function installBattleAttackTimingFix() {
@@ -100,7 +125,7 @@ export function installBattleAttackTimingFix() {
   const originalTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackAtAnimationRelease(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
-    if (unit.specialEffect === 7) return this.trySuicideBomber(unit);
+    if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
 
     /* 三路/多段攻击继续走已有专用实现，避免改变其子弹数量。 */
     if (unit.atkRate === 3 || unit.cardId === 25) {
@@ -110,10 +135,47 @@ export function installBattleAttackTimingFix() {
     unit.atkTimer -= TICK_INTERVAL;
     if (unit.atkTimer > 0) return false;
 
+    // 蘑菇仙人（全屏）/ 黑暗精灵（同行最远雷击）：直接作用敌方，无弹道
+    if (unit.cardId === 58 || unit.cardId === 46) {
+      const hasEnemy = unit.cardId === 58
+        ? this.units.some((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.())
+        : this.getEnemiesInLane(unit, unit.lane).length > 0;
+      if (!hasEnemy) return false;
+      unit.atkTimer = Math.max(
+        getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+        unitAnimPlayer.resolveAttackDuration(unit),
+      );
+      const damage = roundBattleAmount(
+        Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
+      );
+      unitAnimPlayer.triggerAttack(unit, this);
+      // 蘑菇仙人：出手音（58.mp3）随召唤法阵先响，命中音（b58.mp3）在结算时响，二者错开
+      if (unit.cardId === 58) {
+        audio.playSfx('sound/effect/fire/58.mp3', { tier: 'combat' });
+      }
+      const releaseDelay = Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
+      queueAttackRelease(this, {
+        at: this.time + releaseDelay,
+        sourceUid: unit.uid,
+        lane: unit.lane,
+        damage,
+        ranged: false,
+        directStrike: unit.cardId === 58 ? 'all' : 'farthest',
+        targetLane: unit.lane,
+        targetCol: unit.col,
+      });
+      return true;
+    }
+
     const target = this.chooseTarget(unit);
     if (!target) return false;
 
-    unit.atkTimer = getAttackCooldown(unit.atkSpeed);
+    unit.atkTimer = Math.max(
+      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+      // 动画长于攻速间隔时（如蘑菇仙人 80帧/8.33s），间隔取动画完整时长，
+      // 否则动画每次攻击被重置，永远播不完（"攻击动画不完全"）。
+      unitAnimPlayer.resolveAttackDuration(unit),
+    );
     const damage = roundBattleAmount(
       Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
     );

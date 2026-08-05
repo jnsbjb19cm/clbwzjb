@@ -6,8 +6,12 @@ import { getSkillEffect } from './SkillRegistry.js';
 
 const p = (rel) => `/${rel.replace(/^\//, '')}`;
 
-/** 原版个别卡专属部署音（其余统一 summon） */
-export const SEND_SOUNDS = {
+/**
+ * 攻击音效 1（出手音）：sound.xml 的 send 分类。
+ * 注意：不是部署音！召唤/部署统一用 summon.mp3。
+ * 蘑菇仙人(58) 出手播 58.mp3，命中再播 b58.mp3（攻击音效 2）。
+ */
+export const ATTACK_START_SOUNDS = {
   1: p('sound/effect/fire/1.mp3'),
   9: p('sound/effect/fire/9.mp3'),
   17: p('sound/effect/fire/17.mp3'),
@@ -18,8 +22,6 @@ export const BULLET_ATTACK_SOUNDS = {
   1: p('sound/effect/fire/b1.mp3'),
   17: p('sound/effect/fire/b2.mp3'),
   58: p('sound/effect/fire/b58.mp3'),
-  77: p('sound/effect/fire/skill_503.mp3'),
-  118: p('sound/effect/fire/skill_500.mp3'),
 };
 
 export const NEAR_ATTACK_SOUNDS = {
@@ -125,22 +127,34 @@ export const SFX_TIER_VOLUME = {
 };
 
 /**
- * 战斗召唤/部署：优先专属 send，否则统一 summon.mp3
+ * 战斗召唤/部署：统一 summon.mp3（原版所有卡召唤音效一致）
  */
-export function resolveDeploySound(cardId) {
-  return SEND_SOUNDS[cardId] ?? DEFAULT_SUMMON;
+export function resolveDeploySound() {
+  return DEFAULT_SUMMON;
+}
+
+/** 攻击音效 1（出手音）：sound.xml send 分类，无则 null */
+export function resolveAttackStartSound(cardId) {
+  return ATTACK_START_SOUNDS[cardId] ?? null;
 }
 
 export function resolveAttackSound(cardId, unit) {
   if (DIGEST_ATTACK_SOUNDS[cardId]) return DIGEST_ATTACK_SOUNDS[cardId];
   if (CURSE_ATTACK_SOUNDS[cardId]) return CURSE_ATTACK_SOUNDS[cardId];
-  if (OTHER_SOUNDS[cardId]) return OTHER_SOUNDS[cardId];
 
   const ranged = unit?.isRanged?.() ?? false;
   if (ranged || BULLET_ATTACK_SOUNDS[cardId]) {
     return BULLET_ATTACK_SOUNDS[cardId] ?? DEFAULT_BULLET;
   }
   return NEAR_ATTACK_SOUNDS[cardId] ?? DEFAULT_NEAR;
+}
+
+/**
+ * 附加攻击音（同一张卡引用不止一个音效时，与主攻击音同时播放）。
+ * sound.xml 中 12/45 同时出现在 nearAttack(n12/n45) 和 other(o12/o45)。
+ */
+export function resolveExtraAttackSound(cardId) {
+  return OTHER_SOUNDS[cardId] ?? null;
 }
 
 export function resolveDeathSound(cardId) {

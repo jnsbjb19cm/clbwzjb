@@ -151,7 +151,7 @@ const DAILY_QUESTS = [
   { id:'d11', name:'速战速决', desc:'完成1场战斗（3分钟内）。', story:'快速解决战斗——效率就是生命。', goal:180, event:'battle_duration', gold:1800, gem:16, exp:300 },
   { id:'d12', name:'精英猎杀', desc:'击败3个精英怪物。', story:'精英怪携带着更好的战利品。', goal:3, event:'elite_kill', gold:3500, gem:28, honor:20, items:[{id:10005,count:2}] },
   { id:'d13', name:'完美者', desc:'完成1场零伤亡战斗。', story:'保护好每一位勇士。', goal:1, event:'battle_nodeath', gold:2000, gem:22, honor:30, items:[{id:31055,count:3}] },
-  { id:'d14', name:'强化能手', desc:'强化卡牌1次。', story:'淬炼你的精锐。', goal:1, event:'card_strengthen', gold:1800, gem:15, items:[{id:10003,count:2}] },
+  { id:'d14', name:'强化能手', desc:'强化卡牌1次。', story:'淬炼你的精锐。', goal:1, event:'card_strengthen', gold:1800, gem:15, exp:380000, items:[{id:10003,count:2}] },
   { id:'d15', name:'秘境探寻', desc:'使用道具3次。', story:'灵活运用道具作战。', goal:3, event:'item_use', gold:2200, gem:18, exp:380, items:[{id:30055,count:15}] },
 ];
 

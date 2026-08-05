@@ -2,8 +2,10 @@ import {
   DEFAULT_SUMMON,
   SFX_TIER_VOLUME,
   resolveAttackSound,
+  resolveAttackStartSound,
   resolveDeathSound,
   resolveDeploySound,
+  resolveExtraAttackSound,
   resolveMoveSound,
   resolveSkillSound,
 } from './SoundRegistry.js';
@@ -13,6 +15,7 @@ const BGM = {
   city: '/assets/sound/music/scene.mp3',
   battle: '/assets/sound/music/battle.mp3',
   boss: '/assets/sound/music/fireBoss.mp3',
+  room: '/assets/sound/background/gameRoom.mp3',
 };
 
 const SFX = {
@@ -215,11 +218,22 @@ export class AudioManager {
   }
 
   playAttack(cardId, unit) {
+    // 攻击音效 1（出手音，sound.xml send：1/9/17/58）
+    const start = resolveAttackStartSound(cardId);
+    if (start) {
+      this.playSrc(start, { tier: 'combat', throttle: true, throttleKind: 'combat' });
+    }
+    // 攻击音效 2（命中音 bullet/near）
     this.playSrc(resolveAttackSound(cardId, unit), {
       tier: 'combat',
       throttle: true,
       throttleKind: 'combat',
     });
+    // 多音效卡（如飞行忍者 12/45：nearAttack + other 同时播）
+    const extra = resolveExtraAttackSound(cardId);
+    if (extra) {
+      this.playSrc(extra, { tier: 'secondary', throttle: true, throttleKind: 'combat' });
+    }
   }
 
   playDeath(cardId) {

@@ -109,16 +109,15 @@ export class BattleSkillSystem {
 
   showEffect(skillId, effect, target) {
     const eng = this.engine;
-    // Meteor rain (517): scatter 8 impact positions across the field from left to right.
+    // Meteor rain (517): 原实现 push 8 个全屏 fx，drawSkillFx 会对每个 fx 全屏画一遍
+    // → 同一动画叠 8 层（t 同步推进），画面糊/错乱。改为只推 1 个全屏 fx，
+    // 陨石雨本来就是 position=2 全屏动画，落点分散交给 impactFx 表现。
     if (effect.kind === 'damage_all_enemies') {
-      for (let i = 0; i < 8; i++) {
-        const meteorLane = i % 5;
-        const meteorCol = 1 + i * 1.3 + Math.random() * 0.6;
-        const animationDuration = getSkillAnimationDuration(skillId, 0.9);
-        eng.pushSkillEffect?.('damage_all_enemies',
-          { lane: meteorLane, col: meteorCol }, 0.6, skillId,
-          Math.max(1.2, animationDuration), false);
-      }
+      // 原版陨石雨全屏动画循环播放两遍：动画慢放后一遍 1.18s，两遍 = 2.37s
+      const onePass = getSkillAnimationDuration(skillId, 0.9);
+      eng.pushSkillEffect?.('damage_all_enemies',
+        null, 0, skillId,
+        Math.max(1.2, onePass * 2), true);
       return;
     }
     const animationDuration = getSkillAnimationDuration(skillId, 0.9);

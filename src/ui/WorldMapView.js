@@ -234,7 +234,7 @@ export class WorldMapView {
         dia.style.display = 'flex';
         dia.innerHTML = `<div style="background:#1a1a2e;border:2px solid #c96;border-radius:10px;padding:24px;max-width:420px;text-align:center;">
           <img src="/sprites/cards/${b.sprite}.png" style="width:100px;height:100px;object-fit:contain;margin-bottom:8px;">
-          <h3 style="color:#f96;margin:0 0 4px;">${b.name}（${dl}）</h3>
+          <h3 style="color:#f96;margin:0 0 4px;">${String(b.name).replace(/（[^）]*）$/, '')}（${dl}）</h3>
           <p style="color:#aaa;font-size:11px;margin:0;">${b.img}</p>
           <p style="color:#ccc;font-style:italic;margin:8px 0;">"${b.dialog}"</p>
           <div style="text-align:left;color:#aaa;font-size:12px;margin:8px 0;">
@@ -248,9 +248,9 @@ export class WorldMapView {
         dia.querySelector('.boss-cancel').addEventListener('click', () => { dia.style.display = 'none'; });
         dia.querySelector('.boss-fight').addEventListener('click', () => {
           dia.style.display = 'none';
-          // 导航到战斗，带boss参数
+          // BOSS 战：创建 BOSS 房间（选难度），大厅可加入/组队（1VE/2VE/3VE）
           if (typeof this.onNavigate === 'function') {
-            this.onNavigate('battle', { stageId: b.id, enemyRandomMode: false, boss: { ...b, hp: dHp, atk: dAtk, difficulty: dl } });
+            this.onNavigate('room', { createBoss: { bossId: b.id, difficulty: dl } });
             this._pendingBoss = b;
             this._pendingBossRoot = root;
           }
@@ -392,7 +392,13 @@ export class WorldMapView {
     detail.querySelector('.ch-battle-btn')?.addEventListener('click', () => {
       audio.playSfx('click');
       saveState(this.state);
-      this.onNavigate?.('battle', { stageId: stage.id, chapterId: this.selectedChapter, enemyRandomMode: this.state.randomEnemy });
+      // 野外冒险：直接创建该关卡房间（房间名=关卡名），进入准备房间后可调整卡牌再开始
+      this.onNavigate?.('room', {
+        stageId: stage.id,
+        mapId: stage.map_id,
+        stageName: stageName(stage, index),
+        autoCreate: true,
+      });
     });
   }
 

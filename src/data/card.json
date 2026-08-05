@@ -1207,7 +1207,7 @@
     "card_hp": 30,
     "move_speed": 0,
     "atk_speed": 6,
-    "cost_a": 17,
+    "cost_a": 1,
     "atk_style": 2,
     "card_quality": 6,
     "desc": "召唤小蘑菇,对敌方全屏所有单位造成伤害",

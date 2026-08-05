@@ -59,7 +59,7 @@ export class SmithyView {
       <div class="page smithy-page">
         <header class="smithy-header">
           <h1>铁匠铺</h1>
-          <p class="smithy-hint">金卡（传说）与红卡（逆天）不可制作 · 仅可强化与分解</p>
+          <p class="smithy-hint">可制作1-4级卡牌</p>
         </header>
         <div class="smithy-tabs">
           ${TABS.map((t) => `<button type="button" class="smithy-tab" data-tab="${t.id}">${t.label}</button>`).join('')}
@@ -170,7 +170,7 @@ export class SmithyView {
           const card = this.db.getById(entry.slot.cardId);
           const leftHours = Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 3600000));
           return `<button type="button" class="escrow-card" data-escrow-id="${entry.id}"><img src="/sprites/cards/${card.spriteRes}.png" alt=""/><strong>${card.name}</strong><span>${entry.slot.star ?? 0}星 · ${leftHours}小时</span></button>`;
-        }).join('') : '<p class="smithy-meta">销毁层为空。</p>'}</div></section>
+        }).join('') : '<p class="smithy-meta">这里空空如也</p>'}</div></section>
         <div class="star-restore-modal hidden" id="star-restore-modal"><div><h3>确认还原吗？</h3><p id="star-restore-text"></p><div><button type="button" id="star-restore-cancel">取消</button><button type="button" id="star-restore-confirm" class="bag-action primary">确认还原</button></div></div></div>
       </div>`;
 

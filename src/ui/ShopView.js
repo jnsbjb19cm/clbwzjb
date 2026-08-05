@@ -12,7 +12,7 @@ const QUALITY_NAMES = { 1: '普通', 2: '优秀', 3: '精良', 4: '史诗', 5: '
 
 // effect types: {type:'gold/gem/honor/exp/stamina',amount} | {type:'inventory',realId,count} | {type:'buff',key,val}
 const SHOP_ITEMS = [
-  { cat:'货币', name:'金币礼盒',     desc:'获得5,000金币',        price:5000,  icon:'🎁', effect:{type:'gold',amount:5000} },
+  { cat:'货币', name:'金币礼盒',     desc:'获得5,000金币',        price:5,  icon:'🎁', effect:{type:'gold',amount:5000} },
   { cat:'货币', name:'红钻礼盒',     desc:'获得10钻石',           price:15000, icon:'🎁', effect:{type:'gem',amount:10} },
   { cat:'货币', name:'荣誉礼盒',     desc:'获得5,000荣誉',        price:8000,  icon:'🎁', effect:{type:'honor',amount:5000} },
   { cat:'货币', name:'豪华金币箱',   desc:'获得20,000金币',       price:18000, icon:'🎁', effect:{type:'gold',amount:20000} },
@@ -20,11 +20,11 @@ const SHOP_ITEMS = [
   { cat:'货币', name:'经验大礼包',   desc:'获得大量经验值',       price:5000,  icon:'🧪', effect:{type:'exp',amount:5000} },
   { cat:'货币', name:'体力药水·大',  desc:'恢复100点体力',        price:4000,  icon:'🧪', effect:{type:'stamina',amount:100} },
 
-  { cat:'强化', name:'一级强化粉×30', desc:'强化Lv.1卡牌用',     price:5000,  icon:'✦', effect:{type:'inventory',realId:10001,count:30} },
-  { cat:'强化', name:'二级强化粉×20', desc:'强化Lv.2卡牌用',     price:7000,  icon:'✦', effect:{type:'inventory',realId:10002,count:20} },
-  { cat:'强化', name:'三级强化粉×15', desc:'强化Lv.3卡牌用',     price:10000, icon:'✦', effect:{type:'inventory',realId:10003,count:15} },
-  { cat:'强化', name:'四级强化粉×10', desc:'强化Lv.4卡牌用',     price:15000, icon:'✦', effect:{type:'inventory',realId:10004,count:10} },
-  { cat:'强化', name:'五级强化粉×6',  desc:'强化Lv.5卡牌用',     price:22000, icon:'✦', effect:{type:'inventory',realId:10005,count:6} },
+  { cat:'强化', name:'一级强化粉×30', desc:'用于强化1级卡牌',     price:5000,  icon:'✦', effect:{type:'inventory',realId:10001,count:30} },
+  { cat:'强化', name:'二级强化粉×20', desc:'用于强化2级卡牌',     price:7000,  icon:'✦', effect:{type:'inventory',realId:10002,count:20} },
+  { cat:'强化', name:'三级强化粉×15', desc:'用于强化3级卡牌',     price:10000, icon:'✦', effect:{type:'inventory',realId:10003,count:15} },
+  { cat:'强化', name:'四级强化粉×10', desc:'用于强化4级卡牌',     price:15000, icon:'✦', effect:{type:'inventory',realId:10004,count:10} },
+  { cat:'强化', name:'五级强化粉×6',  desc:'用于强化5级卡牌',     price:22000, icon:'✦', effect:{type:'inventory',realId:10005,count:6} },
 
   { cat:'材料', name:'低级宝石×10',  desc:'制作卡牌材料',         price:2000,  icon:'💎', effect:{type:'inventory',realId:30051,count:10} },
   { cat:'材料', name:'中级宝石×8',   desc:'制作卡牌材料',         price:4000,  icon:'💎', effect:{type:'inventory',realId:30052,count:8} },

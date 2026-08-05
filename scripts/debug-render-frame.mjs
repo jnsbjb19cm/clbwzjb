@@ -101,6 +101,11 @@ const FRAMES = [
   [20, 'attacking', 8],
   [20, 'attacking', 9],
   [20, 'attacking', 12],
+  [58, 'default', 0],
+  [58, 'default', 4],
+  [58, 'attacking', 0],
+  [58, 'attacking', 6],
+  [58, 'attacking', 12],
 ];
 for (const [res, anim, frame = 0] of FRAMES) {
   await renderRes(res, anim, frame);

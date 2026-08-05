@@ -1,0 +1,114 @@
+/**
+ * BOSS 挑战数据（悲伤密林 · BOSS试炼）。
+ * 供：世界地图（已有）、战斗大厅创建 BOSS 房间、服务端 BOSS 对战共用。
+ */
+export const BOSS_LIST = [
+  {
+    id: 'boss_dot',
+    name: '痴情的多特',
+    difficulty: '简单',
+    order: 1,
+    sprite: '18',
+    cardId: 18,
+    hp: 5000,
+    atk: 22,
+    cd: 14,
+    img: '剧毒法师',
+    skills: '神圣复苏(70HP+10s)、剧毒诅咒(30s)、疯狂咆哮(+10s)',
+    dialog: '我...我只是想守护这片森林...请不要伤害它...',
+    reward: '金币+5000 经验+2000',
+    dna: '剧毒精华',
+    desc: '痴情的多特（简单）曾经是一位深爱着森林的法师，为了守护恋人留下的花园而堕落。',
+  },
+  {
+    id: 'boss_gravo',
+    name: '愤怒的格拉沃',
+    difficulty: '简单',
+    order: 2,
+    sprite: '28',
+    cardId: 28,
+    hp: 5000,
+    atk: 30,
+    cd: 12,
+    img: '疯狂战士',
+    skills: '疯狂咆哮(双倍)、神圣复苏、雷弹(50伤害)、雷霆风暴',
+    dialog: '吼——！你们这些入侵者，统统给我滚出去！',
+    reward: '金币+5000 经验+2000',
+    dna: '狂暴核心',
+    desc: '格拉沃在森林大火中失去了所有族人，愤怒驱使他不断向任何闯入者发泄。',
+  },
+  {
+    id: 'boss_fire',
+    name: '火焰的复仇',
+    difficulty: '中等',
+    order: 3,
+    sprite: '56',
+    cardId: 56,
+    hp: 10000,
+    atk: 25,
+    cd: 10,
+    img: '火球术士',
+    skills: '火鸟(灼烧双倍)、疯狂咆哮、神圣复苏',
+    dialog: '火焰将吞噬一切！感受灼烧的痛苦吧！',
+    reward: '金币+8000 经验+3000',
+    dna: '烈焰之心',
+    desc: '被火焰扭曲了心智的火球术士，将复仇视为存在的唯一意义。',
+  },
+  {
+    id: 'boss_forest',
+    name: '森林的反击',
+    difficulty: '中等',
+    order: 4,
+    sprite: '34',
+    cardId: 34,
+    hp: 10000,
+    atk: 18,
+    cd: 16,
+    img: '丛林守护者',
+    skills: '雷霆风暴、神圣复苏、疯狂咆哮(+10s)',
+    dialog: '千年的守护毁于一旦...现在，轮到你们付出代价。',
+    reward: '金币+8000 经验+3000',
+    dna: '古树之魂',
+    desc: '丛林守护者是密林第一个觉醒者，背上的古树见证了万年的荣光与毁灭。',
+  },
+  {
+    id: 'boss_ice',
+    name: '极寒地的报复',
+    difficulty: '困难',
+    order: 5,
+    sprite: '84',
+    cardId: 84,
+    hp: 10000,
+    atk: 28,
+    cd: 8,
+    img: '极寒大法师',
+    skills: '暴风雪(冰封+1s)、疯狂咆哮、火鸟',
+    dialog: '极寒之风将冻结你们的一切...包括希望。',
+    reward: '金币+10000 经验+5000',
+    dna: '极寒核晶',
+    desc: '极寒大法师来自被冰封千年的神殿，他苏醒的唯一目的就是报复。',
+  },
+];
+
+/** 可选难度（创建 BOSS 房间时选择） */
+export const BOSS_DIFFICULTIES = ['简单', '普通', '困难'];
+
+/** 难度 → 属性倍率（普通=1.5x，困难=2x） */
+export const BOSS_DIFFICULTY_MULT = { 简单: 1, 普通: 1.5, 困难: 2 };
+
+/** 按 id 查 BOSS */
+export function getBossById(id) {
+  return BOSS_LIST.find((b) => b.id === id) ?? null;
+}
+
+/** 房间简介规则：PVP={昵称}的房间；BOSS={BOSS名}[{难度}]；PVE=关卡名 */
+export function roomDisplayName({ mode, nickname, bossId, difficulty, stageName }) {
+  if (mode === 'boss') {
+    const boss = getBossById(bossId);
+    return boss ? `${boss.name}[${difficulty ?? boss.difficulty}]` : 'BOSS 挑战';
+  }
+  if (mode === 'pvp') {
+    return `${nickname || '玩家'}的房间`;
+  }
+  return String(stageName || '冒险房间');
+}

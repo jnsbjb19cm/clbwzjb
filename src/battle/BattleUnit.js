@@ -94,7 +94,7 @@ export class BattleUnit {
   }
 
   isRanged() {
-    return [2, 3, 17, 18, 19].includes(this.atkStyle) || this.viewType === 1;
+    return [2, 3, 17, 18, 19].includes(this.atkStyle) || this.viewType === 1 || this.cardId === 46;
   }
 
   isMelee() {

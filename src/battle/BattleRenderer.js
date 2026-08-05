@@ -389,6 +389,11 @@ export class BattleRenderer {
     await Promise.all([
       this.requestEffectAtlas(),
       skillAnimPlayer.preload((engine.skillLoadout ?? []).filter(Boolean)),
+      // 状态特效包（冰冻/眩晕/碰撞/品质光环）：预加载，避免首次出现时才请求，
+      // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了（用户看到"特效没显示"）。
+      ...['freeze', 'vertigo', 'bump', 'qualityLightCircle'].map((name) => this.requestGlobalFx(name)),
+      // 弹道动画包（Bullet{res} yidong/baoza）：预加载，避免首次发射子弹时无特效
+      ...[...resSet].map((res) => this.requestBulletAnim(String(res))),
     ]);
     if (!this.bulletCache.has('default')) {
       const defaultBullet = await SpriteAtlas.loadBullet('default');
@@ -474,7 +479,8 @@ export class BattleRenderer {
       + backColPortraitShiftX(unit, portraitW);
     const portraitX = cx - portraitW / 2 + colShift;
     const res = resNum(unit);
-    const laneFootY = cellBottom - 12;
+    // 脚底贴格底（原 -12 使单位偏上；AS 单位脚底在格子底部）
+    const laneFootY = cellBottom;
     const footY = laneFootY;
     let portraitY;
     if (flying) {
@@ -576,7 +582,7 @@ export class BattleRenderer {
     // 深蓝蒙版：跟随角色 alpha 轮廓（离屏渲染单位当前帧 + source-in 填充深蓝），
     // 让卡牌看起来真的陷入冰冻/减速，而不是整格方框或矩形
     const drawStatusMask = (alpha) => {
-      const { portraitX, portraitY, portraitW, portraitH, flipX, footY: lf, laneFootY, flying } = layout;
+      const { portraitX, portraitY, portraitW, portraitH, flipX } = layout;
       const pw = Math.max(8, Math.ceil(portraitW));
       const ph = Math.max(8, Math.ceil(portraitH));
       let off = this._maskCanvas;
@@ -590,10 +596,11 @@ export class BattleRenderer {
       }
       const octx = off.getContext('2d');
       octx.clearRect(0, 0, pw, ph);
-      // 同帧渲染单位当前动画（不推进时钟），x=0,y=0 画到离屏
+      // 同帧渲染单位当前动画（不推进时钟），x=0,y=0 画到离屏。
+      // 注意：不能传 footY（主画布坐标，几百像素），离屏仅 portrait 大小，
+      // 传了会把单位画到画布外导致蒙版全空（减速/冰冻蓝色不显示的根因）。
       unitAnimPlayer.draw(octx, unit, engine, 0, 0, pw, ph, {
         flipX,
-        footY: flying ? lf : laneFootY,
         advanceClock: false,
       });
       octx.globalCompositeOperation = 'source-in';
@@ -925,6 +932,19 @@ export class BattleRenderer {
     this.drawBumpFx(ctx, engine);
     this.drawFloats(ctx, engine);
 
+    // DEBUG：动画范围框（window.__debugAnimBounds = true 开启）
+    // 绿框 = FIELD 战场区域；黄框 = canvas 可见区域（单位坐标系）
+    if (globalThis.__debugAnimBounds) {
+      ctx.save();
+      ctx.lineWidth = 2 / Math.max(s, 0.0001);
+      ctx.strokeStyle = 'rgba(0,255,0,0.9)';
+      ctx.strokeRect(0, 0, FIELD_W, FIELD_H);
+      ctx.strokeStyle = 'rgba(255,255,0,0.9)';
+      ctx.strokeRect(-ox / Math.max(s, 0.0001), -oy / Math.max(s, 0.0001),
+        width / Math.max(s, 0.0001), height / Math.max(s, 0.0001));
+      ctx.restore();
+    }
+
     if (engine.status !== 'playing') {
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.fillRect(0, 0, width / s, height / s);
@@ -938,7 +958,9 @@ export class BattleRenderer {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
       const remain = 1 - fx.t / fx.duration;
-      const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain * 4);
+      // 淡出窗口只占最后 15%（remain*4 会在 25% 处就开始淡出，
+      // 导致陨石雨第二遍（duration 2.36s ≈ 两遍动画）播到一半就变淡）
+      const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain / 0.15);
       const fullScreen = fx.fullScreen
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;

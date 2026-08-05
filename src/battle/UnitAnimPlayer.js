@@ -309,14 +309,14 @@ export class UnitAnimPlayer {
   hasAnimState(res, state) {
     const key = String(res);
     const pack = this.ready.get(key) ?? resolvedPacks.get(key);
-    return Boolean(pack?.animations?.[state]?.frames?.length);
+    return Boolean(pack?.meta?.animations?.[state]?.frames?.length);
   }
 
   /** 获取指定动画时长（秒），无则返回 fallback */
   animDurationOf(res, state, fallback = 0.45) {
     const key = String(res);
     const pack = this.ready.get(key) ?? resolvedPacks.get(key);
-    const anim = pack?.animations?.[state];
+    const anim = pack?.meta?.animations?.[state];
     return animationDuration(anim, fallback, state);
   }
 

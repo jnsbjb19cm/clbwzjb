@@ -9,6 +9,7 @@ export class Projectile {
     trajectory = 'straight', color, targetUid = null, targetBase = null,
     sourceUid, sourceRes = null, icon = '●', resolveCol = null, delay = 0,
     attackPattern = null, attackerCol = 0, attackerLane = 0, visualOnly = false,
+    pierce = false,
   }) {
     this.id = ++pid;
     this.owner = owner;
@@ -37,6 +38,7 @@ export class Projectile {
     this.attackerCol = attackerCol;
     this.attackerLane = attackerLane;
     this.visualOnly = visualOnly;
+    this.pierce = pierce;
     this.collidedUnit = null;
   }
 
@@ -84,6 +86,7 @@ function splashVictims(proj, primary, engine) {
     switch (p.kind) {
       case 'forward':     return u.lane === selfL && ah >= -0.15 && ah <= p.cells + 0.5;
       case 'row_splash':  return u.lane === primary.lane && dc <= p.radius;
+      case 'col_splash':  return Math.abs(u.lane - primary.lane) <= p.radius && Math.abs(c - ctr) <= 0.5;
       case 'square':      return dl <= p.radius && dc <= p.radius;
       case 'square_self': return Math.abs(u.lane - selfL) <= p.radius && Math.abs(c - selfC) <= p.radius;
       case 'x':           return dl === dc && dl <= p.radius;
