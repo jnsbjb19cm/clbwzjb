@@ -33,6 +33,35 @@ test('PVP preparation room uses wilderness UI with two 3-player teams and 10-car
   });
 });
 
+test('PVP room opens one card drawer and returns after confirming the selected deck', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessRoomFixture?.());
+
+  await page.locator('[data-pvp-action="edit-deck"]').click();
+  const editor = page.locator('.pvp-deck-editor-body');
+  await expect(editor).toBeVisible();
+  await expect(editor.locator('#card-drawer.open')).toBeVisible();
+  await expect(editor.locator('.deck-drawer-v3')).toHaveCount(1);
+  await expect(editor.locator('.exact-drawer-category, .exact-drawer-pager, .exact-drawer-footer')).toHaveCount(0);
+
+  const audit = await page.evaluate(() => window.__verifyPvpWildernessDeckEditorFinal?.());
+  expect(audit?.enabled).toBeTruthy();
+  expect(audit?.visible).toBeTruthy();
+  expect(audit?.drawerOpen).toBeTruthy();
+  expect(audit?.drawerCount).toBe(1);
+  expect(audit?.selectedCount).toBeGreaterThan(0);
+
+  await editor.locator('[data-v3-action="confirm"]').click();
+  await expect(page.locator('.pvp-wilderness-room')).toBeVisible();
+  await expect(page.locator('.pvp-deck-editor-body')).toHaveCount(0);
+  await expect(page.locator('.pvp-room-card')).toHaveCount(10);
+
+  await page.screenshot({
+    path: 'test-results/pvp-wilderness-deck-editor.png',
+    fullPage: true,
+  });
+});
+
 test('PVP battle reuses wilderness BattleView, selected room deck and shared room socket', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   const audit = await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
