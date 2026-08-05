@@ -75,6 +75,7 @@ function socketStub(room) {
     kick: async () => room,
     sendChat: async () => ({}),
     sendPvpDeploy: async () => ({ ok: true }),
+    leaveRoom: async () => null,
     disconnect() {},
     emitFixture(event, payload) {
       handlers.get(event)?.(payload);
@@ -144,7 +145,10 @@ export function installPvpWildernessRoomDiagnostics() {
   window.__destroyPvpWildernessFixture = () => {
     window.__pvpFixtureBattle?.destroy?.();
     window.__pvpFixtureBattle = null;
-    window.__pvpFixtureView?.destroy?.();
+    if (window.__pvpFixtureView) {
+      window.__pvpFixtureView.room = null;
+      window.__pvpFixtureView.destroy?.();
+    }
     window.__pvpFixtureView = null;
     document.querySelector('#pvp-wilderness-fixture')?.remove();
   };
