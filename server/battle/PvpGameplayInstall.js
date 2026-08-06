@@ -2,6 +2,8 @@
 import './PvpBattle.js';
 
 const { installBattleAttackTimingFix } = await import('../../src/ui/BattleAttackTimingFix.js');
+const { installBattleRound3Rules } = await import('../../src/battle/BattleRound3Rules.js');
+const { installBattlePlacementRound3 } = await import('./BattlePlacementRound3.js');
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpGameplayInstall');
 
@@ -13,4 +15,6 @@ export function installPvpGameplayFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
   installBattleAttackTimingFix();
+  installBattleRound3Rules();
+  installBattlePlacementRound3();
 }
