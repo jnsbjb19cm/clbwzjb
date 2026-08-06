@@ -13,6 +13,7 @@ import { BattleView } from './BattleView.js';
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpRound3ReferenceFinal');
 const FLOAT_DURATION = 0.82;
 const FLOAT_RISE_PX = 14;
+const REFERENCE_RECT = Object.freeze({ left: 0.092, top: 0.233, width: 0.78, height: 0.613 });
 
 const SCENES = Object.freeze({
   default: {
@@ -109,6 +110,91 @@ function applyScene(view, snapshot = null) {
   setBackgroundImage(wrap.querySelector('.pvp-authority-column.right'), scene.right);
 }
 
+function setImportantPx(element, property, value) {
+  element.style.setProperty(property, `${finite(value).toFixed(4)}px`, 'important');
+}
+
+function desiredReferenceRect() {
+  return {
+    left: window.innerWidth * REFERENCE_RECT.left,
+    top: window.innerHeight * REFERENCE_RECT.top,
+    width: window.innerWidth * REFERENCE_RECT.width,
+    height: window.innerHeight * REFERENCE_RECT.height,
+  };
+}
+
+function neutralizeFieldAncestors(field) {
+  // 旧版全屏适配在中间父层留下 transform/filter/perspective，position:fixed 会因此
+  // 改为相对该父层而不是相对视口。只清理战斗根到 field 之间的几何包含属性。
+  let ancestor = field.parentElement;
+  while (ancestor && ancestor !== document.body && ancestor !== document.documentElement) {
+    const style = getComputedStyle(ancestor);
+    if (style.transform !== 'none') ancestor.style.setProperty('transform', 'none', 'important');
+    if (style.perspective !== 'none') ancestor.style.setProperty('perspective', 'none', 'important');
+    if (style.filter !== 'none') ancestor.style.setProperty('filter', 'none', 'important');
+    if (style.backdropFilter && style.backdropFilter !== 'none') {
+      ancestor.style.setProperty('backdrop-filter', 'none', 'important');
+    }
+    ancestor = ancestor.parentElement;
+  }
+}
+
+function placeFieldInViewport(field) {
+  const desired = desiredReferenceRect();
+  neutralizeFieldAncestors(field);
+
+  field.style.setProperty('position', 'fixed', 'important');
+  field.style.setProperty('inset', 'auto', 'important');
+  field.style.setProperty('right', 'auto', 'important');
+  field.style.setProperty('bottom', 'auto', 'important');
+  field.style.setProperty('transform', 'none', 'important');
+  field.style.setProperty('transform-origin', '0 0', 'important');
+
+  // 先写入期望值，再读取最终矩形。若仍有无法清除的包含块缩放，则反解其比例和原点。
+  setImportantPx(field, 'left', desired.left);
+  setImportantPx(field, 'top', desired.top);
+  setImportantPx(field, 'width', desired.width);
+  setImportantPx(field, 'height', desired.height);
+  let rect = field.getBoundingClientRect();
+
+  const scaleX = rect.width > 0 ? rect.width / desired.width : 1;
+  const scaleY = rect.height > 0 ? rect.height / desired.height : 1;
+  const originX = rect.left - desired.left * scaleX;
+  const originY = rect.top - desired.top * scaleY;
+  let cssLeft = (desired.left - originX) / Math.max(0.001, scaleX);
+  let cssTop = (desired.top - originY) / Math.max(0.001, scaleY);
+  let cssWidth = desired.width / Math.max(0.001, scaleX);
+  let cssHeight = desired.height / Math.max(0.001, scaleY);
+
+  setImportantPx(field, 'left', cssLeft);
+  setImportantPx(field, 'top', cssTop);
+  setImportantPx(field, 'width', cssWidth);
+  setImportantPx(field, 'height', cssHeight);
+  rect = field.getBoundingClientRect();
+
+  // 最后一遍消除浏览器小数像素、边框和旧父层原点产生的残差。
+  const residualScaleX = rect.width > 0 ? rect.width / cssWidth : 1;
+  const residualScaleY = rect.height > 0 ? rect.height / cssHeight : 1;
+  cssLeft += (desired.left - rect.left) / Math.max(0.001, residualScaleX);
+  cssTop += (desired.top - rect.top) / Math.max(0.001, residualScaleY);
+  cssWidth *= desired.width / Math.max(0.001, rect.width);
+  cssHeight *= desired.height / Math.max(0.001, rect.height);
+  setImportantPx(field, 'left', cssLeft);
+  setImportantPx(field, 'top', cssTop);
+  setImportantPx(field, 'width', cssWidth);
+  setImportantPx(field, 'height', cssHeight);
+
+  const finalRect = field.getBoundingClientRect();
+  field.dataset.pvpRound3TargetLeft = desired.left.toFixed(3);
+  field.dataset.pvpRound3TargetTop = desired.top.toFixed(3);
+  field.dataset.pvpRound3TargetWidth = desired.width.toFixed(3);
+  field.dataset.pvpRound3TargetHeight = desired.height.toFixed(3);
+  field.dataset.pvpRound3ActualLeft = finalRect.left.toFixed(3);
+  field.dataset.pvpRound3ActualTop = finalRect.top.toFixed(3);
+  field.dataset.pvpRound3ActualWidth = finalRect.width.toFixed(3);
+  field.dataset.pvpRound3ActualHeight = finalRect.height.toFixed(3);
+}
+
 function fitReferenceBattlefield(view, root) {
   const field = root?.querySelector?.('.battlefield-wrap');
   const canvas = root?.querySelector?.('#battle-canvas');
@@ -118,9 +204,10 @@ function fitReferenceBattlefield(view, root) {
   const game = root?.querySelector?.('.game-container');
   if (!field || !canvas || !wrap || !game) return;
 
-  wrap.style.transform = 'none';
-  game.style.transform = 'none';
+  wrap.style.setProperty('transform', 'none', 'important');
+  game.style.setProperty('transform', 'none', 'important');
   game.style.setProperty('--battle-scale', '1');
+  placeFieldInViewport(field);
 
   // 逻辑 Canvas 固定为 BattleConfig 尺寸，CSS 只负责把棋盘段裁切到参考图矩形。
   if (canvas.width !== FIELD_W) canvas.width = FIELD_W;
@@ -132,9 +219,6 @@ function fitReferenceBattlefield(view, root) {
   }
 
   field.dataset.pvpRound3Reference = 'true';
-  field.style.removeProperty('transform');
-  field.style.removeProperty('transform-origin');
-
   for (const layer of [overlay, obstacle]) {
     if (!(layer instanceof HTMLElement)) continue;
     layer.style.setProperty('left', '0px', 'important');
@@ -205,9 +289,14 @@ function installForView(view) {
     });
   }
 
+  view.__pvpRound3ResizeHandler = () => fitReferenceBattlefield(view, view.viewRoot);
+  window.addEventListener('resize', view.__pvpRound3ResizeHandler, { passive: true });
   requestAnimationFrame(() => {
     fitReferenceBattlefield(view, view.viewRoot);
-    requestAnimationFrame(() => fitReferenceBattlefield(view, view.viewRoot));
+    requestAnimationFrame(() => {
+      fitReferenceBattlefield(view, view.viewRoot);
+      requestAnimationFrame(() => fitReferenceBattlefield(view, view.viewRoot));
+    });
   });
 }
 
@@ -216,6 +305,10 @@ function cleanupForView(view) {
   view.__pvpRound3FinishedUnsub?.();
   view.__pvpRound3SnapshotUnsub = null;
   view.__pvpRound3FinishedUnsub = null;
+  if (view.__pvpRound3ResizeHandler) {
+    window.removeEventListener('resize', view.__pvpRound3ResizeHandler);
+  }
+  view.__pvpRound3ResizeHandler = null;
   view.__pvpRound3ReferenceInstalled = false;
 }
 
@@ -285,6 +378,12 @@ export function installPvpRound3ReferenceFinal() {
         top: rect.top,
         width: rect.width,
         height: rect.height,
+      } : null,
+      target: field ? {
+        left: Number(field.dataset.pvpRound3TargetLeft),
+        top: Number(field.dataset.pvpRound3TargetTop),
+        width: Number(field.dataset.pvpRound3TargetWidth),
+        height: Number(field.dataset.pvpRound3TargetHeight),
       } : null,
       viewport: { width: window.innerWidth, height: window.innerHeight },
       scene: wrap?.dataset.round3Scene ?? null,
