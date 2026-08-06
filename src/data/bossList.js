@@ -1,6 +1,6 @@
 /**
  * BOSS 挑战数据（悲伤密林 · BOSS试炼）。
- * 供：世界地图（已有）、战斗大厅创建 BOSS 房间、服务端 BOSS 对战共用。
+ * 供：世界地图、战斗大厅创建 BOSS 房间、服务端多人 BOSS 对战共用。
  */
 export const BOSS_LIST = [
   {
@@ -101,11 +101,11 @@ export function getBossById(id) {
   return BOSS_LIST.find((b) => b.id === id) ?? null;
 }
 
-/** 房间简介规则：PVP={昵称}的房间；BOSS={BOSS名}[{难度}]；PVE=关卡名 */
+/** 房间标题规则：PVP={昵称}的房间；BOSS={BOSS名}：{难度}；PVE=关卡名 */
 export function roomDisplayName({ mode, nickname, bossId, difficulty, stageName }) {
   if (mode === 'boss') {
     const boss = getBossById(bossId);
-    return boss ? `${boss.name}[${difficulty ?? boss.difficulty}]` : 'BOSS 挑战';
+    return boss ? `${boss.name}：${difficulty ?? boss.difficulty}` : 'BOSS 挑战';
   }
   if (mode === 'pvp') {
     return `${nickname || '玩家'}的房间`;
