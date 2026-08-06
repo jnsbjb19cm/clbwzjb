@@ -40,8 +40,14 @@ jobs:
       - name: Check JavaScript syntax
         run: node scripts/ci-syntax-check.mjs
 
+      - name: Verify all card special attacks
+        run: npm run verify:card-specials
+
       - name: Verify PVP server authority
         run: npm run verify:pvp-authority
+
+      - name: Verify PVP combat polish
+        run: npm run verify:pvp-combat-polish
 
       - name: Build production bundle
         run: npm run build
