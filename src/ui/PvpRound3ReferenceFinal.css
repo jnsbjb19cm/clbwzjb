@@ -85,6 +85,7 @@ body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-obstacle-la
 /*
  * 默认战斗画面完全不显示格子。
  * 只有选中卡牌进入放置状态，或技能确实需要选择目标格时才显示。
+ * 隐藏时仍保留布局几何，供鼠标/拖拽统一坐标服务读取真实格子边界。
  */
 body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer {
   display: grid !important;
@@ -95,7 +96,7 @@ body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay
 }
 
 body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer.hidden {
-  display: none !important;
+  display: grid !important;
   opacity: 0 !important;
   visibility: hidden !important;
 }
