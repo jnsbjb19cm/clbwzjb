@@ -158,3 +158,22 @@
 - **修改**：`src/ui/BattlefieldTransformCompensationFinal.js` 对拖拽幽灵测量实际局部坐标系并做屏幕空间闭环校正；左右冰柱改为独立的 `body` 级视口 portal，使用 `all: initial` 隔离遗留样式、明确写入视口宽高，放到 `#app` 前，并用 `MutationObserver` 清除稍后重新生成的旧柱节点。
 - **检测**：在普通页面和人为缩放 `.battle-page` 的两种场景下，验证拖拽幽灵中心与鼠标误差小于2px，左右柱四边与浏览器视口误差小于1px。
 - **通过记录**：功能提交 `97b35150d3b98eb0810e011fb70552096d1467ac`；GitHub Actions `CI` #73 与 `Browser Smoke` #72 均成功。
+
+## 2026-08-06（战斗坐标与表现层重构第一批）
+
+### 37. 默认战斗画面始终显示全部格子
+- **根因**：`PvpRound3ReferenceFinal.css` 对 `.place-grid-overlay.hidden` 仍强制 `display:grid; opacity:1; visibility:visible`，覆盖了 `BattleView.syncPlaceGridOverlay()` 的正确状态判断。
+- **修改**：隐藏状态保留 DOM 网格几何用于精确坐标测量，但视觉上设为 `opacity:0; visibility:hidden`；只有选中卡牌或技能确实需要目标格时显示。
+- **检测**：`tests/battle-world-grid-visibility.spec.mjs` 验证默认隐藏、选卡显示、Esc取消隐藏、即时技能不显示、目标技能显示。
+
+### 38. 鼠标、卡牌拖拽幽灵和格子分别使用不同换算
+- **根因**：鼠标使用 Canvas/fieldScale 反算，PVP 又使用百分比矩形，拖拽幽灵则用 overlay 的平均列宽；格子间隙和旧 transform 会让三者偏移。
+- **修改**：新增 `src/battle/BattleWorldCoordinates.js`，以实际 `.place-grid-cell` DOM 边界作为唯一 client→cell 命中来源，并提供 cell→client中心、client↔world转换；`BattlePointerRound3Compat.js` 统一接入并在拖拽事件末尾校正幽灵到真实格心。
+- **检测**：浏览器直接在第3行第3列真实中心触发，要求鼠标映射、hover格和拖拽幽灵中心误差小于2px。
+
+### 39. 攻击、伤害、治疗和召唤缺少稳定反馈特效
+- **根因**：服务器权威快照会清空旧 `impactFx/deployEffects`，且权威客户端不依赖本地战斗 tick；旧反馈特效可能停在第一帧或立即消失。
+- **修改**：新增 `src/ui/BattleCardFeedbackFinal.js`，建立独立表现队列，支持 attack/damage/heal/summon/death；PVE从本地攻击与跳字事件生成，PVP从权威快照的攻击令牌、HP差值、单位新增/删除生成；使用 `performance.now()` 独立推进，不受服务器时间校正影响。
+- **检测**：Playwright 验证伤害与治疗反馈同时生成并在各自时长结束后自动清理。
+
+- **本批通过记录**：提交 `c14b6ee0409d2749931773b80a7efcb01f83cb25`；GitHub Actions `CI #342` 与 `Browser Smoke #340` 均成功。
