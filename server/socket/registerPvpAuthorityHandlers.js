@@ -2,7 +2,7 @@ import { roomManager } from '../rooms/RoomManager.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
 
 const STEP_SECONDS = 0.05;
-const BROADCAST_SECONDS = 0.1;
+const BROADCAST_SECONDS = 0.05;
 const MAX_CATCHUP_SECONDS = 0.25;
 const FINISHED_RETENTION_MS = 30_000;
 
@@ -53,7 +53,7 @@ function projectileSnapshot(projectile) {
 function unitSnapshot(battle, unit) {
   const base = battle.publicUnit(unit);
   const time = battle.engine.time;
-  let state = base.state;
+  let state = base.animState || base.state;
   if (unit.attackingBase || (unit._attackAnimUntil && time < unit._attackAnimUntil)) {
     state = 'attacking';
   } else if (unit._jumpUntil && time < unit._jumpUntil) {
@@ -62,6 +62,7 @@ function unitSnapshot(battle, unit) {
   return {
     ...base,
     state,
+    animState: base.animState || state,
     attackingBase: Boolean(unit.attackingBase),
   };
 }
@@ -75,7 +76,7 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const skill = battle.publicSkillState(userId);
   return {
     ...basic,
-    protocol: 'server-authoritative-v2',
+    protocol: 'server-authoritative-v3',
     seq,
     serverNow: Date.now(),
     viewerUserId: Number(userId),
@@ -209,7 +210,7 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
           snapshot,
           userId: Number(socket.user.id),
           team: entry.battle.teamOf(socket.user.id),
-          protocol: 'server-authoritative-v2',
+          protocol: 'server-authoritative-v3',
         });
       } catch (error) {
         ackError(ack, error);
