@@ -1,7 +1,7 @@
 import { CardDatabase } from '../core/CardDatabase.js';
 import { CardInventoryStore } from '../core/CardInventoryStore.js';
 import { HeroSkillStore } from '../core/HeroSkillStore.js';
-import { getSkillCooldownSec, getSkillMpCost } from '../core/SkillRegistry.js';
+import { getSkillCooldownSec, getSkillEffect, getSkillMpCost } from '../core/SkillRegistry.js';
 import { RoomView } from './RoomView.js';
 import { BattleView } from './BattleView.js';
 
@@ -53,10 +53,42 @@ function createData() {
   return { db, inventory, heroSkills };
 }
 
+function neutralIceUnits() {
+  const result = [];
+  for (let lane = 0; lane < 5; lane += 1) {
+    for (const col of [5, 6]) {
+      result.push({
+        uid: 900000 + lane * 2 + (col - 5),
+        cardId: 1000,
+        res: 1000,
+        team: 'neutral',
+        neutral: true,
+        lane,
+        col,
+        velocityCol: 0,
+        velocityLane: 0,
+        hp: 1400,
+        maxHp: 1400,
+        atk: 0,
+        state: 'default',
+        animState: 'default',
+        animUntil: 9999,
+        attackToken: 0,
+        jumpToken: 0,
+        forcedToken: 0,
+        attackingBase: false,
+      });
+    }
+  }
+  return result;
+}
+
 function socketStub(room, db) {
   const handlers = new Map();
   let seq = 0;
-  const units = [];
+  let visualEventSeq = 0;
+  const units = neutralIceUnits();
+  const visualEvents = [];
   const resources = { sun: 15, food: 12 };
   const skill = {
     loadout: [503, 504, 505, null, null, null],
@@ -70,12 +102,12 @@ function socketStub(room, db) {
   };
 
   const snapshot = () => ({
-    protocol: 'server-authoritative-v2',
+    protocol: 'server-authoritative-v3',
     seq: ++seq,
     serverNow: Date.now(),
     viewerUserId: 1,
     viewerTeam: 'blue',
-    t: seq / 10,
+    t: seq / 20,
     status: 'playing',
     winner: null,
     heroHp: { blue: 3000, red: 3000 },
@@ -88,6 +120,14 @@ function socketStub(room, db) {
       cooldowns: { ...skill.cooldowns },
     },
     energy: { blue: resources.sun, red: 0 },
+    players: room.members.map((member) => ({
+      userId: member.userId,
+      nickname: member.nickname,
+      team: member.team,
+    })),
+    neutralIce: { cardId: 1000, columns: [5, 6], lanes: 5 },
+    visualEvents: visualEvents.map((event) => ({ ...event })),
+    specialAuditVersion: 'pvp-specials-v4',
     units: units.map((unit) => ({ ...unit })),
     projectiles: [],
   });
@@ -102,19 +142,26 @@ function socketStub(room, db) {
     const team = String(payload.team || 'blue');
     const canonicalTeam = team === 'red' ? 'enemy' : 'player';
     const incomingCol = Number(payload.col) || 0;
-    // 旧测试事件使用“双方本地己方列”；权威快照统一换成蓝方视角的规范列。
     const canonicalCol = team === 'red' ? 11 - incomingCol : incomingCol;
     units.push({
       uid: 100000 + units.length + 1,
       cardId: Number(payload.cardId) || 1,
       res: Number(payload.cardId) || 1,
       team: canonicalTeam,
+      neutral: false,
       lane: Math.max(0, Math.min(4, Number(payload.lane) || 0)),
       col: Math.max(0, Math.min(11, canonicalCol)),
+      velocityCol: canonicalTeam === 'player' ? 0.4 : -0.4,
+      velocityLane: 0,
       hp: 100,
       maxHp: 100,
       atk: 10,
-      state: 'idle',
+      state: 'moving',
+      animState: 'moving',
+      animUntil: seq / 20 + 0.3,
+      attackToken: 0,
+      jumpToken: 0,
+      forcedToken: 0,
       attackingBase: false,
     });
     return publishSnapshot();
@@ -136,7 +183,7 @@ function socketStub(room, db) {
           snapshot: snapshot(),
           userId: 1,
           team: 'blue',
-          protocol: 'server-authoritative-v2',
+          protocol: 'server-authoritative-v3',
         };
       }
       if (event === 'pvp:authority:set-loadout') {
@@ -159,11 +206,17 @@ function socketStub(room, db) {
         skill.mp -= mpCost;
         skill.cooldowns[skillId] = getSkillCooldownSec(card);
         const result = {
+          id: ++visualEventSeq,
           userId: 1,
           team: 'blue',
           skillId,
+          effectKind: getSkillEffect(skillId)?.kind ?? null,
           target: payload.target ?? null,
+          startedAt: seq / 20,
+          duration: 1.2,
+          direction: 1,
         };
+        visualEvents.push({ ...result, kind: 'skill' });
         emitLocal('pvp:authority:skill-cast', result);
         return { result, snapshot: publishSnapshot() };
       }
@@ -192,6 +245,20 @@ function socketStub(room, db) {
     emitFixture(event, payload) {
       if (event === 'pvp:deploy') {
         addFixtureDeploy(payload);
+        return;
+      }
+      if (event === 'pvp:authority:skill-cast') {
+        const result = {
+          id: ++visualEventSeq,
+          kind: 'skill',
+          effectKind: getSkillEffect(Number(payload.skillId))?.kind ?? null,
+          startedAt: seq / 20,
+          duration: 1.2,
+          ...payload,
+        };
+        visualEvents.push(result);
+        emitLocal(event, result);
+        publishSnapshot();
         return;
       }
       emitLocal(event, payload);
@@ -254,9 +321,11 @@ export function installPvpWildernessRoomDiagnostics() {
     await battle.render(target);
     window.__pvpFixtureBattle = battle;
     window.__pvpFixtureSocket = socket;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return {
       bridge: window.__verifyPvpBattleBridgeFinal?.(),
       authority: window.__verifyPvpAuthoritySyncFinal?.(),
+      combatPolish: window.__verifyPvpCombatPolishFinal?.(),
       enginePvp: battle.engine?.pvp === true,
       waveNumber: battle.engine?.waveNumber ?? null,
       deckCount: battle.engine?.deck?.length ?? 0,
@@ -269,6 +338,7 @@ export function installPvpWildernessRoomDiagnostics() {
         food: battle.engine?.food ?? null,
       },
       mp: battle.engine?.heroMp ?? null,
+      neutralIce: battle.engine?.units?.filter((unit) => unit.pvpNeutral).length ?? 0,
     };
   };
 
