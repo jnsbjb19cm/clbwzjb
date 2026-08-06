@@ -51,6 +51,8 @@ export const RES_DRAW_SCALE = {
   100: 1.1,
   101: 0.88,
   114: 1.12,
+  // PVP 中间两列中立冰山：一块完整落在一个格子内，避免覆盖相邻行列。
+  1000: 0.62,
 };
 
 export const RES_DRAW_OFFSET_Y = {
@@ -63,6 +65,7 @@ export const RES_DRAW_OFFSET_Y = {
   12: -0.12,
   45: -0.12,
   114: 0,
+  1000: -0.02,
 };
 
 export const BACK_COL_DRAW_OFFSET_Y = 0;
