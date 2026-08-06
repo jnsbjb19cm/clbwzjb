@@ -96,6 +96,7 @@ import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagn
 import { installBattleRound3Rules } from './battle/BattleRound3Rules.js';
 import { installPvpRound3ReferenceFinal } from './ui/PvpRound3ReferenceFinal.js';
 import { installBattlePointerRound3Compat } from './ui/BattlePointerRound3Compat.js';
+import { installBattleCardFeedbackFinal } from './ui/BattleCardFeedbackFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -152,6 +153,7 @@ installPvpWildernessRoomDiagnostics();
 installBattleRound3Rules();
 installPvpRound3ReferenceFinal();
 installBattlePointerRound3Compat();
+installBattleCardFeedbackFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
