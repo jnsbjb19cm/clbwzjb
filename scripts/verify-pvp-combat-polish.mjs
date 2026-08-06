@@ -2,16 +2,19 @@ import assert from 'node:assert/strict';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 import { PvpBattle } from '../server/battle/PvpBattle.js';
 import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFinal.js';
+import { installPvpSpecialSymmetryFinal } from '../server/battle/PvpSpecialSymmetryFinal.js';
+import { BattleUnit } from '../src/battle/BattleUnit.js';
 
 installPvpCombatPolishFinal();
+installPvpSpecialSymmetryFinal();
 const db = getPvpCardDb();
 const battle = new PvpBattle({
   roomId: 401,
   teamBlue: [
-    { userId: 1, nickname: '蓝方玩家' },
-    { userId: 3, nickname: '蓝方队友' },
+    { userId: 1, nickname: 'blue-a' },
+    { userId: 3, nickname: 'blue-b' },
   ],
-  teamRed: [{ userId: 2, nickname: '红方玩家' }],
+  teamRed: [{ userId: 2, nickname: 'red-a' }],
   db,
 });
 
@@ -21,9 +24,9 @@ assert.equal(neutral.length, 10, '中间两列 × 五行应生成10个中立冰�
 assert.deepEqual([...new Set(neutral.map((unit) => Math.round(unit.col)))], [5, 6]);
 assert.ok(neutral.every((unit) => unit.cardId === 1000 && unit.team === 'neutral'));
 
-const cards = db.cards.filter((card) => card.visible && card.id < 500 && Number(card.cost) <= 10);
-const staticCard = cards.find((card) => Number(card.moveSpeed) === 0 && Number(card.type) !== 4);
-const movableCard = cards.find((card) => Number(card.moveSpeed) > 0 && Number(card.type) !== 4);
+const cards = db.cards.filter((card) => !card.isActiveSkill?.() && Number(card.type) !== 4);
+const staticCard = cards.find((card) => Number(card.moveSpeed) === 0 && Number(card.cost) > 0 && Number(card.cost) <= 10);
+const movableCard = cards.find((card) => Number(card.moveSpeed) > 0 && Number(card.cost) > 0 && Number(card.cost) <= 10);
 assert.ok(staticCard, '需要一张10费以内不可移动卡牌');
 assert.ok(movableCard, '需要一张10费以内可移动卡牌');
 
@@ -71,6 +74,19 @@ assert.ok(
   '红方技能切换视角后不得把中立冰山改成敌我阵营',
 );
 
+const redNinja = new BattleUnit({
+  card: db.getById(28),
+  lane: 2,
+  col: 8,
+  team: 'enemy',
+});
+redNinja.alive = false;
+battle.engine.units.push(redNinja);
+const redSlimeBefore = battle.engine.units.filter((unit) => unit.cardId === 29 && unit.team === 'enemy').length;
+battle.engine.onUnitDeath(redNinja);
+const redSlimeAfter = battle.engine.units.filter((unit) => unit.cardId === 29 && unit.team === 'enemy').length;
+assert.equal(redSlimeAfter - redSlimeBefore, 2, '红方软泥忍者死亡也必须生成2只红方小软泥');
+
 const snapshot = battle.snapshot();
 assert.equal(snapshot.players.length, 3, '快照应带双方玩家站柱数据');
 assert.equal(snapshot.neutralIce.cardId, 1000);
@@ -83,6 +99,7 @@ console.log('PVP combat polish verification passed:', {
   neutralIce: neutral.length,
   staticCard: staticCard.name,
   movableCard: movableCard.name,
+  redDeathSummons: redSlimeAfter - redSlimeBefore,
   players: snapshot.players.length,
   visualEvents: snapshot.visualEvents.length,
 });
