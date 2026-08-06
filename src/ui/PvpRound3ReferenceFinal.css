@@ -1,7 +1,7 @@
 /*
  * 第三轮实图标定：参考图的 12×5 棋盘位于视口 x≈9.2%..87.2%、y≈23.3%..84.6%。
  * Canvas 保留 BattleConfig 的 978×702 逻辑坐标，再把其中 y=81..486 的棋盘段
- * 裁切拉伸到同一可见矩形。这样单位、子弹、技能、跳字、点击和 DOM 格子共用一套坐标。
+ * 裁切拉伸到同一可见矩形。单位、子弹、技能、跳字、点击和 DOM 格子共用一套坐标。
  */
 body.pvp-battle-active,
 body.pvp-battle-active .battle-page,
@@ -82,14 +82,22 @@ body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-obstacle-la
   transform-origin: 0 0 !important;
 }
 
-/* 原版战场平时也能看见阵营棋盘；选卡时只叠加可用/悬停状态。 */
-body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer,
-body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer.hidden {
+/*
+ * 默认战斗画面完全不显示格子。
+ * 只有选中卡牌进入放置状态，或技能确实需要选择目标格时才显示。
+ */
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer {
   display: grid !important;
   opacity: 1 !important;
   visibility: visible !important;
   z-index: 24 !important;
   pointer-events: none !important;
+}
+
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer.hidden {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell {
@@ -103,46 +111,38 @@ body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell {
   box-sizing: border-box !important;
   border: clamp(2px, 0.18vw, 4px) solid rgba(245, 168, 37, 0.98) !important;
   border-radius: clamp(8px, 0.72vw, 13px) !important;
+  background: transparent !important;
   box-shadow:
     inset 0 0 0 1px rgba(255, 235, 158, 0.18),
-    inset 0 0 18px rgba(255, 255, 255, 0.06) !important;
+    inset 0 0 18px rgba(255, 255, 255, 0.04) !important;
   transition: background 90ms linear, box-shadow 90ms linear, border-color 90ms linear !important;
 }
 
-/* 左五列保持参考图的冰蓝色；敌人进入格子也不会改变我方放置颜色。 */
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-ok,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-forbidden,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-occupied {
-  background:
-    linear-gradient(180deg, rgba(105, 202, 244, 0.28), rgba(48, 157, 218, 0.18)) !important;
+/* 可放置格内部透明，只保留黄色边框。 */
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-ok,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.skill-target-ok {
+  background: rgba(255, 255, 255, 0.015) !important;
 }
 
-/* 中间两列只保留金边，让真实中立墙完整显示。 */
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle.place-forbidden,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle.place-occupied {
-  background: rgba(255, 255, 255, 0.025) !important;
-}
-
-/* 右五列固定为参考图红色阵营区域。 */
+/* 敌方、障碍、规则禁止和已被同类占用的格子统一显示红色。 */
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-forbidden,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-occupied,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-ok,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-forbidden,
-body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-occupied {
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle {
   background:
-    radial-gradient(circle at 50% 48%, rgba(255, 156, 151, 0.64), rgba(212, 75, 78, 0.48) 72%) !important;
+    radial-gradient(circle at 50% 48%, rgba(255, 156, 151, 0.68), rgba(212, 75, 78, 0.52) 72%) !important;
 }
 
+/* 当前鼠标指向、即将释放的单格显示蓝色。 */
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-hover,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.skill-target-hover {
   border-color: #fff0a0 !important;
   background:
-    linear-gradient(180deg, rgba(109, 224, 255, 0.82), rgba(32, 162, 232, 0.72)) !important;
+    linear-gradient(180deg, rgba(109, 224, 255, 0.86), rgba(32, 162, 232, 0.76)) !important;
   box-shadow:
-    inset 0 0 0 2px rgba(235, 254, 255, 0.48),
-    inset 0 0 20px rgba(255, 255, 255, 0.36),
-    0 0 11px rgba(53, 205, 255, 0.66) !important;
+    inset 0 0 0 2px rgba(235, 254, 255, 0.5),
+    inset 0 0 20px rgba(255, 255, 255, 0.38),
+    0 0 11px rgba(53, 205, 255, 0.68) !important;
 }
 
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell::before,
