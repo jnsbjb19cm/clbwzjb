@@ -9,10 +9,12 @@ import { authRouter } from './routes/auth.js';
 import { playerRouter } from './routes/player.js';
 import { getPvpCardDb } from './battle/PvpCardDb.js';
 import { installPvpCombatPolishFinal } from './battle/PvpCombatPolishFinal.js';
+import { installPvpSpecialSymmetryFinal } from './battle/PvpSpecialSymmetryFinal.js';
 import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
 import { registerPvpAuthorityHandlers } from './socket/registerPvpAuthorityHandlers.js';
 
 installPvpCombatPolishFinal();
+installPvpSpecialSymmetryFinal();
 
 const app = express();
 app.disable('x-powered-by');
