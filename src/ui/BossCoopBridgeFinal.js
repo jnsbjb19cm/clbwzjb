@@ -29,8 +29,21 @@ function decorateBossBattle(view, snapshot = null) {
     wrap.dataset.bossId = String(snapshot?.boss?.id || view.pvp?.bossId || '');
     wrap.dataset.bossDifficulty = String(snapshot?.boss?.difficulty || view.pvp?.difficulty || '');
   }
+  const bossName = snapshot?.boss?.name || title.split('：')[0];
   const enemyName = root?.querySelector?.('#orb-enemy-name');
-  if (enemyName) enemyName.textContent = snapshot?.boss?.name || title.split('：')[0];
+  if (enemyName) enemyName.textContent = bossName;
+
+  const bossUid = Number((snapshot?.units ?? []).find((unit) => unit.boss)?.uid);
+  const bossCardId = Number(snapshot?.boss?.cardId);
+  const bossUnit = (view.engine?.units ?? []).find((unit) =>
+    (bossUid && Number(unit.uid) === bossUid)
+      || (bossCardId && Number(unit.cardId) === bossCardId && unit.team === 'enemy'));
+  if (bossUnit) {
+    bossUnit.name = bossName;
+    bossUnit.isBoss = true;
+    bossUnit.pvpBoss = true;
+  }
+
   document.body.classList.add('pvp-battle-active', 'boss-coop-active');
   audio.playBgm('boss', { fade: true });
 }
@@ -140,6 +153,7 @@ export function installBossCoopBridgeFinal() {
   window.__verifyBossCoopBridgeFinal = () => {
     const wrap = document.querySelector('.coop-boss-battle .battle-game-wrap');
     const battle = window.__bossCoopFixtureBattle ?? window.__pvpFixtureBattle;
+    const bossUnit = battle?.engine?.units?.find((unit) => unit.isBoss || unit.pvpBoss);
     return {
       enabled: true,
       active: Boolean(wrap),
@@ -148,6 +162,7 @@ export function installBossCoopBridgeFinal() {
       difficulty: wrap?.dataset.bossDifficulty ?? null,
       title: document.querySelector('.coop-boss-battle .immersive-stage')?.textContent ?? null,
       authority: Boolean(battle?.__pvpAuthorityActive),
+      unitName: bossUnit?.name ?? null,
     };
   };
 }
