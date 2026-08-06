@@ -12,9 +12,17 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
 
   const coordinateAudit = await page.evaluate(() => {
     const field = document.querySelector('.pvp-wilderness-battle .battlefield-wrap');
+    const overlay = document.querySelector('.pvp-wilderness-battle #place-grid-overlay');
+    // 平时未选卡时放置层为 display:none；测试时临时显示，测量实际进入放置状态后的坐标。
+    overlay?.classList.remove('hidden');
+    overlay?.classList.add('placement-active');
+    overlay?.setAttribute('aria-hidden', 'false');
     const firstCell = document.querySelector('.pvp-wilderness-battle .place-grid-cell[data-lane="0"][data-col="0"]');
+    const lastCell = document.querySelector('.pvp-wilderness-battle .place-grid-cell[data-lane="4"][data-col="11"]');
     const fieldRect = field?.getBoundingClientRect();
+    const overlayRect = overlay?.getBoundingClientRect();
     const cellRect = firstCell?.getBoundingClientRect();
+    const lastRect = lastCell?.getBoundingClientRect();
     return {
       verifier: window.__verifyPvpRound2VisualFix?.(),
       field: fieldRect ? {
@@ -23,11 +31,23 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
         width: fieldRect.width,
         height: fieldRect.height,
       } : null,
+      overlay: overlayRect ? {
+        left: overlayRect.left,
+        top: overlayRect.top,
+        width: overlayRect.width,
+        height: overlayRect.height,
+      } : null,
       firstCell: cellRect ? {
         left: cellRect.left,
         top: cellRect.top,
         width: cellRect.width,
         height: cellRect.height,
+      } : null,
+      lastCell: lastRect ? {
+        left: lastRect.left,
+        top: lastRect.top,
+        right: lastRect.right,
+        bottom: lastRect.bottom,
       } : null,
     };
   });
@@ -37,14 +57,24 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
   expect(coordinateAudit.verifier?.simultaneousFullScreen).toBeTruthy();
   expect(coordinateAudit.verifier?.fullScreenRevealMask).toBeFalsy();
   expect(coordinateAudit.field).not.toBeNull();
+  expect(coordinateAudit.overlay).not.toBeNull();
   expect(coordinateAudit.firstCell).not.toBeNull();
+  expect(coordinateAudit.lastCell).not.toBeNull();
   // 1600×900 contain 到 1248×832 后，FIELD_TOP=105 不再被 PVP inset:0 抹掉。
   expect(coordinateAudit.field.top).toBeGreaterThan(100);
   expect(coordinateAudit.field.top).toBeLessThan(130);
   expect(coordinateAudit.field.left).toBeGreaterThan(250);
-  expect(coordinateAudit.firstCell.top - coordinateAudit.field.top).toBeGreaterThan(75);
-  expect(coordinateAudit.firstCell.top - coordinateAudit.field.top).toBeLessThan(100);
-  expect(coordinateAudit.firstCell.left).toBeGreaterThanOrEqual(coordinateAudit.field.left - 1);
+  // 棋盘必须从 BattleConfig 的 FIELD 内 y=81 开始，而不是贴到 FIELD 顶部。
+  expect(coordinateAudit.overlay.top - coordinateAudit.field.top).toBeGreaterThan(75);
+  expect(coordinateAudit.overlay.top - coordinateAudit.field.top).toBeLessThan(100);
+  expect(Math.abs(coordinateAudit.firstCell.top - coordinateAudit.overlay.top)).toBeLessThan(2);
+  expect(Math.abs(coordinateAudit.firstCell.left - coordinateAudit.overlay.left)).toBeLessThan(2);
+  expect(coordinateAudit.lastCell.right).toBeLessThanOrEqual(
+    coordinateAudit.field.left + coordinateAudit.field.width + 2,
+  );
+  expect(coordinateAudit.lastCell.bottom).toBeLessThanOrEqual(
+    coordinateAudit.field.top + coordinateAudit.field.height + 2,
+  );
 
   const floatAudit = await page.evaluate(async () => {
     const battle = window.__pvpFixtureBattle;
