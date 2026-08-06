@@ -55,6 +55,9 @@ jobs:
       - name: Verify PVP round-two gameplay
         run: npm run verify:pvp-round2
 
+      - name: Verify PVP round-three placement and pacing
+        run: npm run verify:pvp-round3
+
       - name: Verify cooperative BOSS authority
         run: npm run verify:coop-boss
 
