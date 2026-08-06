@@ -68,7 +68,7 @@ battle.tick(1.05);
 assert.ok(blueTarget.slowedUntil > battle.engine.time, '冰精灵3×3范围应持续减速敌方单位');
 
 const snapshot = battle.snapshot();
-const wallData = snapshot.units.find((unit) => unit.pvpNeutral && unit.cardId === 1000);
+const wallData = snapshot.units.find((unit) => unit.neutral && unit.cardId === 1000);
 const spiritData = snapshot.units.find((unit) => unit.neutralSpirit && unit.cardId === 1005);
 assert.equal(wallData?.maxHp, 220, '权威快照应发送220墙血量');
 assert.equal(spiritData?.maxHp, 220, '权威快照应发送220精灵血量');
