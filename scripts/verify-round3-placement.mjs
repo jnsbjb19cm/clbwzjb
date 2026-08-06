@@ -18,7 +18,14 @@ function addEnemyAt(engine, lane, col) {
   return enemy;
 }
 
+function grantResources(battle, userId) {
+  const resource = battle.resourcesOf(userId);
+  resource.sun = 100;
+  resource.food = 100;
+}
+
 const battle = new PvpBattle({ roomId: 301, teamBlue: blue, teamRed: red, db });
+grantResources(battle, 1);
 addEnemyAt(battle.engine, 0, 0);
 
 // 敌方单位不影响放置；己方移动与固定单位允许同格。
@@ -43,6 +50,7 @@ assert.throws(
 );
 
 const redBattle = new PvpBattle({ roomId: 302, teamBlue: blue, teamRed: red, db });
+grantResources(redBattle, 2);
 assert.throws(
   () => redBattle.deploy(2, { cardId: 3, lane: 1, col: 8 }),
   /靠基地3列/,
@@ -58,6 +66,7 @@ const boss = new CoopBossBattle({
   bossId: 'boss_dot',
   difficulty: '简单',
 });
+grantResources(boss, 3);
 addEnemyAt(boss.engine, 4, 1);
 boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
 boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
