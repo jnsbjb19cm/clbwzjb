@@ -71,6 +71,7 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const battle = entry.battle;
   const engine = battle.engine;
   const basic = battle.snapshot();
+  const decoratedUnits = new Map((basic.units ?? []).map((unit) => [Number(unit.uid), unit]));
   const team = battle.teamOf(userId);
   const resources = battle.publicResources(userId);
   const skill = battle.publicSkillState(userId);
@@ -92,7 +93,12 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
       blue: Math.round(engine.heroMaxHp),
       red: Math.round(engine.enemyHeroMaxHp),
     },
-    units: engine.units.filter((unit) => unit.alive).map((unit) => unitSnapshot(battle, unit)),
+    units: engine.units
+      .filter((unit) => unit.alive)
+      .map((unit) => ({
+        ...(decoratedUnits.get(Number(unit.uid)) ?? {}),
+        ...unitSnapshot(battle, unit),
+      })),
     projectiles: engine.projectiles.filter((projectile) => !projectile.done).map(projectileSnapshot),
   };
 }
