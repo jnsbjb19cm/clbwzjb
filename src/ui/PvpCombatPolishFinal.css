@@ -17,12 +17,12 @@ body.pvp-battle-active .pvp-authority-column {
 }
 
 body.pvp-battle-active .pvp-authority-column.left {
-  left: -0.35vw !important;
+  left: 0 !important;
   right: auto !important;
 }
 
 body.pvp-battle-active .pvp-authority-column.right {
-  right: -0.35vw !important;
+  right: 0 !important;
   left: auto !important;
 }
 
