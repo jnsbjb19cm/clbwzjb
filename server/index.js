@@ -12,6 +12,7 @@ import { installPvpGameplayFinal } from './battle/PvpGameplayInstall.js';
 import { installPvpCombatPolishFinal } from './battle/PvpCombatPolishFinal.js';
 import { installPvpSpecialSymmetryFinal } from './battle/PvpSpecialSymmetryFinal.js';
 import { installPvpBaseDamageSymmetryFinal } from './battle/PvpBaseDamageSymmetryFinal.js';
+import { installPvpRound2Gameplay } from './battle/PvpRound2Gameplay.js';
 import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
 import { registerPvpAuthorityHandlers } from './socket/registerPvpAuthorityHandlers.js';
 
@@ -19,6 +20,7 @@ installPvpGameplayFinal();
 installPvpCombatPolishFinal();
 installPvpSpecialSymmetryFinal();
 installPvpBaseDamageSymmetryFinal();
+installPvpRound2Gameplay();
 
 const app = express();
 app.disable('x-powered-by');
