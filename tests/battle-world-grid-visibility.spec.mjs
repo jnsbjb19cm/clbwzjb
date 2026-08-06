@@ -27,6 +27,35 @@ test('grid stays hidden until a card is selected and hides again after cancel', 
   await expect(overlay).toBeHidden();
 });
 
+test('only target-selection skills show the grid', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const overlay = page.locator('.pvp-wilderness-battle #place-grid-overlay');
+  await expect(overlay).toBeHidden();
+
+  // 503 为全屏冻结：立即向服务器释放，不进入选格状态。
+  await page.evaluate(() => window.__pvpFixtureBattle.tryCastSkillBySlot(0));
+  await page.waitForTimeout(80);
+  await expect(overlay).toBeHidden();
+
+  // 500 为3×3目标技能：只有此时才显示选区格子。
+  await page.evaluate(() => {
+    const view = window.__pvpFixtureBattle;
+    view.engine.skillLoadout[0] = 500;
+    view.engine.heroMp = view.engine.heroMpMax;
+    view.engine.skills.cooldowns[500] = 0;
+    view.tryCastSkillBySlot(0);
+  });
+  await expect(overlay).toBeVisible();
+  await expect(overlay.locator('.skill-target-ok')).toHaveCount(60);
+
+  await page.keyboard.press('Escape');
+  await expect(overlay).toBeHidden();
+});
+
 test('mouse cell, card hover and drag ghost use the same real DOM cell center', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
@@ -85,7 +114,7 @@ test('mouse cell, card hover and drag ghost use the same real DOM cell center', 
   expect(ghostDistance).toBeLessThan(2);
 });
 
-test('damage and healing create visible card feedback effects at the affected unit', async ({ page }) => {
+test('damage and healing create timed card feedback at the affected unit', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -105,4 +134,7 @@ test('damage and healing create visible card feedback effects at the affected un
   expect(result?.count).toBeGreaterThanOrEqual(2);
 
   await page.screenshot({ path: 'test-results/battle-card-feedback.png', fullPage: true });
+  await page.waitForTimeout(850);
+  const expired = await page.evaluate(() => window.__verifyBattleCardFeedbackFinal?.());
+  expect(expired?.count).toBe(0);
 });
