@@ -8,8 +8,11 @@ import './database.js';
 import { authRouter } from './routes/auth.js';
 import { playerRouter } from './routes/player.js';
 import { getPvpCardDb } from './battle/PvpCardDb.js';
+import { installPvpCombatPolishFinal } from './battle/PvpCombatPolishFinal.js';
 import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
 import { registerPvpAuthorityHandlers } from './socket/registerPvpAuthorityHandlers.js';
+
+installPvpCombatPolishFinal();
 
 const app = express();
 app.disable('x-powered-by');
