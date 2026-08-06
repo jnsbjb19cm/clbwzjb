@@ -121,8 +121,10 @@ test('PVP battle keeps authority smooth, restores original placement and matches
   expect(pillarAudit.right).not.toBeNull();
   expect(pillarAudit.left.left).toBeLessThanOrEqual(1);
   expect(Math.abs(pillarAudit.right.right - 1600)).toBeLessThanOrEqual(3);
-  expect(pillarAudit.left.width).toBeGreaterThan(200);
-  expect(pillarAudit.right.width).toBeGreaterThan(200);
+  expect(pillarAudit.left.width).toBeGreaterThan(160);
+  expect(pillarAudit.left.width).toBeLessThan(200);
+  expect(pillarAudit.right.width).toBeGreaterThan(160);
+  expect(pillarAudit.right.width).toBeLessThan(200);
   expect(pillarAudit.left.height).toBeGreaterThanOrEqual(898);
   expect(pillarAudit.columnZ).toBeGreaterThan(pillarAudit.canvasZ);
 
