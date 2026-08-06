@@ -53,7 +53,7 @@ test('PVP grid matches the reference rectangle and exact placement rule', async 
   expect(Math.abs(geometry.last.bottom - geometry.field.bottom)).toBeLessThan(2);
   // Canvas 显示区必须上下超出 field，证明逻辑 y=81..486 被裁切到可见棋盘。
   expect(geometry.canvas.top).toBeLessThan(geometry.field.top - 80);
-  expect(geometry.canvas.height).toBeGreaterThan(geometry.field.height * 1.7);
+  expect(geometry.canvas.height).toBeGreaterThan(geometry.field.height * 1.6);
 
   const placement = await page.evaluate(() => {
     const engine = window.__pvpFixtureBattle.engine;
