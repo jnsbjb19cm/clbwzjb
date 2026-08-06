@@ -97,24 +97,23 @@ function ensureEventState(battle) {
 
 function pushSkillVisualEvent(battle, userId, castResult) {
   ensureEventState(battle);
-  const effectKind = battle.db?.getById?.(castResult.skillId)
-    ? castResult.effectKind
-    : null;
-  battle.__pvpVisualEvents.push({
+  const event = {
     id: ++battle.__pvpVisualEventSeq,
     kind: 'skill',
     userId: Number(userId),
     team: castResult.team,
     skillId: Number(castResult.skillId),
-    effectKind,
+    effectKind: castResult.effectKind ?? null,
     target: castResult.target ? { ...castResult.target } : null,
     startedAt: round2(battle.engine.time),
     duration: round2(getSkillAnimationDuration(castResult.skillId, 0.9)),
     direction: castResult.team === 'red' ? -1 : 1,
-  });
+  };
+  battle.__pvpVisualEvents.push(event);
   if (battle.__pvpVisualEvents.length > 48) {
     battle.__pvpVisualEvents.splice(0, battle.__pvpVisualEvents.length - 48);
   }
+  return event;
 }
 
 function decorateSnapshot(battle, snapshot) {
@@ -296,7 +295,13 @@ export function installPvpCombatPolishFinal() {
     const result = previousCastSkill.call(this, userId, payload);
     const pending = this.skillStateOf(userId).pending.at(-1);
     result.effectKind = pending?.effect?.kind ?? null;
-    pushSkillVisualEvent(this, userId, result);
+    const event = pushSkillVisualEvent(this, userId, result);
+    Object.assign(result, {
+      id: event.id,
+      startedAt: event.startedAt,
+      duration: event.duration,
+      direction: event.direction,
+    });
     return result;
   };
 }
