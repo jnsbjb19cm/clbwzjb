@@ -19,14 +19,34 @@ const PROFILES = Object.freeze({
   normal: { stroke: '#fff0a0', glow: '255,232,126' },
 });
 
+// 原始卡牌数据并不是所有特殊攻击都带有可直接推导的 trait 字段，
+// 对标志性单位做显式归类，避免火龙/蘑菇仙人/黑暗精灵仍显示普通攻击光。
+const SIGNATURE_PROFILES = new Map([
+  [56, 'fire'],       // 火龙：火焰前方范围攻击
+  [58, 'area'],       // 蘑菇仙人：全场法阵攻击
+  [46, 'lightning'],  // 黑暗精灵：同行最远目标雷击
+  [77, 'ice'],        // 极寒大法师
+  [84, 'ice'],        // 冰霜射手
+  [90, 'fire'],       // 火图腾
+  [63, 'poison'],     // 毒系单位
+  [75, 'poison'],
+  [97, 'drain'],      // 嗜血/吸血系
+  [98, 'drain'],
+  [107, 'drain'],
+]);
+
 function finite(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
 }
 
 function resolveProfile(cardId) {
-  const traits = getCardTraits(cardId);
-  const pattern = getAttackPattern(cardId);
+  const id = Number(cardId) || 0;
+  const signature = SIGNATURE_PROFILES.get(id);
+  if (signature) return signature;
+
+  const traits = getCardTraits(id);
+  const pattern = getAttackPattern(id);
   if (traits.burnDps || traits.burnMelee) return 'fire';
   if (traits.freezeChance || traits.freezeMeleeSec || traits.slowSec) return 'ice';
   if (traits.poisonChance || traits.poisonDps) return 'poison';
@@ -135,10 +155,10 @@ export function installBattleCardTraitFxFinal() {
   window.__resolveBattleCardTraitFxProfile = resolveProfile;
   window.__verifyBattleCardTraitFxFinal = () => ({
     enabled: true,
-    fire: resolveProfile(90),
+    fire: resolveProfile(56),
     ice: resolveProfile(77),
     poison: resolveProfile(63),
-    lightning: resolveProfile(70),
+    lightning: resolveProfile(46),
     drain: resolveProfile(97),
     area: resolveProfile(58),
   });
