@@ -1,0 +1,181 @@
+/*
+ * 第三轮实图标定：参考图的 12×5 棋盘位于视口 x≈9.2%..87.2%、y≈23.3%..84.6%。
+ * Canvas 保留 BattleConfig 的 978×702 逻辑坐标，再把其中 y=81..486 的棋盘段
+ * 裁切拉伸到同一可见矩形。这样单位、子弹、技能、跳字、点击和 DOM 格子共用一套坐标。
+ */
+body.pvp-battle-active,
+body.pvp-battle-active .battle-page,
+body.pvp-battle-active .battle-game-wrap,
+body.pvp-battle-active .game-container {
+  overflow: hidden !important;
+}
+
+body.pvp-battle-active .battle-page,
+body.pvp-battle-active .battle-game-wrap,
+body.pvp-battle-active .game-container {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  min-width: 100vw !important;
+  min-height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  transform: none !important;
+}
+
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 {
+  position: fixed !important;
+  inset: auto !important;
+  left: 9.2vw !important;
+  top: 23.3vh !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 78vw !important;
+  height: 61.3vh !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  overflow: visible !important;
+  border-radius: 0 !important;
+  transform: none !important;
+  z-index: 18 !important;
+}
+
+/*
+ * 逻辑棋盘 y=81..486：
+ * top = -81/(486-81) = -20%；height = 702/(486-81) = 173.333%。
+ * 横向逻辑棋盘约 977/978，铺满参考图可见宽度。
+ */
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-canvas.battle-unit-health-layer {
+  position: absolute !important;
+  inset: auto !important;
+  left: -0.0512% !important;
+  top: -20% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: 100.1024% !important;
+  height: 173.3334% !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: none !important;
+  transform-origin: 0 0 !important;
+  pointer-events: auto !important;
+  z-index: 25 !important;
+}
+
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer,
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-obstacle-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  left: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(5, minmax(0, 1fr)) !important;
+  gap: clamp(1px, 0.16vw, 3px) !important;
+  transform: none !important;
+  transform-origin: 0 0 !important;
+}
+
+/* 原版战场平时也能看见阵营棋盘；选卡时只叠加可用/悬停状态。 */
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer,
+body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer.hidden {
+  display: grid !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  z-index: 24 !important;
+  pointer-events: none !important;
+}
+
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  border: clamp(2px, 0.18vw, 4px) solid rgba(245, 168, 37, 0.98) !important;
+  border-radius: clamp(8px, 0.72vw, 13px) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 235, 158, 0.18),
+    inset 0 0 18px rgba(255, 255, 255, 0.06) !important;
+  transition: background 90ms linear, box-shadow 90ms linear, border-color 90ms linear !important;
+}
+
+/* 左五列保持参考图的冰蓝色；敌人进入格子也不会改变我方放置颜色。 */
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-ok,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-forbidden,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-ally.place-occupied {
+  background:
+    linear-gradient(180deg, rgba(105, 202, 244, 0.28), rgba(48, 157, 218, 0.18)) !important;
+}
+
+/* 中间两列只保留金边，让真实中立墙完整显示。 */
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle.place-forbidden,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle.place-occupied {
+  background: rgba(255, 255, 255, 0.025) !important;
+}
+
+/* 右五列固定为参考图红色阵营区域。 */
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-ok,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-forbidden,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy.place-occupied {
+  background:
+    radial-gradient(circle at 50% 48%, rgba(255, 156, 151, 0.64), rgba(212, 75, 78, 0.48) 72%) !important;
+}
+
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-hover,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.skill-target-hover {
+  border-color: #fff0a0 !important;
+  background:
+    linear-gradient(180deg, rgba(109, 224, 255, 0.82), rgba(32, 162, 232, 0.72)) !important;
+  box-shadow:
+    inset 0 0 0 2px rgba(235, 254, 255, 0.48),
+    inset 0 0 20px rgba(255, 255, 255, 0.36),
+    0 0 11px rgba(53, 205, 255, 0.66) !important;
+}
+
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell::before,
+body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell::after {
+  content: none !important;
+  display: none !important;
+}
+
+/* 柱子按参考图缩窄；不同场景资源由 PvpRound3ReferenceFinal.js 设置。 */
+body.pvp-battle-active .pvp-authority-column {
+  width: clamp(132px, 11.2vw, 205px) !important;
+  min-width: clamp(132px, 11.2vw, 205px) !important;
+  max-width: clamp(132px, 11.2vw, 205px) !important;
+  height: 100vh !important;
+  background-size: 100% 100% !important;
+  z-index: 34 !important;
+}
+
+body.pvp-battle-active [data-round3-scene='boss-gravo'] .pvp-authority-column.right {
+  transform: scaleX(-1) !important;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 {
+    left: 9.2vw !important;
+    top: 23.3vh !important;
+    width: 78vw !important;
+    height: 61.3vh !important;
+  }
+
+  body.pvp-battle-active .pvp-authority-column {
+    width: clamp(96px, 11.2vw, 132px) !important;
+    min-width: clamp(96px, 11.2vw, 132px) !important;
+    max-width: clamp(96px, 11.2vw, 132px) !important;
+  }
+}
