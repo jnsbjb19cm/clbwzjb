@@ -29,6 +29,7 @@
     "verify:pvp-authority": "node scripts/verify-pvp-authority.mjs",
     "verify:pvp-combat-polish": "node scripts/verify-pvp-combat-polish.mjs",
     "verify:pvp-round2": "node scripts/verify-pvp-round2.mjs",
+    "verify:pvp-round3": "node scripts/verify-round3-placement.mjs",
     "verify:coop-boss": "node scripts/verify-coop-boss.mjs",
     "verify:battlefield-runtime": "node scripts/verify-battlefield-runtime.mjs",
     "build:sprites": "npm run sync:atlas && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
