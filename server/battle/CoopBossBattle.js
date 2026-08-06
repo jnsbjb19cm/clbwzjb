@@ -1,0 +1,517 @@
+// 先建立无头浏览器环境，再动态载入客户端共用战斗引擎。
+import './PvpBattle.js';
+
+const { BattleEngine } = await import('../../src/battle/BattleEngine.js');
+const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
+const {
+  MAX_RESOURCE,
+  RESOURCE_REGEN,
+  RESOURCE_REGEN_INTERVAL,
+  RESOURCE_START,
+  usesFoodCost,
+} = await import('../../src/battle/BattleConfig.js');
+const {
+  DEFAULT_SKILL_LOADOUT,
+  HERO_MP_MAX,
+  HERO_MP_REGEN,
+  HERO_MP_REGEN_INTERVAL,
+  HERO_MP_START,
+  SKILL_SLOT_COUNT,
+  getSkillCooldownSec,
+  getSkillEffect,
+  getSkillMpCost,
+  isActiveSkillCard,
+} = await import('../../src/core/SkillRegistry.js');
+const { getSkillAnimationDuration } = await import('../../src/battle/SkillAnimationConfig.js');
+const { BOSS_DIFFICULTY_MULT, getBossById } = await import('../../src/data/bossList.js');
+
+const PLAYER_BASE_HP = 3000;
+const BLUE_STATIC_COLS = new Set([0, 1, 2, 3, 4]);
+const BLUE_MOVABLE_COLS = new Set([0, 1, 2]);
+const HIDDEN_ENEMY_BASE_HP = 999_999_999;
+const BOSS_SPECIAL_SKILL = {
+  boss_dot: 539,
+  boss_gravo: 527,
+  boss_fire: 537,
+  boss_forest: 527,
+  boss_ice: 503,
+};
+
+function round2(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+function normalizeInstance(payload = {}) {
+  const craftQuality = Math.max(1, Math.min(5, Math.round(Number(payload.craftQuality) || 1)));
+  const strengthLv = Math.max(0, Math.min(6, Math.round(Number(payload.strengthLv ?? payload.star) || 0)));
+  return { craftQuality, strengthLv, star: strengthLv };
+}
+
+function normalizeSkillLoadout(db, value) {
+  const source = Array.isArray(value) ? value : DEFAULT_SKILL_LOADOUT;
+  return Array.from({ length: SKILL_SLOT_COUNT }, (_, index) => {
+    const id = Number(source[index]);
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const card = db.getById(id);
+    return card && isActiveSkillCard(card) && getSkillEffect(id) ? id : null;
+  });
+}
+
+function normalizeTarget(effect, target) {
+  if (!effect?.needsTarget) return null;
+  const lane = Math.floor(Number(target?.lane));
+  const col = Math.floor(Number(target?.col));
+  if (lane < 0 || lane > 4 || col < 0 || col > 11) throw new Error('技能目标位置无效');
+  return { lane, col };
+}
+
+function animState(engine, unit) {
+  const now = engine.time;
+  if (unit.stunnedUntil && now < unit.stunnedUntil) return 'stun';
+  if (unit.frozenUntil && now < unit.frozenUntil) return 'frozen';
+  if (unit._forcedAnimState && now < Number(unit._forcedAnimUntil || 0)) return unit._forcedAnimState;
+  if (unit._burrowTargetCol != null) return 'underMoving';
+  if (unit.attackingBase || (unit._attackAnimUntil && now < unit._attackAnimUntil)) return 'attacking';
+  if (unit._jumpUntil && now < unit._jumpUntil) return 'jump';
+  if (unit.isFlying?.()) return 'flying';
+  if (unit.isMovable?.() && Math.abs(Number(unit.col) - Number(unit._prevRenderX ?? unit.col)) > 0.00001) {
+    return 'moving';
+  }
+  return 'default';
+}
+
+export class CoopBossBattle {
+  constructor({ roomId, members, db, bossId, difficulty }) {
+    this.mode = 'boss';
+    this.roomId = Number(roomId);
+    this.db = db;
+    this.members = members.map((member) => ({
+      userId: Number(member.userId),
+      nickname: member.nickname || '玩家',
+      team: 'blue',
+    }));
+    this.teamBlue = this.members;
+    this.teamRed = [];
+    this.bossInfo = getBossById(bossId);
+    if (!this.bossInfo) throw new Error('BOSS数据不存在');
+    this.difficulty = String(difficulty || this.bossInfo.difficulty || '简单');
+    this.difficultyMult = Number(BOSS_DIFFICULTY_MULT[this.difficulty]) || 1;
+
+    this.engine = new BattleEngine(db, 1, [], null, {
+      trainingMode: false,
+      pvp: false,
+    });
+    this.engine.pvp = false;
+    this.engine.coopBoss = true;
+    this.engine.stage = {
+      stage_id: 1,
+      stage_name: `${this.bossInfo.name}：${this.difficulty}`,
+      enemy_name: this.bossInfo.name,
+      enemy_res: Number(this.bossInfo.cardId),
+      hp: PLAYER_BASE_HP,
+    };
+    this.engine.wave.queue = [];
+    this.engine.wave.done = true;
+    this.engine.wave.totalWaves = 1;
+    this.engine.totalWaves = 1;
+    this.engine.waveNumber = 1;
+    this.engine.heroMaxHp = PLAYER_BASE_HP;
+    this.engine.heroHp = PLAYER_BASE_HP;
+    this.engine.enemyHeroMaxHp = HIDDEN_ENEMY_BASE_HP;
+    this.engine.enemyHeroHp = HIDDEN_ENEMY_BASE_HP;
+    this.engine.units = [];
+    this.engine.projectiles = [];
+    this.engine.floats = [];
+    this.engine.status = 'playing';
+
+    this.resources = new Map();
+    this.skillStates = new Map();
+    for (const member of this.members) {
+      this.resources.set(member.userId, { sun: RESOURCE_START, food: RESOURCE_START });
+      this.skillStates.set(member.userId, {
+        loadout: normalizeSkillLoadout(db, DEFAULT_SKILL_LOADOUT),
+        mp: HERO_MP_START,
+        maxMp: HERO_MP_MAX,
+        mpTimer: 0,
+        cooldowns: {},
+        pending: [],
+      });
+    }
+
+    this.uidSeq = 200000;
+    this.resourceTimer = 0;
+    this.status = 'playing';
+    this.winner = null;
+    this.visualEvents = [];
+    this.visualEventSeq = 0;
+    this.bossSpecialTimer = 0;
+    this.bossSpecialCount = 0;
+    this.spawnBoss();
+  }
+
+  spawnBoss() {
+    const card = this.db.getById(Number(this.bossInfo.cardId));
+    if (!card) throw new Error(`BOSS卡牌${this.bossInfo.cardId}不存在`);
+    const unit = new BattleUnit({ card, lane: 2, col: 10, team: 'enemy' });
+    unit.uid = ++this.uidSeq;
+    unit.isBoss = true;
+    unit.pvpBoss = true;
+    unit.maxHp = Math.max(1, round2(Number(this.bossInfo.hp) * this.difficultyMult));
+    unit.baseMaxHp = unit.maxHp;
+    unit.hp = unit.maxHp;
+    unit.atk = Math.max(1, round2(Number(this.bossInfo.atk) * this.difficultyMult));
+    unit.atkTimer = Math.max(0.5, Number(this.bossInfo.cd) || 10);
+    this.bossUnit = unit;
+    this.engine.units.push(unit);
+    this.engine.initUnitSpawnFade?.(unit);
+    this.syncBossHud();
+  }
+
+  syncBossHud() {
+    const boss = this.bossUnit;
+    this.engine.enemyHeroMaxHp = boss?.maxHp ?? 1;
+    this.engine.enemyHeroHp = boss?.alive ? Math.max(0, boss.hp) : 0;
+  }
+
+  teamOf(userId) {
+    return this.members.some((member) => member.userId === Number(userId)) ? 'blue' : null;
+  }
+
+  resourcesOf(userId) {
+    const id = Number(userId);
+    if (!this.resources.has(id)) this.resources.set(id, { sun: RESOURCE_START, food: RESOURCE_START });
+    return this.resources.get(id);
+  }
+
+  publicResources(userId) {
+    const resource = this.resourcesOf(userId);
+    return { sun: round2(resource.sun), food: round2(resource.food) };
+  }
+
+  skillStateOf(userId) {
+    const id = Number(userId);
+    if (!this.skillStates.has(id)) {
+      this.skillStates.set(id, {
+        loadout: normalizeSkillLoadout(this.db, DEFAULT_SKILL_LOADOUT),
+        mp: HERO_MP_START,
+        maxMp: HERO_MP_MAX,
+        mpTimer: 0,
+        cooldowns: {},
+        pending: [],
+      });
+    }
+    return this.skillStates.get(id);
+  }
+
+  setSkillLoadout(userId, loadout, maxMp = HERO_MP_MAX) {
+    if (!this.teamOf(userId)) throw new Error('你不是本房间玩家');
+    const state = this.skillStateOf(userId);
+    state.loadout = normalizeSkillLoadout(this.db, loadout);
+    state.maxMp = Math.max(HERO_MP_MAX, Math.min(500, Math.round(Number(maxMp) || HERO_MP_MAX)));
+    state.mp = Math.min(state.maxMp, state.mp);
+    return this.publicSkillState(userId);
+  }
+
+  publicSkillState(userId) {
+    const state = this.skillStateOf(userId);
+    const cooldowns = {};
+    for (const skillId of state.loadout.filter(Boolean)) {
+      cooldowns[skillId] = round2(state.cooldowns[skillId] ?? 0);
+    }
+    return {
+      loadout: [...state.loadout],
+      mp: round2(state.mp),
+      maxMp: round2(state.maxMp),
+      cooldowns,
+    };
+  }
+
+  deployCost(card) {
+    const amount = Math.max(0, Number(card.cost) || 0);
+    return usesFoodCost(card) ? { sun: 0, food: amount } : { sun: amount, food: 0 };
+  }
+
+  deploy(userId, payload = {}) {
+    if (this.status !== 'playing') throw new Error('战斗已结束');
+    if (!this.teamOf(userId)) throw new Error('你不是本房间玩家');
+    const lane = Math.floor(Number(payload.lane));
+    const col = Math.floor(Number(payload.col));
+    if (lane < 0 || lane > 4 || col < 0 || col > 11) throw new Error('放置位置无效');
+
+    const card = this.db.getById(Number(payload.cardId));
+    if (!card || card.isActiveSkill?.() || Number(card.type) === 4) {
+      throw new Error('卡牌不存在或不能直接部署');
+    }
+    const movable = Number(card.moveSpeed) > 0;
+    if (!(movable ? BLUE_MOVABLE_COLS : BLUE_STATIC_COLS).has(col)) {
+      throw new Error(movable ? '可移动卡牌只能放在己方靠基地3列' : '不可移动卡牌只能放在己方5列');
+    }
+
+    const occupants = this.engine.getUnitsAt(lane, col).filter((unit) => unit.alive);
+    if (occupants.some((unit) => unit.team !== 'player')) throw new Error('该格被敌方单位占用');
+    if (movable && occupants.some((unit) => unit.isMovable?.())) throw new Error('该格已有可移动单位');
+    if (!movable && occupants.length > 0) throw new Error('该格已有单位，不可移动卡牌不能叠放');
+
+    const resource = this.resourcesOf(userId);
+    const cost = this.deployCost(card);
+    if (resource.sun < cost.sun || resource.food < cost.food) {
+      const name = cost.food > 0 ? '食物' : '阳光';
+      const amount = cost.food > 0 ? cost.food : cost.sun;
+      throw new Error(`${name}不足（需要 ${amount}）`);
+    }
+    resource.sun -= cost.sun;
+    resource.food -= cost.food;
+
+    const unit = new BattleUnit({ card, lane, col, team: 'player', instance: normalizeInstance(payload) });
+    unit.uid = ++this.uidSeq;
+    unit.pvpOwnerUserId = Number(userId);
+    this.engine.initUnitSpawnFade?.(unit);
+    this.engine.units.push(unit);
+    this.engine.pushDeployEffect?.(lane, col, unit.craftQuality);
+    return { unit: this.publicUnit(unit), resources: this.publicResources(userId) };
+  }
+
+  castSkill(userId, payload = {}) {
+    if (this.status !== 'playing') throw new Error('战斗已结束');
+    if (!this.teamOf(userId)) throw new Error('你不是本房间玩家');
+    const skillId = Number(payload.skillId);
+    const state = this.skillStateOf(userId);
+    if (!state.loadout.includes(skillId)) throw new Error('该技能未装备');
+    const card = this.db.getById(skillId);
+    const effect = getSkillEffect(skillId);
+    if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
+    const target = normalizeTarget(effect, payload.target);
+    const mpCost = getSkillMpCost(card);
+    if (state.mp < mpCost) throw new Error(`MP不足（需要 ${mpCost}）`);
+    const cooldown = Number(state.cooldowns[skillId]) || 0;
+    if (cooldown > 0) throw new Error(`技能冷却中（${Math.ceil(cooldown)}秒）`);
+
+    state.mp -= mpCost;
+    state.cooldowns[skillId] = getSkillCooldownSec(card);
+    const duration = getSkillAnimationDuration(skillId, 0.9);
+    const applyAt = this.engine.time + duration * 0.42;
+    state.pending.push({ userId: Number(userId), skillId, card, effect, target, applyAt });
+    const event = this.pushVisualEvent({
+      kind: 'skill',
+      userId: Number(userId),
+      team: 'blue',
+      skillId,
+      effectKind: effect.kind,
+      target,
+      duration,
+    });
+    return {
+      ...event,
+      applyAt: round2(applyAt),
+      skill: this.publicSkillState(userId),
+    };
+  }
+
+  pushVisualEvent({ kind, userId = null, team, skillId, effectKind, target = null, duration = 0.9 }) {
+    const event = {
+      id: ++this.visualEventSeq,
+      kind,
+      userId,
+      team,
+      skillId: Number(skillId),
+      effectKind,
+      target: target ? { ...target } : null,
+      startedAt: round2(this.engine.time),
+      duration: round2(duration),
+      direction: team === 'red' ? -1 : 1,
+    };
+    this.visualEvents.push(event);
+    if (this.visualEvents.length > 64) this.visualEvents.splice(0, this.visualEvents.length - 64);
+    return event;
+  }
+
+  applyPlayerSkill(cast) {
+    this.engine.skills.applyEffect(cast.skillId, cast.effect, cast.target, cast.card);
+  }
+
+  tickPlayerStates(dt) {
+    for (const state of this.skillStates.values()) {
+      state.mpTimer += dt;
+      while (state.mpTimer >= HERO_MP_REGEN_INTERVAL) {
+        state.mpTimer -= HERO_MP_REGEN_INTERVAL;
+        state.mp = Math.min(state.maxMp, state.mp + HERO_MP_REGEN);
+      }
+      for (const skillId of Object.keys(state.cooldowns)) {
+        state.cooldowns[skillId] = Math.max(0, state.cooldowns[skillId] - dt);
+      }
+      const waiting = [];
+      for (const cast of state.pending) {
+        if (this.engine.time + 1e-6 >= cast.applyAt) this.applyPlayerSkill(cast);
+        else waiting.push(cast);
+      }
+      state.pending = waiting;
+    }
+  }
+
+  tickResources(dt) {
+    this.resourceTimer += dt;
+    while (this.resourceTimer >= RESOURCE_REGEN_INTERVAL) {
+      this.resourceTimer -= RESOURCE_REGEN_INTERVAL;
+      for (const resource of this.resources.values()) {
+        resource.sun = Math.min(MAX_RESOURCE, resource.sun + RESOURCE_REGEN);
+        resource.food = Math.min(MAX_RESOURCE, resource.food + RESOURCE_REGEN);
+      }
+    }
+  }
+
+  castBossSpecial() {
+    const boss = this.bossUnit;
+    if (!boss?.alive) return;
+    const skillId = BOSS_SPECIAL_SKILL[this.bossInfo.id] ?? 527;
+    const duration = getSkillAnimationDuration(skillId, 0.9);
+    this.pushVisualEvent({
+      kind: 'boss-skill',
+      team: 'red',
+      skillId,
+      effectKind: getSkillEffect(skillId)?.kind ?? 'boss-skill',
+      duration,
+    });
+    this.bossSpecialCount += 1;
+
+    const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
+    if (this.bossInfo.id === 'boss_ice') {
+      for (const unit of players) {
+        unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + 3);
+        unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, this.engine.time + 6);
+      }
+      return;
+    }
+    if (this.bossInfo.id === 'boss_fire') {
+      for (const unit of players) {
+        const damage = unit.takeDamage(20 * this.difficultyMult, this.engine.time);
+        if (damage > 0) this.engine.spawnFloat(unit.lane, unit.col, -damage);
+        unit.dots ??= [];
+        unit.dots.push({ kind: 'burn', dps: 3 * this.difficultyMult, every: 1, until: this.engine.time + 6 });
+        if (!unit.alive) this.engine.onUnitDeath(unit);
+      }
+      return;
+    }
+    if (this.bossInfo.id === 'boss_dot') {
+      for (const unit of players) {
+        unit.dots ??= [];
+        unit.dots.push({ kind: 'curse', dps: 4 * this.difficultyMult, every: 1, until: this.engine.time + 8 });
+        unit.damageTakenBonus = Math.max(Number(unit.damageTakenBonus) || 0, 3);
+        unit.damageTakenBonusUntil = this.engine.time + 8;
+      }
+      if (this.bossSpecialCount % 3 === 0) {
+        const healed = boss.heal(70 * this.difficultyMult);
+        if (healed > 0) this.engine.spawnFloat(boss.lane, boss.col, healed);
+      }
+      return;
+    }
+
+    const damage = 15 * this.difficultyMult;
+    for (const unit of players) {
+      const dealt = unit.takeDamage(damage, this.engine.time);
+      if (dealt > 0) this.engine.spawnFloat(unit.lane, unit.col, -dealt);
+      if (!unit.alive) this.engine.onUnitDeath(unit);
+    }
+    if (this.bossInfo.id === 'boss_forest' && this.bossSpecialCount % 3 === 0) {
+      const healed = boss.heal(50 * this.difficultyMult);
+      if (healed > 0) this.engine.spawnFloat(boss.lane, boss.col, healed);
+    }
+  }
+
+  tick(dt) {
+    if (this.status !== 'playing') return;
+    const step = Math.max(0, Number(dt) || 0);
+    // 玩家攻击到地图外“敌方基地”的伤害不应绕过 BOSS；每步先放置不可破坏的隐藏基地。
+    this.engine.enemyHeroHp = HIDDEN_ENEMY_BASE_HP;
+    this.engine.enemyHeroMaxHp = HIDDEN_ENEMY_BASE_HP;
+    this.engine.status = 'playing';
+    this.engine.tick(step);
+    this.tickPlayerStates(step);
+    this.tickResources(step);
+
+    this.bossSpecialTimer += step;
+    const interval = Math.max(5, Number(this.bossInfo.cd) || 10);
+    if (this.bossSpecialTimer >= interval) {
+      this.bossSpecialTimer %= interval;
+      this.castBossSpecial();
+    }
+
+    if (!this.bossUnit?.alive || this.bossUnit.hp <= 0) {
+      this.status = 'finished';
+      this.winner = 'blue';
+      this.engine.status = 'win';
+    } else if (this.engine.heroHp <= 0) {
+      this.status = 'finished';
+      this.winner = 'red';
+      this.engine.status = 'lose';
+    } else {
+      this.status = 'playing';
+      this.engine.status = 'playing';
+    }
+    this.syncBossHud();
+  }
+
+  publicUnit(unit) {
+    const state = animState(this.engine, unit);
+    return {
+      uid: unit.uid,
+      cardId: unit.cardId,
+      res: unit.res,
+      team: unit.team,
+      lane: unit.lane,
+      col: unit.col,
+      hp: round2(unit.hp),
+      maxHp: round2(unit.maxHp),
+      atk: round2(unit.atk),
+      craftQuality: unit.craftQuality,
+      strengthLv: unit.strengthLv,
+      ownerUserId: unit.pvpOwnerUserId ?? null,
+      state,
+      animState: state,
+      animUntil: round2(Math.max(
+        Number(unit._attackAnimUntil) || 0,
+        Number(unit._jumpUntil) || 0,
+        Number(unit._forcedAnimUntil) || 0,
+        Number(unit.stunnedUntil) || 0,
+        Number(unit.frozenUntil) || 0,
+      )),
+      attackToken: Math.round(Number(unit._attackAnimUntil || 0) * 1000),
+      jumpToken: Math.round(Number(unit._jumpUntil || 0) * 1000),
+      forcedToken: Math.round(Number(unit._forcedAnimUntil || 0) * 1000),
+      burrowTargetCol: unit._burrowTargetCol ?? null,
+      attackingBase: Boolean(unit.attackingBase),
+      boss: Boolean(unit.isBoss || unit.pvpBoss),
+    };
+  }
+
+  snapshot() {
+    this.syncBossHud();
+    const now = Number(this.engine.time) || 0;
+    return {
+      mode: 'boss',
+      t: round2(now),
+      status: this.status,
+      winner: this.winner,
+      title: `${this.bossInfo.name}：${this.difficulty}`,
+      boss: {
+        id: this.bossInfo.id,
+        name: this.bossInfo.name,
+        difficulty: this.difficulty,
+        cardId: Number(this.bossInfo.cardId),
+        hp: round2(this.bossUnit?.hp ?? 0),
+        maxHp: round2(this.bossUnit?.maxHp ?? 1),
+        atk: round2(this.bossUnit?.atk ?? 0),
+      },
+      heroHp: {
+        blue: round2(this.engine.heroHp),
+        red: round2(this.bossUnit?.hp ?? 0),
+      },
+      players: this.members.map((member) => ({ ...member })),
+      units: this.engine.units.filter((unit) => unit.alive).map((unit) => this.publicUnit(unit)),
+      logs: this.engine.logs?.slice(-5) ?? this.engine.log?.slice(-5) ?? [],
+      visualEvents: this.visualEvents.filter(
+        (event) => now - Number(event.startedAt || 0) <= Math.max(5, Number(event.duration || 0) + 1),
+      ),
+      coopBossVersion: 'coop-boss-v1',
+    };
+  }
+}
