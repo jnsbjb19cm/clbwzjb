@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 import { PvpBattle } from '../server/battle/PvpBattle.js';
+import { installPvpGameplayFinal } from '../server/battle/PvpGameplayInstall.js';
 import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFinal.js';
 import { installPvpSpecialSymmetryFinal } from '../server/battle/PvpSpecialSymmetryFinal.js';
 import { BattleUnit } from '../src/battle/BattleUnit.js';
 
+installPvpGameplayFinal();
 installPvpCombatPolishFinal();
 installPvpSpecialSymmetryFinal();
 const db = getPvpCardDb();
@@ -23,6 +25,22 @@ const neutral = battle.engine.units.filter((unit) => unit.pvpNeutral);
 assert.equal(neutral.length, 10, '中间两列 × 五行应生成10个中立冰山');
 assert.deepEqual([...new Set(neutral.map((unit) => Math.round(unit.col)))], [5, 6]);
 assert.ok(neutral.every((unit) => unit.cardId === 1000 && unit.team === 'neutral'));
+
+const timingAttacker = new BattleUnit({
+  card: db.getById(1),
+  lane: 0,
+  col: 2,
+  team: 'player',
+});
+timingAttacker.atkTimer = 0;
+battle.engine.units.push(timingAttacker);
+battle.engine.tryAttack(timingAttacker);
+assert.ok(
+  battle.engine._pendingAttackReleases?.some((entry) => entry.sourceUid === timingAttacker.uid),
+  'PVP权威服务器必须在攻击动画出手帧结算，而不是立即结算',
+);
+battle.engine._pendingAttackReleases = [];
+battle.engine.units = battle.engine.units.filter((unit) => unit.uid !== timingAttacker.uid);
 
 const cards = db.cards.filter((card) => !card.isActiveSkill?.() && Number(card.type) !== 4);
 const staticCard = cards.find((card) => Number(card.moveSpeed) === 0 && Number(card.cost) > 0 && Number(card.cost) <= 10);
@@ -99,6 +117,7 @@ console.log('PVP combat polish verification passed:', {
   neutralIce: neutral.length,
   staticCard: staticCard.name,
   movableCard: movableCard.name,
+  attackReleaseQueued: true,
   redDeathSummons: redSlimeAfter - redSlimeBefore,
   players: snapshot.players.length,
   visualEvents: snapshot.visualEvents.length,
