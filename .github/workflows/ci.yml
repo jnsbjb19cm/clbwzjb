@@ -43,11 +43,20 @@ jobs:
       - name: Verify all card special attacks
         run: npm run verify:card-specials
 
+      - name: Verify original card sound mappings
+        run: npm run verify:sounds
+
       - name: Verify PVP server authority
         run: npm run verify:pvp-authority
 
       - name: Verify PVP combat polish
         run: npm run verify:pvp-combat-polish
+
+      - name: Verify PVP round-two gameplay
+        run: npm run verify:pvp-round2
+
+      - name: Verify cooperative BOSS authority
+        run: npm run verify:coop-boss
 
       - name: Build production bundle
         run: npm run build
