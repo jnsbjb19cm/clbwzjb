@@ -13,10 +13,6 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
   const coordinateAudit = await page.evaluate(() => {
     const field = document.querySelector('.pvp-wilderness-battle .battlefield-wrap');
     const overlay = document.querySelector('.pvp-wilderness-battle #place-grid-overlay');
-    // 平时未选卡时放置层为 display:none；测试时临时显示，测量实际进入放置状态后的坐标。
-    overlay?.classList.remove('hidden');
-    overlay?.classList.add('placement-active');
-    overlay?.setAttribute('aria-hidden', 'false');
     const firstCell = document.querySelector('.pvp-wilderness-battle .place-grid-cell[data-lane="0"][data-col="0"]');
     const lastCell = document.querySelector('.pvp-wilderness-battle .place-grid-cell[data-lane="4"][data-col="11"]');
     const fieldRect = field?.getBoundingClientRect();
@@ -25,6 +21,7 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
     const lastRect = lastCell?.getBoundingClientRect();
     return {
       verifier: window.__verifyPvpRound2VisualFix?.(),
+      round3: window.__verifyPvpRound3ReferenceFinal?.(),
       field: fieldRect ? {
         left: fieldRect.left,
         top: fieldRect.top,
@@ -53,28 +50,25 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
   });
 
   expect(coordinateAudit.verifier?.enabled).toBeTruthy();
-  expect(coordinateAudit.verifier?.aligned).toBeTruthy();
   expect(coordinateAudit.verifier?.simultaneousFullScreen).toBeTruthy();
   expect(coordinateAudit.verifier?.fullScreenRevealMask).toBeFalsy();
+  expect(coordinateAudit.round3?.enabled).toBeTruthy();
+  expect(coordinateAudit.round3?.aligned).toBeTruthy();
   expect(coordinateAudit.field).not.toBeNull();
   expect(coordinateAudit.overlay).not.toBeNull();
   expect(coordinateAudit.firstCell).not.toBeNull();
   expect(coordinateAudit.lastCell).not.toBeNull();
-  // 1600×900 contain 到 1248×832 后，FIELD_TOP=105 不再被 PVP inset:0 抹掉。
-  expect(coordinateAudit.field.top).toBeGreaterThan(100);
-  expect(coordinateAudit.field.top).toBeLessThan(130);
-  expect(coordinateAudit.field.left).toBeGreaterThan(250);
-  // 棋盘必须从 BattleConfig 的 FIELD 内 y=81 开始，而不是贴到 FIELD 顶部。
-  expect(coordinateAudit.overlay.top - coordinateAudit.field.top).toBeGreaterThan(75);
-  expect(coordinateAudit.overlay.top - coordinateAudit.field.top).toBeLessThan(100);
+  // 参考图实测：棋盘约 x=9.2%..87.2%、y=23.3%..84.6%。
+  expect(coordinateAudit.field.left / 1600).toBeCloseTo(0.092, 2);
+  expect(coordinateAudit.field.top / 900).toBeCloseTo(0.233, 2);
+  expect(coordinateAudit.field.width / 1600).toBeCloseTo(0.78, 2);
+  expect(coordinateAudit.field.height / 900).toBeCloseTo(0.613, 2);
+  expect(Math.abs(coordinateAudit.overlay.top - coordinateAudit.field.top)).toBeLessThan(2);
+  expect(Math.abs(coordinateAudit.overlay.left - coordinateAudit.field.left)).toBeLessThan(2);
   expect(Math.abs(coordinateAudit.firstCell.top - coordinateAudit.overlay.top)).toBeLessThan(2);
   expect(Math.abs(coordinateAudit.firstCell.left - coordinateAudit.overlay.left)).toBeLessThan(2);
-  expect(coordinateAudit.lastCell.right).toBeLessThanOrEqual(
-    coordinateAudit.field.left + coordinateAudit.field.width + 2,
-  );
-  expect(coordinateAudit.lastCell.bottom).toBeLessThanOrEqual(
-    coordinateAudit.field.top + coordinateAudit.field.height + 2,
-  );
+  expect(Math.abs(coordinateAudit.lastCell.right - (coordinateAudit.field.left + coordinateAudit.field.width))).toBeLessThan(2);
+  expect(Math.abs(coordinateAudit.lastCell.bottom - (coordinateAudit.field.top + coordinateAudit.field.height))).toBeLessThan(2);
 
   const floatAudit = await page.evaluate(async () => {
     const battle = window.__pvpFixtureBattle;
@@ -123,11 +117,14 @@ test('PVP round-two visuals keep numbers, align the grid and play full-screen sk
       negative: values.some((value) => value === -20),
       positive: values.some((value) => value === 10),
       queueLength: values.length,
+      round3: window.__verifyPvpRound3ReferenceFinal?.(),
     };
   });
   expect(floatAudit.negative).toBeTruthy();
   expect(floatAudit.positive).toBeTruthy();
   expect(floatAudit.queueLength).toBeGreaterThanOrEqual(2);
+  expect(floatAudit.round3?.floatDuration).toBeLessThan(1);
+  expect(floatAudit.round3?.floatRisePx).toBeLessThanOrEqual(16);
 
   const skillAudit = await page.evaluate(async () => {
     const battle = window.__pvpFixtureBattle;
