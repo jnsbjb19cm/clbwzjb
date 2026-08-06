@@ -99,6 +99,7 @@ import { installBattlePointerRound3Compat } from './ui/BattlePointerRound3Compat
 import { installBattleCardFeedbackFinal } from './ui/BattleCardFeedbackFinal.js';
 import { installBattleCardTraitFxFinal } from './ui/BattleCardTraitFxFinal.js';
 import { installBattleStatusFxPerformanceFinal } from './ui/BattleStatusFxPerformanceFinal.js';
+import { installBattleHealingFeedbackFinal } from './ui/BattleHealingFeedbackFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -158,6 +159,7 @@ installBattlePointerRound3Compat();
 installBattleCardFeedbackFinal();
 installBattleCardTraitFxFinal();
 installBattleStatusFxPerformanceFinal();
+installBattleHealingFeedbackFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
