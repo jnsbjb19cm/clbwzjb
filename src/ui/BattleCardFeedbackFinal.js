@@ -25,6 +25,10 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function nowMs() {
+  return typeof performance !== 'undefined' ? performance.now() : Date.now();
+}
+
 function pushFeedback(engine, kind, lane, col, extra = {}) {
   if (!engine) return null;
   engine.cardFeedbackFx ??= [];
@@ -36,6 +40,7 @@ function pushFeedback(engine, kind, lane, col, extra = {}) {
     amount: finite(extra.amount),
     cardId: Number(extra.cardId) || 0,
     t: 0,
+    bornAt: nowMs(),
     duration: Math.max(0.08, finite(extra.duration, DURATION[kind] ?? 0.45)),
   };
   engine.cardFeedbackFx.push(fx);
@@ -57,14 +62,14 @@ function ring(ctx, x, y, rx, ry, color, alpha, lineWidth = 3) {
   ctx.restore();
 }
 
-function glow(ctx, x, y, radius, color, alpha) {
+function glow(ctx, x, y, radius, rgb, alpha) {
   if (alpha <= 0.001) return;
   ctx.save();
   ctx.globalAlpha = alpha;
   const gradient = ctx.createRadialGradient(x, y, 0, x, y, Math.max(2, radius));
-  gradient.addColorStop(0, color);
-  gradient.addColorStop(0.45, color.replace(/[^,]+\)$/, '0.32)'));
-  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  gradient.addColorStop(0, `rgba(${rgb},0.92)`);
+  gradient.addColorStop(0.45, `rgba(${rgb},0.32)`);
+  gradient.addColorStop(1, `rgba(${rgb},0)`);
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -76,7 +81,7 @@ function drawAttack(ctx, fx, x, y, progress) {
   const direction = fx.team === 'enemy' ? -1 : 1;
   const frontX = x + direction * CELL_W * 0.28;
   const alpha = 1 - progress;
-  glow(ctx, frontX, y - CELL_H * 0.08, CELL_W * (0.11 + progress * 0.09), 'rgba(255,232,126,0.9)', alpha);
+  glow(ctx, frontX, y - CELL_H * 0.08, CELL_W * (0.11 + progress * 0.09), '255,232,126', alpha);
   ring(
     ctx,
     frontX,
@@ -91,14 +96,14 @@ function drawAttack(ctx, fx, x, y, progress) {
 
 function drawDamage(ctx, fx, x, y, progress) {
   const alpha = 1 - progress;
-  glow(ctx, x, y - CELL_H * 0.1, CELL_W * (0.14 + progress * 0.13), 'rgba(255,245,226,0.92)', alpha * 0.9);
+  glow(ctx, x, y - CELL_H * 0.1, CELL_W * (0.14 + progress * 0.13), '255,245,226', alpha * 0.9);
   ring(ctx, x, y, CELL_W * (0.1 + progress * 0.28), CELL_H * (0.06 + progress * 0.16), '#ff6f68', alpha, 3);
 }
 
 function drawHeal(ctx, fx, x, y, progress) {
   const alpha = 1 - progress;
   const rise = progress * CELL_H * 0.3;
-  glow(ctx, x, y - rise, CELL_W * (0.15 + progress * 0.11), 'rgba(93,255,137,0.88)', alpha * 0.9);
+  glow(ctx, x, y - rise, CELL_W * (0.15 + progress * 0.11), '93,255,137', alpha * 0.9);
   ring(ctx, x, y - rise, CELL_W * (0.12 + progress * 0.2), CELL_H * (0.06 + progress * 0.12), '#72f58e', alpha, 3);
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -122,8 +127,15 @@ function drawDeath(ctx, fx, x, y, progress) {
 }
 
 function drawFeedback(ctx, engine) {
-  const list = engine?.cardFeedbackFx ?? [];
+  const time = nowMs();
+  const list = (engine?.cardFeedbackFx ?? []).filter((fx) => {
+    const elapsed = Math.max(0, (time - finite(fx.bornAt, time)) / 1000);
+    fx.t = elapsed;
+    return elapsed < finite(fx.duration, 0.4);
+  });
+  if (engine) engine.cardFeedbackFx = list;
   if (!list.length) return;
+
   for (const fx of list) {
     const progress = Math.max(0, Math.min(1, finite(fx.t) / Math.max(0.001, finite(fx.duration, 0.4))));
     const x = fracColToCenterX(finite(fx.col));
@@ -219,6 +231,7 @@ function cleanupForView(view) {
   view.__cardFeedbackInstalled = false;
   view.__cardFeedbackReady = false;
   view.__cardFeedbackSnapshot = null;
+  view.__cardFeedbackSeq = 0;
 }
 
 export function installBattleCardFeedbackFinal() {
@@ -235,8 +248,15 @@ export function installBattleCardFeedbackFinal() {
   const previousUpdateFx = BattleEngine.prototype.updateFx;
   BattleEngine.prototype.updateFx = function updateFxWithCardFeedback(dt) {
     const result = previousUpdateFx.call(this, dt);
-    for (const fx of this.cardFeedbackFx ?? []) fx.t += Math.max(0, finite(dt));
-    this.cardFeedbackFx = (this.cardFeedbackFx ?? []).filter((fx) => fx.t < fx.duration);
+    const time = nowMs();
+    this.cardFeedbackFx = (this.cardFeedbackFx ?? []).filter((fx) => {
+      if (!Number.isFinite(Number(fx.bornAt))) {
+        fx.t = finite(fx.t) + Math.max(0, finite(dt));
+        return fx.t < fx.duration;
+      }
+      fx.t = Math.max(0, (time - fx.bornAt) / 1000);
+      return fx.t < fx.duration;
+    });
     return result;
   };
 
