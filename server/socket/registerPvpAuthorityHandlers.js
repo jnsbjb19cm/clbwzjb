@@ -1,4 +1,5 @@
 import { roomManager } from '../rooms/RoomManager.js';
+import { CoopBossBattle } from '../battle/CoopBossBattle.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
 
 const STEP_SECONDS = 0.05;
@@ -77,14 +78,13 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const skill = battle.publicSkillState(userId);
   return {
     ...basic,
-    protocol: 'server-authoritative-v3',
+    protocol: battle.mode === 'boss' ? 'server-authoritative-boss-v1' : 'server-authoritative-v4',
     seq,
     serverNow: Date.now(),
     viewerUserId: Number(userId),
     viewerTeam: team,
     resources,
     skill,
-    // 兼容尚未升级的客户端；新客户端读取 resources.sun / resources.food。
     energy: {
       blue: team === 'blue' ? resources.sun : 0,
       red: team === 'red' ? resources.sun : 0,
@@ -132,23 +132,44 @@ function scheduleFinishedCleanup(roomId, entry) {
   entry.cleanupTimer = setTimeout(() => stopAuthorityBattle(roomId), FINISHED_RETENTION_MS);
 }
 
+function createBattle(teams, cardDb) {
+  const { room } = teams;
+  if (room.mode === 'boss') {
+    return new CoopBossBattle({
+      roomId: room.id,
+      members: [...room.members.values()].map((member) => ({
+        userId: member.userId,
+        nickname: member.nickname,
+      })),
+      db: cardDb,
+      bossId: room.bossId,
+      difficulty: room.difficulty,
+    });
+  }
+  return new PvpBattle({
+    roomId: room.id,
+    teamBlue: teams.teamBlue,
+    teamRed: teams.teamRed,
+    db: cardDb,
+  });
+}
+
 function ensureAuthorityBattle(roomId, io, cardDb) {
   const numericRoomId = Number(roomId);
   const existing = authorityBattles.get(numericRoomId);
   if (existing) return existing;
 
   const teams = roomManager.getTeams(numericRoomId);
-  if (!teams?.room || teams.room.mode !== 'pvp') throw new Error('PVP房间不存在');
-  if (!['starting', 'battling'].includes(teams.room.status)) throw new Error('PVP战斗尚未开始');
+  if (!teams?.room || !['pvp', 'boss'].includes(teams.room.mode)) {
+    throw new Error('权威战斗房间不存在');
+  }
+  if (!['starting', 'battling'].includes(teams.room.status)) {
+    throw new Error('战斗尚未开始');
+  }
   teams.room.status = 'battling';
 
   const entry = {
-    battle: new PvpBattle({
-      roomId: numericRoomId,
-      teamBlue: teams.teamBlue,
-      teamRed: teams.teamRed,
-      db: cardDb,
-    }),
+    battle: createBattle(teams, cardDb),
     timer: null,
     lastAt: Date.now(),
     accumulator: 0,
@@ -199,8 +220,8 @@ function currentRoomAndBattle(socket, io, cardDb) {
 }
 
 /**
- * 注册在普通房间 Socket 处理器之后。
- * 认证中间件和 socket.user 均由 registerSocketHandlers 负责。
+ * PVP 与多人 BOSS 共用同一套权威 Socket 协议。
+ * 客户端只插值渲染，伤害、治疗、移动、技能和胜负都由服务器推进。
  */
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
   io.on('connection', (socket) => {
@@ -216,7 +237,7 @@ export function registerPvpAuthorityHandlers(io, { cardDb }) {
           snapshot,
           userId: Number(socket.user.id),
           team: entry.battle.teamOf(socket.user.id),
-          protocol: 'server-authoritative-v3',
+          protocol: snapshot.protocol,
         });
       } catch (error) {
         ackError(ack, error);
