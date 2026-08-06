@@ -86,6 +86,7 @@ import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
 import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal.js';
 import { installPvpCombatPolishFinal } from './ui/PvpCombatPolishFinal.js';
 import { installPvpAnimationContinuityFinal } from './ui/PvpAnimationContinuityFinal.js';
+import { installPvpRound2VisualFix } from './ui/PvpRound2VisualFix.js';
 import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEditorFinal.js';
 import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
 import { App } from './ui/App.js';
@@ -136,6 +137,7 @@ installPvpAuthoritySyncFinal();
 installPvpAuthorityResourceFinal();
 installPvpCombatPolishFinal();
 installPvpAnimationContinuityFinal();
+installPvpRound2VisualFix();
 installPvpWildernessDeckEditorFinal();
 installPvpWildernessRoomDiagnostics();
 
