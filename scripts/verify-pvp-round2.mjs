@@ -67,6 +67,40 @@ battle.engine.units.push(blueTarget);
 battle.tick(1.05);
 assert.ok(blueTarget.slowedUntil > battle.engine.time, '冰精灵3×3范围应持续减速敌方单位');
 
+// 资源型特殊卡牌必须读取和修改卡牌拥有者的独立资源。
+const redResource = battle.resourcesOf(2);
+redResource.sun = 7;
+redResource.food = 3;
+const globalSunBefore = battle.engine.sunlight;
+const globalFoodBefore = battle.engine.food;
+const fireDragon = new BattleUnit({ card: db.getById(56), lane: 3, col: 8, team: 'enemy' });
+fireDragon.uid = 900010;
+fireDragon.pvpOwnerUserId = 2;
+const dragonTarget = new BattleUnit({ card: db.getById(2), lane: 3, col: 7, team: 'player' });
+dragonTarget.uid = 900011;
+dragonTarget.hp = 1000;
+dragonTarget.maxHp = 1000;
+battle.engine.units.push(fireDragon, dragonTarget);
+const dragonHpBefore = dragonTarget.hp;
+battle.engine.applyCardHit(fireDragon, dragonTarget, 10, { ranged: false });
+assert.equal(dragonHpBefore - dragonTarget.hp, 20, '火龙伤害应叠加拥有者7+3点独立资源');
+assert.equal(battle.engine.sunlight, globalSunBefore, '火龙结算不能污染引擎公共阳光');
+assert.equal(battle.engine.food, globalFoodBefore, '火龙结算不能污染引擎公共食物');
+
+redResource.sun = 1;
+redResource.food = 1;
+const thief = new BattleUnit({ card: db.getById(71), lane: 4, col: 8, team: 'enemy' });
+thief.uid = 900012;
+thief.pvpOwnerUserId = 2;
+const thiefTarget = new BattleUnit({ card: db.getById(2), lane: 4, col: 7, team: 'player' });
+thiefTarget.uid = 900013;
+thiefTarget.hp = 1000;
+thiefTarget.maxHp = 1000;
+battle.engine.units.push(thief, thiefTarget);
+battle.engine.applyCardHit(thief, thiefTarget, 5, { ranged: false });
+assert.equal(redResource.sun, 2, '大肚神偷应给拥有者增加1点阳光');
+assert.equal(redResource.food, 2, '大肚神偷应给拥有者增加1点食物');
+
 const snapshot = battle.snapshot();
 const wallData = snapshot.units.find((unit) => unit.neutral && unit.cardId === 1000);
 const spiritData = snapshot.units.find((unit) => unit.neutralSpirit && unit.cardId === 1005);
@@ -79,5 +113,6 @@ assert.deepEqual(snapshot.neutralBarrierRule, {
   summonAtk: 8,
   ownership: 'last-hit-team',
 });
+assert.equal(snapshot.resourceSpecials, 'owner-scoped-v1');
 
 console.log('PVP round-two gameplay verification passed.');
