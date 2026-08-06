@@ -11,12 +11,14 @@ import { getPvpCardDb } from './battle/PvpCardDb.js';
 import { installPvpGameplayFinal } from './battle/PvpGameplayInstall.js';
 import { installPvpCombatPolishFinal } from './battle/PvpCombatPolishFinal.js';
 import { installPvpSpecialSymmetryFinal } from './battle/PvpSpecialSymmetryFinal.js';
+import { installPvpBaseDamageSymmetryFinal } from './battle/PvpBaseDamageSymmetryFinal.js';
 import { registerSocketHandlers } from './socket/registerSocketHandlers.js';
 import { registerPvpAuthorityHandlers } from './socket/registerPvpAuthorityHandlers.js';
 
 installPvpGameplayFinal();
 installPvpCombatPolishFinal();
 installPvpSpecialSymmetryFinal();
+installPvpBaseDamageSymmetryFinal();
 
 const app = express();
 app.disable('x-powered-by');
