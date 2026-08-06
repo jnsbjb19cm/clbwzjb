@@ -43,8 +43,16 @@ export class SocketClient {
     return this.emitAck('rooms:list').then((r) => r.rooms);
   }
 
-  createRoom({ mode = 'pvp', size = '3v3', stageId, mapId } = {}) {
-    return this.emitAck('room:create', { mode, size, stageId, mapId }).then((r) => r.room);
+  createRoom({ mode = 'pvp', size = '3v3', stageId, mapId, bossId, difficulty, name } = {}) {
+    return this.emitAck('room:create', {
+      mode,
+      size,
+      stageId,
+      mapId,
+      bossId,
+      difficulty,
+      name,
+    }).then((r) => r.room);
   }
 
   joinRoom(roomId, team = 'blue') {
@@ -95,7 +103,7 @@ export class SocketClient {
     return this.emitAck('room:start').then((r) => r.room);
   }
 
-  // ---------- 服务端权威 PVP ----------
+  // ---------- 服务端权威战斗（PVP / 多人 BOSS） ----------
   pvpDeploy(cardId, lane, col) {
     return this.emitAck('pvp:deploy', { cardId, lane, col }).then((r) => r.result);
   }
