@@ -8,16 +8,20 @@ const BARRIER_HP = 220;
 const SPIRIT_HP = 220;
 const SPIRIT_ATK = 8;
 const BARRIER_TO_SPIRIT = new Map([
-  [1000, 1005], // 冰山 -> 冰精灵（减速）
-  [1001, 1006], // 火山 -> 火精灵（灼烧）
-  [1002, 1007], // 木桩 -> 木精灵（治疗）
-  [1003, 1008], // 土块 -> 石精灵（增攻）
-  [1004, 1009], // 沙丘 -> 沙精灵（减伤）
+  [1000, 1005],
+  [1001, 1006],
+  [1002, 1007],
+  [1003, 1008],
+  [1004, 1009],
 ]);
 const SPIRIT_IDS = new Set(BARRIER_TO_SPIRIT.values());
 
 function round1(value) {
   return Math.round((Number(value) || 0) * 10) / 10;
+}
+
+function clampResource(value) {
+  return Math.max(0, Math.min(999, Number(value) || 0));
 }
 
 function isNeutralBarrier(unit) {
@@ -71,6 +75,26 @@ function rememberLastHit(target, attacker) {
   target.__pvpLastHitOwnerUserId = attacker.pvpOwnerUserId ?? null;
 }
 
+function withOwnerResources(engine, attacker, callback) {
+  const battle = engine.__authorityBattle;
+  const ownerId = Number(attacker?.pvpOwnerUserId);
+  if (!battle?.resourcesOf || !Number.isInteger(ownerId) || ownerId <= 0) return callback();
+  const resource = battle.resourcesOf(ownerId);
+  const previousSun = engine.sunlight;
+  const previousFood = engine.food;
+  engine.sunlight = clampResource(resource.sun);
+  engine.food = clampResource(resource.food);
+  try {
+    return callback();
+  } finally {
+    // 火龙读取该玩家资源；大肚神偷等对资源的修改也写回该玩家，而非全局引擎。
+    resource.sun = clampResource(engine.sunlight);
+    resource.food = clampResource(engine.food);
+    engine.sunlight = previousSun;
+    engine.food = previousFood;
+  }
+}
+
 function spawnBarrierSpirit(engine, barrier) {
   if (!isNeutralBarrier(barrier) || barrier.__pvpBarrierResolved) return null;
   barrier.__pvpBarrierResolved = true;
@@ -98,14 +122,11 @@ function applySpiritAura(engine, spirit) {
   const now = engine.time;
   const allies = unitsInAura(engine, spirit, true);
   const enemies = unitsInAura(engine, spirit, false);
-
   switch (Number(spirit.cardId)) {
-    case 1005: // 冰精灵：3×3 敌方减速
-      for (const unit of enemies) {
-        unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, now + 1.25);
-      }
+    case 1005:
+      for (const unit of enemies) unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, now + 1.25);
       break;
-    case 1006: // 火精灵：3×3 敌方灼烧
+    case 1006:
       for (const unit of enemies) {
         if (now < Number(unit.__pvpFireSpiritDotUntil || 0)) continue;
         unit.__pvpFireSpiritDotUntil = now + 1.8;
@@ -113,19 +134,19 @@ function applySpiritAura(engine, spirit) {
         unit.dots.push({ kind: 'burn', dps: 2, every: 1, until: now + 2 });
       }
       break;
-    case 1007: // 木精灵：3×3 己方恢复
+    case 1007:
       for (const unit of allies) {
         const healed = unit.heal(4);
         if (healed > 0) engine.spawnFloat(unit.lane, unit.col, healed);
       }
       break;
-    case 1008: // 石精灵：3×3 己方攻击提升
+    case 1008:
       for (const unit of allies) {
         unit.tempAtkBonus = Math.max(Number(unit.tempAtkBonus) || 0, 4);
         unit.atkBuffUntil = Math.max(Number(unit.atkBuffUntil) || 0, now + 1.25);
       }
       break;
-    case 1009: // 沙精灵：3×3 己方减伤
+    case 1009:
       for (const unit of allies) {
         unit.__pvpSpiritDamageReduction = 0.25;
         unit.__pvpSpiritDamageReductionUntil = now + 1.25;
@@ -160,9 +181,9 @@ export function installPvpRound2Gameplay() {
   };
 
   const previousApplyCardHit = BattleEngine.prototype.applyCardHit;
-  BattleEngine.prototype.applyCardHit = function applyCardHitWithBarrierOwner(attacker, target, ...args) {
+  BattleEngine.prototype.applyCardHit = function applyCardHitWithOwnerResources(attacker, target, ...args) {
     rememberLastHit(target, attacker);
-    return previousApplyCardHit.call(this, attacker, target, ...args);
+    return withOwnerResources(this, attacker, () => previousApplyCardHit.call(this, attacker, target, ...args));
   };
 
   const previousSkillHitUnit = BattleSkillSystem.prototype.hitUnit;
@@ -210,6 +231,7 @@ export function installPvpRound2Gameplay() {
 
   const previousTick = PvpBattle.prototype.tick;
   PvpBattle.prototype.tick = function tickWithBarrierStatsAndAuras(dt) {
+    this.engine.__authorityBattle = this;
     normalizeNeutralUnits(this);
     const result = previousTick.call(this, dt);
     normalizeNeutralUnits(this);
@@ -219,6 +241,7 @@ export function installPvpRound2Gameplay() {
 
   const previousSnapshot = PvpBattle.prototype.snapshot;
   PvpBattle.prototype.snapshot = function snapshotWithBarrierStats() {
+    this.engine.__authorityBattle = this;
     normalizeNeutralUnits(this);
     const snapshot = previousSnapshot.call(this);
     normalizeNeutralUnits(this);
@@ -243,6 +266,7 @@ export function installPvpRound2Gameplay() {
       summonAtk: SPIRIT_ATK,
       ownership: 'last-hit-team',
     };
+    snapshot.resourceSpecials = 'owner-scoped-v1';
     return snapshot;
   };
 }
