@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
+import { PvpBattle } from '../server/battle/PvpBattle.js';
+import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFinal.js';
+
+installPvpCombatPolishFinal();
+const db = getPvpCardDb();
+const battle = new PvpBattle({
+  roomId: 401,
+  teamBlue: [
+    { userId: 1, nickname: '蓝方玩家' },
+    { userId: 3, nickname: '蓝方队友' },
+  ],
+  teamRed: [{ userId: 2, nickname: '红方玩家' }],
+  db,
+});
+
+battle.tick(0.05);
+const neutral = battle.engine.units.filter((unit) => unit.pvpNeutral);
+assert.equal(neutral.length, 10, '中间两列 × 五行应生成10个中立冰山');
+assert.deepEqual([...new Set(neutral.map((unit) => Math.round(unit.col)))], [5, 6]);
+assert.ok(neutral.every((unit) => unit.cardId === 1000 && unit.team === 'neutral'));
+
+const cards = db.cards.filter((card) => card.visible && card.id < 500 && Number(card.cost) <= 10);
+const staticCard = cards.find((card) => Number(card.moveSpeed) === 0 && Number(card.type) !== 4);
+const movableCard = cards.find((card) => Number(card.moveSpeed) > 0 && Number(card.type) !== 4);
+assert.ok(staticCard, '需要一张10费以内不可移动卡牌');
+assert.ok(movableCard, '需要一张10费以内可移动卡牌');
+
+for (const userId of [1, 2, 3]) {
+  const resource = battle.resourcesOf(userId);
+  resource.sun = 99;
+  resource.food = 99;
+}
+
+battle.deploy(1, { cardId: staticCard.id, lane: 0, col: 0 });
+const stacked = battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 });
+assert.equal(stacked.unit.team, 'player', '可移动单位应能叠在己方不可移动单位格子上');
+assert.throws(
+  () => battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 }),
+  /已有可移动单位/,
+  '同格不能叠放两个可移动单位',
+);
+
+battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 4 });
+assert.throws(
+  () => battle.deploy(1, { cardId: movableCard.id, lane: 2, col: 4 }),
+  /靠基地3列/,
+  '蓝方可移动卡牌不能放第5列',
+);
+assert.throws(
+  () => battle.deploy(1, { cardId: staticCard.id, lane: 2, col: 5 }),
+  /己方5列/,
+  '蓝方不可移动卡牌不能放中立列',
+);
+
+battle.deploy(2, { cardId: staticCard.id, lane: 3, col: 7 });
+battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 9 });
+assert.throws(
+  () => battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 7 }),
+  /靠基地3列/,
+  '红方可移动卡牌只能放9-11列',
+);
+
+battle.setSkillLoadout(2, [503, 504, 505, null, null, null], 100);
+const cast = battle.castSkill(2, { skillId: 503 });
+assert.equal(cast.team, 'red');
+battle.tick(1);
+assert.ok(
+  battle.engine.units.filter((unit) => unit.pvpNeutral).every((unit) => unit.team === 'neutral'),
+  '红方技能切换视角后不得把中立冰山改成敌我阵营',
+);
+
+const snapshot = battle.snapshot();
+assert.equal(snapshot.players.length, 3, '快照应带双方玩家站柱数据');
+assert.equal(snapshot.neutralIce.cardId, 1000);
+assert.equal(snapshot.specialAuditVersion, 'pvp-specials-v4');
+assert.ok(snapshot.visualEvents.some((event) => event.kind === 'skill' && event.team === 'red'));
+assert.ok(snapshot.units.some((unit) => unit.neutral && unit.animState === 'default'));
+assert.ok(snapshot.units.every((unit) => 'velocityCol' in unit && 'animState' in unit));
+
+console.log('PVP combat polish verification passed:', {
+  neutralIce: neutral.length,
+  staticCard: staticCard.name,
+  movableCard: movableCard.name,
+  players: snapshot.players.length,
+  visualEvents: snapshot.visualEvents.length,
+});
