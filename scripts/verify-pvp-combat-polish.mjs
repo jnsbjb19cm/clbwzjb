@@ -4,11 +4,13 @@ import { PvpBattle } from '../server/battle/PvpBattle.js';
 import { installPvpGameplayFinal } from '../server/battle/PvpGameplayInstall.js';
 import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFinal.js';
 import { installPvpSpecialSymmetryFinal } from '../server/battle/PvpSpecialSymmetryFinal.js';
+import { installPvpBaseDamageSymmetryFinal } from '../server/battle/PvpBaseDamageSymmetryFinal.js';
 import { BattleUnit } from '../src/battle/BattleUnit.js';
 
 installPvpGameplayFinal();
 installPvpCombatPolishFinal();
 installPvpSpecialSymmetryFinal();
+installPvpBaseDamageSymmetryFinal();
 const db = getPvpCardDb();
 const battle = new PvpBattle({
   roomId: 401,
@@ -25,6 +27,15 @@ const neutral = battle.engine.units.filter((unit) => unit.pvpNeutral);
 assert.equal(neutral.length, 10, '中间两列 × 五行应生成10个中立冰山');
 assert.deepEqual([...new Set(neutral.map((unit) => Math.round(unit.col)))], [5, 6]);
 assert.ok(neutral.every((unit) => unit.cardId === 1000 && unit.team === 'neutral'));
+
+const blueHpBefore = battle.engine.heroHp;
+const redHpBefore = battle.engine.enemyHeroHp;
+assert.equal(battle.engine.damageBase('player', 25), 25);
+assert.equal(battle.engine.damageBase('enemy', 30), 30);
+assert.equal(battle.engine.heroHp, blueHpBefore - 25, '红方必须能伤害蓝方基地');
+assert.equal(battle.engine.enemyHeroHp, redHpBefore - 30, '蓝方必须能伤害红方基地');
+battle.engine.heroHp = blueHpBefore;
+battle.engine.enemyHeroHp = redHpBefore;
 
 const timingAttacker = new BattleUnit({
   card: db.getById(1),
@@ -115,6 +126,7 @@ assert.ok(snapshot.units.every((unit) => 'velocityCol' in unit && 'animState' in
 
 console.log('PVP combat polish verification passed:', {
   neutralIce: neutral.length,
+  symmetricBaseDamage: true,
   staticCard: staticCard.name,
   movableCard: movableCard.name,
   attackReleaseQueued: true,
