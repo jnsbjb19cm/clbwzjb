@@ -95,6 +95,7 @@ import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEdito
 import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
 import { installBattleRound3Rules } from './battle/BattleRound3Rules.js';
 import { installPvpRound3ReferenceFinal } from './ui/PvpRound3ReferenceFinal.js';
+import { installBattlePointerRound3Compat } from './ui/BattlePointerRound3Compat.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -150,6 +151,7 @@ installPvpWildernessDeckEditorFinal();
 installPvpWildernessRoomDiagnostics();
 installBattleRound3Rules();
 installPvpRound3ReferenceFinal();
+installBattlePointerRound3Compat();
 
 const app = new App(document.getElementById('app'));
 app.mount();
