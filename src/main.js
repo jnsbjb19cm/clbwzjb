@@ -41,6 +41,7 @@ import './ui/PvpWildernessDeckEditorFinal.css';
 import './ui/PvpAuthoritySyncFinal.css';
 import './ui/PvpCombatPolishFinal.css';
 import './ui/PvpRound2CoordinateFinal.css';
+import './ui/PvpRound3ReferenceFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
@@ -92,6 +93,8 @@ import { installBossCoopBridgeFinal } from './ui/BossCoopBridgeFinal.js';
 import { installBossCoopDiagnostics } from './ui/BossCoopDiagnostics.js';
 import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEditorFinal.js';
 import { installPvpWildernessRoomDiagnostics } from './ui/PvpWildernessRoomDiagnostics.js';
+import { installBattleRound3Rules } from './battle/BattleRound3Rules.js';
+import { installPvpRound3ReferenceFinal } from './ui/PvpRound3ReferenceFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -145,6 +148,8 @@ installBossCoopBridgeFinal();
 installBossCoopDiagnostics();
 installPvpWildernessDeckEditorFinal();
 installPvpWildernessRoomDiagnostics();
+installBattleRound3Rules();
+installPvpRound3ReferenceFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
