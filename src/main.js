@@ -40,6 +40,7 @@ import './ui/PvpWildernessRoomAssetsFinal.css';
 import './ui/PvpWildernessDeckEditorFinal.css';
 import './ui/PvpAuthoritySyncFinal.css';
 import './ui/PvpCombatPolishFinal.css';
+import './ui/PvpRound2CoordinateFinal.css';
 import { installExactBattleRoom } from './ui/BattleRoomExact.js';
 import { installBattleRoomFlowPatch } from './ui/BattleRoomFlowPatch.js';
 import { installBattleRoomStabilityPatch } from './ui/BattleRoomStabilityPatch.js';
