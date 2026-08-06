@@ -98,6 +98,7 @@ import { installPvpRound3ReferenceFinal } from './ui/PvpRound3ReferenceFinal.js'
 import { installBattlePointerRound3Compat } from './ui/BattlePointerRound3Compat.js';
 import { installBattleCardFeedbackFinal } from './ui/BattleCardFeedbackFinal.js';
 import { installBattleCardTraitFxFinal } from './ui/BattleCardTraitFxFinal.js';
+import { installBattleStatusFxPerformanceFinal } from './ui/BattleStatusFxPerformanceFinal.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -156,6 +157,7 @@ installPvpRound3ReferenceFinal();
 installBattlePointerRound3Compat();
 installBattleCardFeedbackFinal();
 installBattleCardTraitFxFinal();
+installBattleStatusFxPerformanceFinal();
 
 const app = new App(document.getElementById('app'));
 app.mount();
