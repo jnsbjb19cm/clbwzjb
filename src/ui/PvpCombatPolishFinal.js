@@ -202,6 +202,22 @@ function startNetworkTargetLoop(view) {
   view.__pvpCombatPolishRaf = requestAnimationFrame(tick);
 }
 
+function visualEventId(event) {
+  return String(event?.id ?? `${event?.team}:${event?.skillId}:${event?.startedAt ?? event?.applyAt ?? 0}`);
+}
+
+function rememberVisualEvent(view, event) {
+  const id = visualEventId(event);
+  view.__pvpSeenVisualEvents ??= new Set();
+  if (view.__pvpSeenVisualEvents.has(id)) return false;
+  view.__pvpSeenVisualEvents.add(id);
+  if (view.__pvpSeenVisualEvents.size > 128) {
+    const first = view.__pvpSeenVisualEvents.values().next().value;
+    view.__pvpSeenVisualEvents.delete(first);
+  }
+  return true;
+}
+
 function tagLatestSkillFx(view, payload) {
   const skillId = Number(payload?.skillId);
   const effects = view.engine?.skillFx ?? view.engine?.skillEffects ?? [];
@@ -210,19 +226,11 @@ function tagLatestSkillFx(view, payload) {
   fx.__pvpDirectionTagged = true;
   fx.pvpDirection = localCasterDirection(view, payload.team);
   fx.pvpCasterTeam = payload.team;
-  fx.pvpEventId = payload.id ?? `${payload.team}:${skillId}:${payload.startedAt ?? performance.now()}`;
+  fx.pvpEventId = visualEventId(payload);
 }
 
 function playVisualSkillEvent(view, event) {
-  const id = String(event.id ?? `${event.team}:${event.skillId}:${event.startedAt}`);
-  view.__pvpSeenVisualEvents ??= new Set();
-  if (view.__pvpSeenVisualEvents.has(id)) return;
-  view.__pvpSeenVisualEvents.add(id);
-  if (view.__pvpSeenVisualEvents.size > 128) {
-    const first = view.__pvpSeenVisualEvents.values().next().value;
-    view.__pvpSeenVisualEvents.delete(first);
-  }
-
+  if (!rememberVisualEvent(view, event)) return;
   const skillId = Number(event.skillId);
   const effect = getSkillEffect(skillId);
   if (!effect || !view.engine?.skills) return;
@@ -250,6 +258,9 @@ function installForView(view) {
       queueMicrotask(() => processSnapshot(view, snapshot));
     });
     view.__pvpCombatSkillUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (payload) => {
+      // ResourceFinal 已在同一事件上创建视觉特效；此处登记ID并附加方向，
+      // 后续权威快照里的同一 visualEvent 不再重复创建第二份。
+      rememberVisualEvent(view, payload);
       queueMicrotask(() => tagLatestSkillFx(view, payload));
     });
   }
