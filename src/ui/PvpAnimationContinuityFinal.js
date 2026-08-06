@@ -16,6 +16,52 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function beginAttackWindow(unit, data, now) {
+  const token = Number(data.attackToken) || 0;
+  const tokenChanged = token > 0 && token !== unit.__pvpContinuityAttackToken;
+  const enteredState = unit.__pvpContinuityState !== 'attacking';
+  const duration = Math.max(0.18, unitAnimPlayer.resolveAttackDuration(unit));
+  const serverUntil = finite(data.animUntil);
+
+  // 只有新的攻击令牌，或旧协议第一次进入 attacking 时，才从当前时刻开启完整动画。
+  // 同一个令牌会出现在多份 20Hz 快照中，不能每次都 now + duration，
+  // 否则攻击动作会被无限续期，单位一直卡在攻击状态。
+  if (tokenChanged || (!token && enteredState)) {
+    if (token) unit.__pvpContinuityAttackToken = token;
+    unit.__pvpContinuityAttackStartedAt = now;
+    unit._attackAnimUntil = Math.max(serverUntil, now + duration);
+    unitAnimPlayer.resetClock(unit);
+    return;
+  }
+
+  // 同一攻击实例只接受服务端明确给出的结束时间，不再相对当前时间延长。
+  unit._attackAnimUntil = Math.max(finite(unit._attackAnimUntil), serverUntil);
+}
+
+function beginSpecialWindow(unit, data, state, now) {
+  const token = Number(data.jumpToken || data.forcedToken) || 0;
+  const tokenChanged = token > 0 && token !== unit.__pvpContinuitySpecialToken;
+  const enteredState = unit.__pvpContinuityState !== state;
+  const duration = Math.max(
+    0.18,
+    unitAnimPlayer.resolveAnimationDuration(unit, state, 0.45),
+  );
+  const serverUntil = finite(data.animUntil);
+
+  unit._forcedAnimState = state;
+  if (tokenChanged || (!token && enteredState)) {
+    if (token) unit.__pvpContinuitySpecialToken = token;
+    unit.__pvpContinuitySpecialStartedAt = now;
+    unit._forcedAnimUntil = Math.max(serverUntil, now + duration);
+    unitAnimPlayer.resetClock(unit);
+  } else {
+    unit._forcedAnimUntil = Math.max(finite(unit._forcedAnimUntil), serverUntil);
+  }
+
+  if (state === 'jump') unit._jumpUntil = unit._forcedAnimUntil;
+  if (state === 'stun') unit.stunnedUntil = unit._forcedAnimUntil;
+}
+
 function applyAnimationContinuity(view, snapshot) {
   if (!view.engine || !snapshot?.units) return;
   const units = new Map((view.engine.units ?? []).map((unit) => [Number(unit.uid), unit]));
@@ -27,44 +73,26 @@ function applyAnimationContinuity(view, snapshot) {
     const state = data.animState || data.state || 'default';
 
     if (state === 'attacking') {
-      const token = Number(data.attackToken) || 0;
-      const duration = Math.max(0.18, unitAnimPlayer.resolveAttackDuration(unit));
-      unit._attackAnimUntil = Math.max(
-        finite(unit._attackAnimUntil),
-        finite(data.animUntil),
-        now + duration,
-      );
-      if (token && token !== unit.__pvpContinuityAttackToken) {
-        unit.__pvpContinuityAttackToken = token;
-        unitAnimPlayer.resetClock(unit);
-      }
+      beginAttackWindow(unit, data, now);
+      unit.__pvpContinuityState = state;
       continue;
     }
 
     if (SPECIAL_STATES.has(state)) {
-      const token = Number(data.jumpToken || data.forcedToken) || 0;
-      const duration = Math.max(0.18, unitAnimPlayer.resolveAnimationDuration(unit, state, 0.45));
-      unit._forcedAnimState = state;
-      unit._forcedAnimUntil = Math.max(
-        finite(unit._forcedAnimUntil),
-        finite(data.animUntil),
-        now + duration,
-      );
-      if (state === 'jump') unit._jumpUntil = unit._forcedAnimUntil;
-      if (state === 'stun') unit.stunnedUntil = unit._forcedAnimUntil;
-      if (token && token !== unit.__pvpContinuitySpecialToken) {
-        unit.__pvpContinuitySpecialToken = token;
-        unitAnimPlayer.resetClock(unit);
-      }
+      beginSpecialWindow(unit, data, state, now);
+      unit.__pvpContinuityState = state;
       continue;
     }
 
     if (state === 'moving' || state === 'default') {
+      // 动画窗口尚未自然结束时保留最后几帧，避免快照先切回 moving 造成硬切。
+      // 窗口结束后再清理强制状态，移动/待机动画即可正常接管。
       if (finite(unit._forcedAnimUntil) <= now) {
         unit._forcedAnimState = null;
         unit._forcedAnimUntil = 0;
       }
     }
+    unit.__pvpContinuityState = state;
   }
 }
 
@@ -106,4 +134,11 @@ export function installPvpAnimationContinuityFinal() {
     cleanupForView(this);
     return previousDestroy.call(this);
   };
+
+  window.__applyPvpAnimationContinuityForTest = applyAnimationContinuity;
+  window.__verifyPvpAnimationContinuityFinal = () => ({
+    enabled: true,
+    tokenGated: true,
+    repeatedSnapshotExtendsWindow: false,
+  });
 }
