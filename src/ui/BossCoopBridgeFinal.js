@@ -139,6 +139,7 @@ export function installBossCoopBridgeFinal() {
 
   window.__verifyBossCoopBridgeFinal = () => {
     const wrap = document.querySelector('.coop-boss-battle .battle-game-wrap');
+    const battle = window.__bossCoopFixtureBattle ?? window.__pvpFixtureBattle;
     return {
       enabled: true,
       active: Boolean(wrap),
@@ -146,7 +147,7 @@ export function installBossCoopBridgeFinal() {
       bossId: wrap?.dataset.bossId ?? null,
       difficulty: wrap?.dataset.bossDifficulty ?? null,
       title: document.querySelector('.coop-boss-battle .immersive-stage')?.textContent ?? null,
-      authority: Boolean(window.__pvpFixtureBattle?.__pvpAuthorityActive),
+      authority: Boolean(battle?.__pvpAuthorityActive),
     };
   };
 }
