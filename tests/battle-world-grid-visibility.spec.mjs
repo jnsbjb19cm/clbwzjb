@@ -84,3 +84,25 @@ test('mouse cell, card hover and drag ghost use the same real DOM cell center', 
 
   expect(ghostDistance).toBeLessThan(2);
 });
+
+test('damage and healing create visible card feedback effects at the affected unit', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const result = await page.evaluate(() => {
+    const view = window.__pvpFixtureBattle;
+    view.engine.cardFeedbackFx = [];
+    view.engine.spawnFloat(1, 2, -18);
+    view.engine.spawnFloat(3, 3, 12);
+    return window.__verifyBattleCardFeedbackFinal?.();
+  });
+
+  expect(result?.enabled).toBeTruthy();
+  expect(result?.kinds).toContain('damage');
+  expect(result?.kinds).toContain('heal');
+  expect(result?.count).toBeGreaterThanOrEqual(2);
+
+  await page.screenshot({ path: 'test-results/battle-card-feedback.png', fullPage: true });
+});
