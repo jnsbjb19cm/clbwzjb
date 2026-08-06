@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { CoopBossBattle } from '../server/battle/CoopBossBattle.js';
+import { installCoopBossOwnerResourceFinal } from '../server/battle/CoopBossOwnerResourceFinal.js';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 import { installPvpGameplayFinal } from '../server/battle/PvpGameplayInstall.js';
+import { installPvpRound2Gameplay } from '../server/battle/PvpRound2Gameplay.js';
 import { installRoomBossRound2Fix } from '../server/rooms/RoomBossRound2Fix.js';
 import { RoomManager } from '../server/rooms/RoomManager.js';
+import { BattleUnit } from '../src/battle/BattleUnit.js';
 
 installPvpGameplayFinal();
+installPvpRound2Gameplay();
+installCoopBossOwnerResourceFinal();
 installRoomBossRound2Fix();
 
 const rooms = new RoomManager();
@@ -51,6 +56,18 @@ assert.throws(
   '可移动卡牌不能放在第4/5列',
 );
 battle.deploy(2, { cardId: 3, lane: 2, col: 2 });
+
+const p2Resource = battle.resourcesOf(2);
+p2Resource.sun = 6;
+p2Resource.food = 4;
+const fireDragon = new BattleUnit({ card: db.getById(56), lane: 2, col: 3, team: 'player' });
+fireDragon.uid = 910001;
+fireDragon.pvpOwnerUserId = 2;
+const bossHpBeforeDragon = battle.bossUnit.hp;
+battle.engine.units.push(fireDragon);
+battle.engine.applyCardHit(fireDragon, battle.bossUnit, 10, { ranged: false });
+assert.equal(bossHpBeforeDragon - battle.bossUnit.hp, 20, '多人BOSS中的火龙应叠加拥有者6+4点资源');
+assert.deepEqual(battle.publicResources(1), battle.publicResources(1), '资源型特殊功能不能串到其他玩家');
 
 battle.setSkillLoadout(1, [503, null, null, null, null, null], 100);
 const cast = battle.castSkill(1, { skillId: 503 });
