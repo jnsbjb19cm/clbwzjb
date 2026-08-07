@@ -28,19 +28,17 @@ const battle = new PvpBattle({ roomId: 301, teamBlue: blue, teamRed: red, db });
 grantResources(battle, 1);
 addEnemyAt(battle.engine, 0, 0);
 
-// 敌方单位不影响放置；己方移动与固定单位允许同格。
+// 领域规则：敌方单位永远不影响己方部署；移动卡前三列可在所有位置重复部署；
+// 不可移动卡只会被己方不可移动卡占位。
 const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
 assert.equal(fixed.unit.cardId, 1, '己方不可移动单位应允许与己方可移动单位同格');
-assert.throws(
-  () => battle.deploy(1, { cardId: 3, lane: 0, col: 0 }),
-  /已有单位/,
-  '同格第二个己方可移动单位应被阻止',
-);
+const secondMovable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
+assert.equal(secondMovable.unit.cardId, 3, '前三列内已有单位也不能阻止己方可移动卡部署');
 assert.throws(
   () => battle.deploy(1, { cardId: 1, lane: 0, col: 0 }),
-  /已有单位/,
+  /不可移动|已有单位/,
   '同格第二个己方不可移动单位应被阻止',
 );
 assert.throws(
@@ -57,6 +55,7 @@ assert.throws(
   '红方可移动单位只能使用靠红方基地的9-11列',
 );
 redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
+redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
 redBattle.deploy(2, { cardId: 1, lane: 1, col: 9 });
 
 const boss = new CoopBossBattle({
@@ -68,6 +67,7 @@ const boss = new CoopBossBattle({
 });
 grantResources(boss, 3);
 addEnemyAt(boss.engine, 4, 1);
+boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
 boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
 boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
 assert.throws(
