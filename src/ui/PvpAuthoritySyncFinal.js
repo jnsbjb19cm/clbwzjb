@@ -7,6 +7,9 @@ import { calculateCardStats } from '../battle/CardStatFormula.js';
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritySyncFinal');
 const COLS = 12;
 const VISUAL_SMOOTHING = 14;
+const PROJECTILE_SMOOTHING = 22;
+const PROJECTILE_EXTRAPOLATE_SEC = 0.12;
+const UI_SYNC_INTERVAL = 0.1;
 
 function finite(value, fallback = 0) {
   const number = Number(value);
@@ -18,8 +21,9 @@ function isRedPerspective(view) {
 }
 
 function localTeam(view, canonicalTeam) {
+  if (canonicalTeam === 'neutral') return 'neutral';
   if (!isRedPerspective(view)) return canonicalTeam;
-  return canonicalTeam === 'player' ? 'enemy' : 'player';
+  return canonicalTeam === 'player' ? 'enemy' : canonicalTeam === 'enemy' ? 'player' : canonicalTeam;
 }
 
 function localCol(view, canonicalCol) {
@@ -36,7 +40,7 @@ function localBase(view, canonicalBase) {
 
 function mapAsset(mapId, side) {
   const id = String(mapId || '4');
-  if (id === '7') return `/battle/background/${side}rock.png`;
+  if (id === '7') return '/battle/xinsucai/leftrock.png';
   if (id === '4') return `/battle/background/${side}ice.png`;
   return `/battle/background/${side === 'left' ? 'leftcolumn1' : 'rightcolumn1'}.png`;
 }
@@ -90,6 +94,7 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.atk = finite(data.atk, unit.atk);
   unit.alive = true;
   unit.pvpRemote = true;
+  unit.pvpNeutral = data.neutral === true || data.team === 'neutral';
   unit.__authorityUid = data.uid;
   unit.__authorityTargetCol = targetCol;
   unit.__authorityTargetLane = targetLane;
@@ -102,13 +107,13 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.renderY = unit.lane;
 
   unit.attackingBase = Boolean(data.attackingBase);
-  if (data.state === 'attacking') unit._attackAnimUntil = engine.time + 0.22;
-  if (data.state === 'jump') unit._jumpUntil = engine.time + 0.22;
-  unit.stunnedUntil = data.state === 'stun' ? engine.time + 0.2 : 0;
-  unit.frozenUntil = data.state === 'frozen' ? engine.time + 0.2 : 0;
+  if (data.state === 'attacking') unit._attackAnimUntil = Math.max(unit._attackAnimUntil ?? 0, engine.time + 0.22);
+  if (data.state === 'jump') unit._jumpUntil = Math.max(unit._jumpUntil ?? 0, engine.time + 0.22);
+  unit.stunnedUntil = data.state === 'stun' ? Math.max(unit.stunnedUntil ?? 0, engine.time + 0.2) : unit.stunnedUntil;
+  unit.frozenUntil = data.state === 'frozen' ? Math.max(unit.frozenUntil ?? 0, engine.time + 0.2) : unit.frozenUntil;
 }
 
-function buildOrUpdateProjectile(view, existing, data, immediate) {
+function buildOrUpdateProjectile(view, existing, data, immediate, snapshotDt) {
   const owner = localTeam(view, data.owner);
   const startCol = localCol(view, data.startCol);
   const hitCol = localCol(view, data.hitCol);
@@ -138,6 +143,13 @@ function buildOrUpdateProjectile(view, existing, data, immediate) {
     visualOnly: Boolean(data.visualOnly),
     pierce: Boolean(data.pierce),
   });
+
+  const oldTargetX = finite(projectile.__authorityTargetX, targetX);
+  const oldTargetY = finite(projectile.__authorityTargetY, targetY);
+  const dt = Math.max(0.001, finite(snapshotDt, 0.05));
+  projectile.__authorityVx = existing ? (targetX - oldTargetX) / dt : 0;
+  projectile.__authorityVy = existing ? (targetY - oldTargetY) / dt : 0;
+  projectile.__authorityReceivedAt = performance.now();
 
   projectile.id = data.id;
   projectile.owner = owner;
@@ -171,11 +183,15 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   view.__pvpLatestSnapshot = snapshot;
 
   const engine = view.engine;
+  const previousSnapshotTime = finite(view.__pvpAuthoritySnapshotTime, finite(snapshot.t));
+  const nextSnapshotTime = finite(snapshot.t, previousSnapshotTime);
+  const snapshotDt = Math.max(0.001, nextSnapshotTime - previousSnapshotTime || 0.05);
+  view.__pvpAuthoritySnapshotTime = nextSnapshotTime;
   const firstSnapshot = !view.__pvpHasAuthoritySnapshot;
   view.__pvpHasAuthoritySnapshot = true;
-  engine.time = finite(snapshot.t, engine.time);
+  engine.time = nextSnapshotTime;
 
-  const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.uid), unit]));
+  const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.__authorityUid ?? unit.uid), unit]));
   const units = [];
   for (const data of snapshot.units ?? []) {
     const card = view.db?.getById?.(data.cardId);
@@ -199,7 +215,13 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
 
   const existingProjectiles = new Map((engine.projectiles ?? []).map((item) => [Number(item.id), item]));
   engine.projectiles = (snapshot.projectiles ?? []).map((data) =>
-    buildOrUpdateProjectile(view, existingProjectiles.get(Number(data.id)), data, firstSnapshot || force));
+    buildOrUpdateProjectile(
+      view,
+      existingProjectiles.get(Number(data.id)),
+      data,
+      firstSnapshot || force,
+      snapshotDt,
+    ));
 
   const ownTeam = String(view.pvp?.team || 'blue');
   const enemyTeam = ownTeam === 'red' ? 'blue' : 'red';
@@ -212,29 +234,22 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   engine.sunlight = energy;
   engine.food = energy;
 
-  if (snapshot.status === 'finished') {
-    engine.status = snapshot.winner === ownTeam ? 'win' : 'lose';
-  } else {
-    engine.status = 'playing';
-  }
-
+  engine.status = snapshot.status === 'finished'
+    ? (snapshot.winner === ownTeam ? 'win' : 'lose')
+    : 'playing';
   engine.waveNumber = 0;
   engine.totalWaves = 0;
-  engine.floats = [];
-  engine.deployEffects = [];
-  engine.impactFx = [];
-  engine.bumpFx = [];
+
+  // 权威快照只替换权威状态，不能抹掉客户端尚未播放完的视觉反馈。
+  // floats/deploy/impact/bump 由各自真实时间生命周期自行清理。
+  engine.floats ??= [];
+  engine.deployEffects ??= [];
+  engine.impactFx ??= [];
+  engine.bumpFx ??= [];
 
   view.lastHandKey = '';
   view.lastInfoKey = '';
   view.lastSkillKey = '';
-  if (view.viewRoot) {
-    view.renderHand(view.viewRoot);
-    view.renderCardInfo(view.viewRoot);
-    view.renderSkillPanel(view.viewRoot);
-    view.syncHud(view.viewRoot);
-    view.syncPlaceGridOverlay(view.viewRoot);
-  }
   setStatus(view, `服务器同步 · ${snapshot.t?.toFixed?.(1) ?? snapshot.t ?? 0}s`, true);
 }
 
@@ -242,28 +257,49 @@ function advanceAuthorityVisuals(view, dt) {
   const amount = Math.min(1, Math.max(0, dt) * VISUAL_SMOOTHING);
   for (const unit of view.engine?.units ?? []) {
     unit._prevRenderX = unit.col;
-    if (Number.isFinite(unit.__authorityTargetCol)) {
-      unit.col += (unit.__authorityTargetCol - unit.col) * amount;
-    }
-    if (Number.isFinite(unit.__authorityTargetLane)) {
-      unit.lane += (unit.__authorityTargetLane - unit.lane) * amount;
-    }
+    if (Number.isFinite(unit.__authorityTargetCol)) unit.col += (unit.__authorityTargetCol - unit.col) * amount;
+    if (Number.isFinite(unit.__authorityTargetLane)) unit.lane += (unit.__authorityTargetLane - unit.lane) * amount;
     unit.renderX = unit.col;
     unit.renderY = unit.lane;
   }
+
+  const projectileAmount = Math.min(1, Math.max(0, dt) * PROJECTILE_SMOOTHING);
+  const now = performance.now();
   for (const projectile of view.engine?.projectiles ?? []) {
-    if (Number.isFinite(projectile.__authorityTargetX)) {
-      projectile.x += (projectile.__authorityTargetX - projectile.x) * amount;
-    }
-    if (Number.isFinite(projectile.__authorityTargetY)) {
-      projectile.y += (projectile.__authorityTargetY - projectile.y) * amount;
-    }
+    const age = Math.min(
+      PROJECTILE_EXTRAPOLATE_SEC,
+      Math.max(0, (now - finite(projectile.__authorityReceivedAt, now)) / 1000),
+    );
+    let targetX = finite(projectile.__authorityTargetX, projectile.x)
+      + finite(projectile.__authorityVx) * age;
+    let targetY = finite(projectile.__authorityTargetY, projectile.y)
+      + finite(projectile.__authorityVy) * age;
+
+    // 视觉外推不能越过服务器给出的实际命中点。
+    const endX = finite(projectile.hitCol, targetX);
+    const vx = finite(projectile.__authorityVx);
+    if (vx > 0) targetX = Math.min(targetX, endX);
+    else if (vx < 0) targetX = Math.max(targetX, endX);
+    targetY = Math.max(-0.5, Math.min(4.5, targetY));
+
+    projectile.x += (targetX - projectile.x) * projectileAmount;
+    projectile.y += (targetY - projectile.y) * projectileAmount;
   }
+}
+
+function syncAuthorityUi(view) {
+  if (!view.viewRoot) return;
+  view.renderHand(view.viewRoot);
+  view.syncCooldownOverlay(view.viewRoot);
+  view.renderCardInfo(view.viewRoot);
+  view.syncHud(view.viewRoot);
+  view.syncPlaceGridOverlay(view.viewRoot);
 }
 
 function startAuthorityLoop(view) {
   view.stopLoop();
   view.lastTs = performance.now();
+  view.__authorityUiElapsed = 0;
 
   const tick = (timestamp) => {
     if (!view.__pvpAuthorityActive || !view.engine || !view.renderer) {
@@ -277,19 +313,14 @@ function startAuthorityLoop(view) {
     view.engine.cooldowns = (view.engine.cooldowns ?? []).map((cooldown) => Math.max(0, cooldown - dt));
     view.renderer.draw(view.engine);
 
-    if (view.viewRoot) {
-      view.renderHand(view.viewRoot);
-      view.syncCooldownOverlay(view.viewRoot);
-      view.renderCardInfo(view.viewRoot);
-      view.syncHud(view.viewRoot);
-      view.syncPlaceGridOverlay(view.viewRoot);
+    view.__authorityUiElapsed += dt;
+    if (view.__authorityUiElapsed >= UI_SYNC_INTERVAL) {
+      view.__authorityUiElapsed = 0;
+      syncAuthorityUi(view);
     }
 
-    if (view.engine.status === 'playing') {
-      view.raf = requestAnimationFrame(tick);
-    } else {
-      view.raf = null;
-    }
+    if (view.engine.status === 'playing') view.raf = requestAnimationFrame(tick);
+    else view.raf = null;
   };
 
   view.raf = requestAnimationFrame(tick);
@@ -315,9 +346,7 @@ async function joinAuthority(view) {
     return;
   }
   try {
-    const response = await view.pvpSocket.emitAck('pvp:authority:join', {
-      roomId: view.pvp?.roomId,
-    });
+    const response = await view.pvpSocket.emitAck('pvp:authority:join', { roomId: view.pvp?.roomId });
     if (response?.team) view.pvp.team = response.team;
     if (response?.snapshot) applySnapshot(view, response.snapshot, { force: true });
   } catch (error) {
@@ -339,12 +368,8 @@ function installAuthorityForView(view) {
   view.viewRoot?.querySelector?.('#result-next')?.remove?.();
 
   if (view.pvpSocket?.on) {
-    view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
-      applySnapshot(view, snapshot);
-    });
-    view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
-      applySnapshot(view, snapshot, { force: true });
-    });
+    view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applySnapshot(view, snapshot));
+    view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => applySnapshot(view, snapshot, { force: true }));
   }
 
   installVisibilityRecovery(view);
@@ -428,6 +453,7 @@ export function installPvpAuthoritySyncFinal() {
         entry.card,
         entry.instance?.craftQuality ?? 1,
         entry.instance?.star ?? entry.instance?.strengthLv ?? 0,
+        entry.instance?.attributeRoll ?? null,
       );
       this.engine.cooldowns[handIndex] = Math.max(0, finite(stats.cd));
       this.engine.cancelPlacing();
@@ -468,10 +494,12 @@ export function installPvpAuthoritySyncFinal() {
       enabled: true,
       active: Boolean(battle),
       authoritative: Boolean(document.querySelector('.pvp-authority-status')),
-      snapshotSeq: Number(document.querySelector('.pvp-wilderness-battle')?.closest('#lobby-battle')?.__pvpAuthoritySeq || 0),
       viewport: { width: window.innerWidth, height: window.innerHeight },
       battleRect: rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
       columns: document.querySelectorAll('[data-pvp-authority-column]').length,
+      projectileExtrapolateSec: PROJECTILE_EXTRAPOLATE_SEC,
+      uiSyncInterval: UI_SYNC_INTERVAL,
+      preservesVisualQueues: true,
     };
   };
 }
