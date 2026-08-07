@@ -49,7 +49,6 @@ export class ItemUseSystem {
       const kind = SKILL_BOOK_KIND[id];
       player.skillBookPoints ??= { attack: 0, defense: 0, support: 0 };
       player.skillBookPoints[kind] = (Number(player.skillBookPoints[kind]) || 0) + 1;
-      // 当前天赋树使用统一点数预算。保留类型记录，同时把这一本书转换成一个可立即消费的额外天赋点。
       player.extraTalentPoints = (Number(player.extraTalentPoints) || 0) + 1;
       inventory.consumeAt(slotIndex, 1);
       const label = { attack: '攻击', defense: '防御', support: '辅助' }[kind];
@@ -57,8 +56,9 @@ export class ItemUseSystem {
     }
 
     if (id === 87) {
-      if (!this.heroSkills) return { ok: false, error: '技能系统尚未载入，不能使用遗忘卷轴' };
-      const refund = Number(this.heroSkills.resetTalents?.()) || 0;
+      const heroSkills = this.heroSkills ?? globalThis.__clbwzHeroSkills ?? null;
+      if (!heroSkills) return { ok: false, error: '技能系统尚未载入，不能使用遗忘卷轴' };
+      const refund = Number(heroSkills.resetTalents?.()) || 0;
       player.extraTalentPoints = (Number(player.extraTalentPoints) || 0) + refund;
       inventory.consumeAt(slotIndex, 1);
       return {
