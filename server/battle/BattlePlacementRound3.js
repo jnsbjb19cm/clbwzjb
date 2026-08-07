@@ -11,22 +11,31 @@ function sameCell(aLane, aCol, bLane, bCol) {
   return finiteInt(aLane) === finiteInt(bLane) && finiteInt(aCol) === finiteInt(bCol);
 }
 
-function withFilteredOccupants(battle, payload, side, movable, callback) {
+/**
+ * 兼容现有 PvpBattle/CoopBossBattle 的旧“任意单位占格”检查。
+ * 领域规则只有两条占位约束：
+ * 1. 可移动卡在己方前三列任何位置都能部署，当前格单位完全不参与资格判断；
+ * 2. 不可移动卡只会被己方不可移动卡占位。
+ * 敌方单位、中立单位和己方可移动单位都不能阻止不可移动卡部署。
+ */
+function withPlacementOccupants(battle, payload, side, movable, callback) {
   const engine = battle.engine;
   const lane = finiteInt(payload?.lane);
   const col = finiteInt(payload?.col);
   const previousGetUnitsAt = engine.getUnitsAt;
-  engine.getUnitsAt = function getRound3PlacementUnits(queryLane, queryCol) {
+
+  engine.getUnitsAt = function getPlacementOccupants(queryLane, queryCol) {
     const units = previousGetUnitsAt.call(this, queryLane, queryCol);
     if (!sameCell(queryLane, queryCol, lane, col)) return units;
-    // 原 deploy 仍负责所有资源、冷却、单位创建与广播。
-    // 仅把占位检查收窄到“己方同类型”，敌方和己方另一类型都不影响放置。
+    if (movable) return [];
     return units.filter((unit) =>
       unit?.alive
       && unit.team === side
-      && Boolean(unit.isMovable?.()) === movable,
+      && !unit.pvpNeutral
+      && !unit.isMovable?.(),
     );
   };
+
   try {
     return callback();
   } finally {
@@ -58,7 +67,7 @@ export function installBattlePlacementRound3() {
     const col = finiteInt(payload.col);
     validatePvpColumns(team, movable, col);
     const side = team === 'red' ? 'enemy' : 'player';
-    return withFilteredOccupants(
+    return withPlacementOccupants(
       this,
       payload,
       side,
@@ -75,7 +84,7 @@ export function installBattlePlacementRound3() {
     const col = finiteInt(payload.col);
     if (movable && (col < 0 || col > 2)) throw new Error('可移动卡牌只能放在己方靠基地3列');
     if (!movable && (col < 0 || col > 4)) throw new Error('不可移动卡牌只能放在己方5列');
-    return withFilteredOccupants(
+    return withPlacementOccupants(
       this,
       payload,
       'player',
