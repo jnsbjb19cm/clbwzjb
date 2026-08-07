@@ -11,8 +11,8 @@ const db = getPvpCardDb();
 const blue = [{ userId: 1, nickname: '蓝方', team: 'blue' }];
 const red = [{ userId: 2, nickname: '红方', team: 'red' }];
 
-function addEnemyAt(engine, lane, col) {
-  const enemy = new BattleUnit({ card: db.getById(5), lane, col, team: 'enemy' });
+function addEnemyAt(engine, lane, col, cardId = 5) {
+  const enemy = new BattleUnit({ card: db.getById(cardId), lane, col, team: 'enemy' });
   enemy.uid = 990001 + engine.units.length;
   engine.units.push(enemy);
   return enemy;
@@ -28,8 +28,6 @@ const battle = new PvpBattle({ roomId: 301, teamBlue: blue, teamRed: red, db });
 grantResources(battle, 1);
 addEnemyAt(battle.engine, 0, 0);
 
-// 领域规则：敌方单位永远不影响己方部署；移动卡前三列可在所有位置重复部署；
-// 不可移动卡只会被己方不可移动卡占位。
 const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
@@ -86,4 +84,39 @@ const attacked = battle.engine.tryAttack(attacker);
 assert.equal(attacked, true, '测试单位应能发起攻击');
 assert.ok(attacker.atkTimer >= 2.55, '权威模式攻击冷却不得快于动画安全下限');
 
-console.log('Round-three placement and attack pacing verification passed.');
+// 蒲公英医生原始 atk=0 / atk_rate=0：高品质、高星和属性洗练也不能凭空获得1点攻击。
+const doctor = new BattleUnit({
+  card: db.getById(22),
+  lane: 2,
+  col: 1,
+  team: 'player',
+  instance: {
+    craftQuality: 5,
+    strengthLv: 14,
+    attributeRoll: { atk: 20, hp: 20, cd: 20 },
+  },
+});
+assert.equal(doctor.atk, 0, '蒲公英医生在任何强化状态下都必须保持0攻击');
+assert.equal(Number(doctor.atkRate), 0, '蒲公英医生 atk_rate 必须保持0');
+doctor.atkTimer = 0;
+battle.engine.units.push(doctor);
+assert.equal(battle.engine.tryAttack(doctor), false, 'atk_rate=0的治疗卡不能进入普通攻击链');
+
+// 西瓜太郎等移动近战：起手时目标合法，则动画出手帧必须结算伤害；
+// 目标在动画期间轻微移动不能把已成立攻击取消。
+const meleeBattle = new PvpBattle({ roomId: 304, teamBlue: blue, teamRed: red, db });
+const watermelon = new BattleUnit({ card: db.getById(7), lane: 2, col: 2, team: 'player' });
+const meleeTarget = new BattleUnit({ card: db.getById(5), lane: 2, col: 3, team: 'enemy' });
+watermelon.uid = 880001;
+meleeTarget.uid = 880002;
+watermelon.atkTimer = 0;
+watermelon.moveSpeed = 0;
+meleeTarget.moveSpeed = 0;
+meleeBattle.engine.units.push(watermelon, meleeTarget);
+const hpBefore = meleeTarget.hp;
+assert.equal(meleeBattle.engine.tryAttack(watermelon), true, '西瓜太郎应成功进入攻击起手');
+meleeTarget.col = 4.5;
+for (let i = 0; i < 40 && meleeTarget.hp === hpBefore; i += 1) meleeBattle.engine.tick(0.05);
+assert.ok(meleeTarget.hp < hpBefore, '西瓜太郎的近战伤害必须在动画出手帧结算');
+
+console.log('Round-three placement, healer, melee and attack pacing verification passed.');
