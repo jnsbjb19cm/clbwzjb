@@ -53,8 +53,10 @@ export function calculateCardStats(card, craftQuality = 2, stars = 0) {
   const quality = normalizeBattleCraftQuality(craftQuality);
   const P = getBattleQualityMultiplier(quality);
   const Q = Math.max(0, Number(stars) || 0);
-  const R = getStarAttackBonus(Q);
   const baseAtk = Math.max(0, Number(card?.atk ?? card?.card_atk) || 0);
+  // 原始攻击为 0 的治疗/辅助/防御卡永远保持 0 攻击。
+  // 星级只能强化“原本具备攻击能力”的卡，不能凭空给蒲公英医生等辅助卡制造攻击力。
+  const R = baseAtk > 0 ? getStarAttackBonus(Q) : 0;
   const baseHp = Math.max(0, Number(card?.hp ?? card?.card_hp) || 0);
   const baseCooldown = Math.max(0, Number(card?.cooldown ?? card?.card_cd) || 0);
   const M = getStarCooldownReduction(baseCooldown, Q);
