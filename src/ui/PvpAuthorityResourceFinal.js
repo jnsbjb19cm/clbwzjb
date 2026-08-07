@@ -44,9 +44,7 @@ function applyAuthorityState(view, snapshot) {
     view.engine.heroMp = Math.max(0, finite(skill.mp, view.engine.heroMp));
     view.engine.heroMpMax = Math.max(1, finite(skill.maxMp, view.engine.heroMpMax));
     if (Array.isArray(skill.loadout)) view.engine.skillLoadout = [...skill.loadout];
-    if (view.engine.skills) {
-      view.engine.skills.cooldowns = { ...(skill.cooldowns ?? {}) };
-    }
+    if (view.engine.skills) view.engine.skills.cooldowns = { ...(skill.cooldowns ?? {}) };
   }
 
   view.lastHandKey = '';
@@ -145,15 +143,9 @@ function installResourceSync(view) {
   view.__pvpResourceSyncInstalled = true;
 
   if (view.pvpSocket?.on) {
-    view.__pvpResourceSnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
-      applyAuthorityState(view, snapshot);
-    });
-    view.__pvpResourceFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
-      applyAuthorityState(view, snapshot);
-    });
-    view.__pvpSkillCastUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (payload) => {
-      showAuthoritySkill(view, payload);
-    });
+    view.__pvpResourceSnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applyAuthorityState(view, snapshot));
+    view.__pvpResourceFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => applyAuthorityState(view, snapshot));
+    view.__pvpSkillCastUnsub = view.pvpSocket.on('pvp:authority:skill-cast', (payload) => showAuthoritySkill(view, payload));
   }
 
   installSkillTargetCapture(view);
@@ -165,13 +157,12 @@ function installResourceSync(view) {
     void view.pvpSocket.emitAck('pvp:authority:set-loadout', {
       loadout: [...(view.engine?.skillLoadout ?? [])],
       maxMp: finite(view.engine?.heroMpMax, 100),
-    }).then((response) => {
-      applyAuthorityState(view, response?.snapshot ?? view.__pvpLatestSnapshot);
-    }).catch((error) => {
-      view.engine.skillTargetError = error?.message || '技能配置同步失败';
-      view.lastInfoKey = '';
-      if (view.viewRoot) view.renderCardInfo(view.viewRoot);
-    });
+    }).then((response) => applyAuthorityState(view, response?.snapshot ?? view.__pvpLatestSnapshot))
+      .catch((error) => {
+        view.engine.skillTargetError = error?.message || '技能配置同步失败';
+        view.lastInfoKey = '';
+        if (view.viewRoot) view.renderCardInfo(view.viewRoot);
+      });
   }
 }
 
@@ -201,9 +192,7 @@ export function installPvpAuthorityResourceFinal() {
 
   const previousCanDragCard = BattleView.prototype.canDragCard;
   BattleView.prototype.canDragCard = function canDragWithPersonalResources(handIndex) {
-    if (!this.pvp || !this.__pvpAuthorityActive) {
-      return previousCanDragCard.call(this, handIndex);
-    }
+    if (!this.pvp || !this.__pvpAuthorityActive) return previousCanDragCard.call(this, handIndex);
     const entry = this.engine?.deck?.[handIndex];
     const card = entry?.card;
     if (!card) return false;
@@ -250,6 +239,9 @@ export function installPvpAuthorityResourceFinal() {
         col: canonicalCol,
         craftQuality: Number(instance.craftQuality ?? 1),
         strengthLv: Number(instance.strengthLv ?? instance.star ?? 0),
+        attributeRoll: instance.attributeRoll ? { ...instance.attributeRoll } : null,
+        customName: typeof instance.customName === 'string' ? instance.customName : null,
+        awakened: Boolean(instance.awakened),
       });
       applyAuthorityState(this, response?.snapshot ?? this.__pvpLatestSnapshot);
 
@@ -257,6 +249,7 @@ export function installPvpAuthorityResourceFinal() {
         card,
         instance.craftQuality ?? 1,
         instance.star ?? instance.strengthLv ?? 0,
+        instance.attributeRoll ?? null,
       );
       this.engine.cooldowns[handIndex] = Math.max(0, finite(stats.cd));
       this.engine.cancelPlacing();
