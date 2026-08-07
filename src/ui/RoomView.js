@@ -24,11 +24,12 @@ const SIZE_OPTIONS = [
 const TYPE_LABEL = { pvp: 'PVP', boss: 'BOSS', pve: 'PVE' };
 
 export class RoomView {
-  constructor(db, { cardInventory, createBoss, onNavigate } = {}) {
+  constructor(db, { cardInventory, createBoss, createAdventure, onNavigate } = {}) {
     this.db = db;
     this.cardInventory = cardInventory;
     this.onNavigate = onNavigate;
     this.createBoss = createBoss || null;
+    this.createAdventure = createAdventure || null;
     this.socket = new SocketClient({ getToken: () => authStore.token });
     this.room = null;
     this.rooms = [];
@@ -42,7 +43,6 @@ export class RoomView {
 
   render(root) {
     this.root = root;
-    // 刷新场景：先恢复登录态（否则 currentUserId 为空，队伍/房主判定失效）
     if (!authStore.user && authStore.isLoggedIn()) {
       authStore.restore().catch(() => {}).then(() => {
         if (!this.root) return;
@@ -60,10 +60,25 @@ export class RoomView {
   }
 
   autoCreateRoom() {
-    if (this.createBoss) {
-      // 野外冒险创建 BOSS 房间：BOSS名[难度] 房间简介由服务端生成
+    if (this.createAdventure) {
+      const adventure = this.createAdventure;
+      this.createAdventure = null;
       this.socket
-        .createRoom({ mode: 'boss', bossId: this.createBoss.bossId, difficulty: this.createBoss.difficulty })
+        .createRoom({
+          mode: 'pve',
+          stageId: Number(adventure.stageId) || 1,
+          mapId: String(adventure.mapId || '1'),
+          name: adventure.stageName || `野外关卡${Number(adventure.stageId) || 1}`,
+        })
+        .then((room) => this.enterRoom(room))
+        .catch((e) => this.notice(e.message));
+      return;
+    }
+    if (this.createBoss) {
+      const boss = this.createBoss;
+      this.createBoss = null;
+      this.socket
+        .createRoom({ mode: 'boss', bossId: boss.bossId, difficulty: boss.difficulty })
         .then((room) => this.enterRoom(room))
         .catch((e) => this.notice(e.message));
     }
@@ -127,7 +142,6 @@ export class RoomView {
             <button class="lobby-menu-btn lobby-menu-exit" id="lobby-exit">退出</button>
           </div>
 
-          <!-- 创建说明（只创建 PVP，不选规模） -->
           <div id="lobby-room-inside" class="lobby-room-inside hidden"></div>
           <div id="lobby-battle" class="lobby-battle hidden"></div>
         </div>
@@ -140,6 +154,11 @@ export class RoomView {
     const stage = this.root?.querySelector('.lobby-stage');
     if (!stage) return;
     const apply = () => {
+      // 战斗场地自己管理 viewport；房间大厅/准备房才使用 1632×918 缩放。
+      if (document.body.classList.contains('pvp-battle-active')) {
+        stage.style.transform = 'none';
+        return;
+      }
       const s = Math.min(window.innerWidth / 1632, window.innerHeight / 918);
       stage.style.transform = `scale(${s})`;
     };
@@ -158,7 +177,6 @@ export class RoomView {
       });
     });
     this.root.querySelector('#lobby-create').addEventListener('click', () => {
-      // 战斗大厅只能创建 PVP 房间（不询问规模，双方人数相等即可开始）
       this.socket
         .createRoom({ mode: 'pvp' })
         .then((room) => this.enterRoom(room))
@@ -204,8 +222,6 @@ export class RoomView {
       }),
       this.socket.on('room:snapshot', (room) => {
         if (room && this.room) { this.refreshRoom(room); return; }
-        // 未进房间但收到快照：可能是刷新后残留的旧房间，也可能正在创建/加入（快照先于 ack 到达）
-        // 延迟检查：若 600ms 后仍未进房间（非创建/加入场景），才离开旧房间
         if (room && !this._staleCleanupScheduled) {
           this._staleCleanupScheduled = true;
           setTimeout(() => {
@@ -220,7 +236,7 @@ export class RoomView {
       this.socket.on('room:kicked', () => {
         this.room = null;
         this.notice('你已被房主移出房间');
-        audio.playBgm('city', { fade: true });
+        audio.playBgm('room', { fade: true });
         this.exitRoom();
       }),
       this.socket.on('pvp:snapshot', (snap) => {
@@ -295,7 +311,6 @@ export class RoomView {
     this.renderPlayerInfo();
   }
 
-  /** 观战：订阅房间战斗快照（只读） */
   watchRoom(roomId) {
     const room = (this.rooms ?? []).find((r) => r.id === roomId);
     this.watchingRoomId = roomId;
@@ -335,7 +350,6 @@ export class RoomView {
     }
   }
 
-  // ---------------- 房间内（统一用 DeckSelectView 原选卡组界面） ----------------
   enterRoom(room) {
     this.room = room;
     this.myTeam = room.members?.find((m) => String(m.userId) === String(this.currentUserId()))?.team ?? 'blue';
@@ -352,7 +366,6 @@ export class RoomView {
     return authStore.snapshot?.profile?.userId ?? authStore.user?.id ?? '';
   }
 
-  /** 房间快照更新：重新渲染房间界面（成员/规则同步） */
   refreshRoom(room) {
     if (room) this.room = room;
     if (!this.room || !this.root) return;
@@ -365,14 +378,12 @@ export class RoomView {
     if (!panel || !this.room) return;
     const members = this.room.members ?? [];
     const meId = this.currentUserId();
-    console.log('[room-debug] meId=', meId, 'myTeam=', this.myTeam, 'members=', members.map((m) => m.nickname + ':' + m.team + ':' + m.userId).join(' | '));
     const myMember = members.find((m) => String(m.userId) === String(meId));
     const isHost = myMember?.isHost;
     const isBoss = this.room.mode === 'boss';
     const boss = BOSS_LIST.find((b) => b.id === this.room.bossId);
     const stageId = isBoss ? 1 : Number(this.room.stageId || 1);
 
-    // 房间内统一使用 DeckSelectView（原选卡组界面）；房间简介显示在标题
     if (!this.deckSelect) this.deckSelect = new DeckSelectView();
     this.deckSelect.render(panel, {
       db: this.db,
@@ -402,7 +413,6 @@ export class RoomView {
     });
   }
 
-  /** 房间内聊天：监听 BattleRoomExact 聊天框的发送事件（clbwz:room-chat-send） */
   bindRoomChat() {
     if (this.chatSendHandler) return;
     this.chatSendHandler = (e) => {
@@ -412,7 +422,6 @@ export class RoomView {
     window.addEventListener('clbwz:room-chat-send', this.chatSendHandler);
   }
 
-  /** 发送消息：房间内走房间聊天，大厅走全局聊天 */
   sendText(text) {
     if (!text || !text.trim()) return;
     if (this.room) this.socket.sendChat(text.trim()).catch((e) => this.notice(e.message));
@@ -438,17 +447,16 @@ export class RoomView {
   leaveRoom() {
     this.socket.leaveRoom().then(() => {
       this.room = null;
-      audio.playBgm('city', { fade: true });
+      // 返回的是“查找房间大厅”，不是主城，因此保持房间大厅音乐。
+      audio.playBgm('room', { fade: true });
       this.exitRoom();
     }).catch((e) => this.notice(e.message));
   }
 
-  // ---------------- 对战战场 ----------------
   enterBattle() {
     this.root.querySelector('#lobby-room-inside').classList.add('hidden');
     const panel = this.root.querySelector('#lobby-battle');
     panel.classList.remove('hidden');
-    // PVP：房间容器内直接渲染野外战斗（BattleView 完整实现：背景/柱子/资源/手牌/放置/攻击，本地引擎 + 部署转发）
     if (this.room?.mode === 'pvp') {
       this.roomBattleView = new BattleView(this.db, {
         cardInventory: this.cardInventory,
@@ -460,7 +468,6 @@ export class RoomView {
       this.attachPvpExit(panel);
       return;
     }
-    // BOSS/PVE 快照战场
     document.body.classList.add('battle-immersive');
     panel.innerHTML = `
       <div class="page battle-page battle-immersive-page">
@@ -481,7 +488,6 @@ export class RoomView {
           </div>
         </div>
       </div>`;
-    // 网格 cells（同野外：12×5）
     const overlay = panel.querySelector('#place-grid-overlay');
     if (overlay) {
       const cells = [];
@@ -492,7 +498,6 @@ export class RoomView {
       }
       overlay.innerHTML = cells.join('');
     }
-    // canvas 尺寸（同野外：战场 wrap 实际尺寸 + 网格同 scale）
     const stage = panel.querySelector('.battlefield-wrap');
     const canvas = panel.querySelector('#battle-canvas');
     if (stage && canvas) {
@@ -528,7 +533,6 @@ export class RoomView {
     this.renderBattle();
   }
 
-  /** PVP：退出战斗（离开房间回大厅） */
   attachPvpExit(panel) {
     if (!panel || panel.querySelector('#pvp-exit-ov')) return;
     const btn = document.createElement('button');
@@ -548,7 +552,6 @@ export class RoomView {
 
   exitBattle() {
     document.body.classList.remove('battle-immersive');
-    // 战斗已开始：退出直接离开房间回大厅
     this.renderer = null;
     this.snap = null;
     if (this.room) {
@@ -594,7 +597,6 @@ export class RoomView {
     this.renderHand();
   }
 
-  /** 手牌：野外卡牌样式（deck-slot），点击选卡 → 点击战场部署 */
   renderHand() {
     const hand = this.root.querySelector('#hand');
     if (!hand) return;
@@ -626,7 +628,6 @@ export class RoomView {
     }
   }
 
-  /** 放置提示：选卡后提示点击战场 */
   updateDeployTip() {
     const tip = this.root.querySelector('#deploy-tip');
     if (!tip) return;
