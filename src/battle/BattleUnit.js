@@ -17,7 +17,7 @@ export class BattleUnit {
   constructor({ card, lane, col, team, instance }) {
     this.uid = ++uid;
     this.cardId = card.id;
-    this.name = card.name;
+    this.name = instance?.customName || card.name;
     this.res = card.spriteRes;
     this.lane = lane;
     this.col = col;
@@ -25,8 +25,10 @@ export class BattleUnit {
     this.craftQuality = normalizeBattleCraftQuality(instance?.craftQuality);
     this.star = Math.max(0, Number(instance?.star ?? instance?.strengthLv) || 0);
     this.strengthLv = this.star;
+    this.attributeRoll = instance?.attributeRoll ?? null;
+    this.awakened = Boolean(instance?.awakened);
 
-    const stats = calculateCardStats(card, this.craftQuality, this.star);
+    const stats = calculateCardStats(card, this.craftQuality, this.star, this.attributeRoll);
     this.maxHp = Math.max(1, roundBattleAmount(stats.hp));
     this.baseMaxHp = this.maxHp;
     this.hp = this.maxHp;
@@ -71,48 +73,18 @@ export class BattleUnit {
     this.renderY = lane;
   }
 
-  isMovable() {
-    return this.moveSpeed > 0;
-  }
+  isMovable() { return this.moveSpeed > 0; }
+  isProtector() { return this.atkStyle === 1 && (this.cardType === 2 || this.cardId === 2 || this.cardId === 21); }
+  isLowTarget() { return FORCED_TARGETABLE_CARD_IDS.has(this.cardId) ? false : this.atkStyle === 9; }
+  isSpikeTrap() { return this.atkStyle === 9; }
+  isFlying() { return this.viewType === 6 && !this._baseLandingRequested && !this._aerialLanded; }
+  isRanged() { return [2, 3, 17, 18, 19].includes(this.atkStyle) || this.viewType === 1 || this.cardId === 46; }
+  isMelee() { return this.atkStyle === 7 || this.viewType === 2; }
+  isDefensive() { return this.atkStyle === 1 && this.atk <= 0; }
 
-  isProtector() {
-    return this.atkStyle === 1 && (this.cardType === 2 || this.cardId === 2 || this.cardId === 21);
-  }
+  get range() { return this.isRanged() ? REMOTE_RANGE : 1; }
 
-  isLowTarget() {
-    if (FORCED_TARGETABLE_CARD_IDS.has(this.cardId)) return false;
-    return this.atkStyle === 9;
-  }
-
-  /** 地刺/强化地刺（atk_style=9） */
-  isSpikeTrap() {
-    return this.atkStyle === 9;
-  }
-
-  isFlying() {
-    return this.viewType === 6 && !this._baseLandingRequested && !this._aerialLanded;
-  }
-
-  isRanged() {
-    return [2, 3, 17, 18, 19].includes(this.atkStyle) || this.viewType === 1 || this.cardId === 46;
-  }
-
-  isMelee() {
-    return this.atkStyle === 7 || this.viewType === 2;
-  }
-
-  isDefensive() {
-    return this.atkStyle === 1 && this.atk <= 0;
-  }
-
-  get range() {
-    // 远程：全图；近战：1 格（可攻击相邻格，避免差一格/同速追逐永远打不到）
-    return this.isRanged() ? REMOTE_RANGE : 1;
-  }
-
-  isParabola() {
-    return this.atkStyle === 3 || this.cardId === 72 || this.name.includes('椰子');
-  }
+  isParabola() { return this.atkStyle === 3 || this.cardId === 72 || this.name.includes('椰子'); }
 
   takeDamage(amount, now = 0) {
     if (this.invulnUntil && now < this.invulnUntil) return 0;
@@ -125,13 +97,8 @@ export class BattleUnit {
     return dmg;
   }
 
-  isFrozen(now) {
-    return this.frozenUntil && now < this.frozenUntil;
-  }
-
-  isStunned(now) {
-    return this.stunnedUntil && now < this.stunnedUntil;
-  }
+  isFrozen(now) { return this.frozenUntil && now < this.frozenUntil; }
+  isStunned(now) { return this.stunnedUntil && now < this.stunnedUntil; }
 
   heal(amount) {
     const raw = Number(amount);
@@ -142,7 +109,5 @@ export class BattleUnit {
     return roundBattleAmount(this.hp - before);
   }
 
-  getBaseFracCol() {
-    return getOpponentBaseFracCol(this.team);
-  }
+  getBaseFracCol() { return getOpponentBaseFracCol(this.team); }
 }
