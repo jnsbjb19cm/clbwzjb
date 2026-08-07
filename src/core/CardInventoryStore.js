@@ -7,12 +7,31 @@ const STORAGE_KEY = CARD_INVENTORY_STORAGE_KEY;
 
 const STARTER_EXTRA = [5, 6, 8, 12, 13, 20, 21, 23, 24, 26, 27, 28, 30, 31, 32, 33, 35, 36, 37, 38];
 
-/** 红钻扩容阶梯：200 起每 +20 格 */
 const EXPAND_STEPS = Array.from({ length: 15 }, (_, i) => {
   const slots = DEFAULT_SLOT_COUNT + (i + 1) * 20;
   return { slots, cost: 10 + i * 4 };
 });
 const MAX_SLOT_COUNT = EXPAND_STEPS.at(-1)?.slots ?? DEFAULT_SLOT_COUNT;
+
+function normalizePowderSpent(value) {
+  if (!value || typeof value !== 'object') return {};
+  const out = {};
+  for (const [id, count] of Object.entries(value)) {
+    const itemId = Number(id);
+    const amount = Math.max(0, Math.floor(Number(count) || 0));
+    if (Number.isInteger(itemId) && itemId > 0 && amount > 0) out[itemId] = amount;
+  }
+  return out;
+}
+
+function normalizeAttributeRoll(value) {
+  if (!value || typeof value !== 'object') return null;
+  return {
+    atk: Math.max(-20, Math.min(20, Number(value.atk) || 0)),
+    hp: Math.max(-20, Math.min(20, Number(value.hp) || 0)),
+    cd: Math.max(-20, Math.min(20, Number(value.cd) || 0)),
+  };
+}
 
 function normalizeSlot(slot) {
   if (!slot) return null;
@@ -20,11 +39,17 @@ function normalizeSlot(slot) {
   if (!Number.isInteger(cardId) || cardId <= 0) return null;
   const cq = slot.craftQuality;
   const star = Math.max(0, Number(slot.star ?? slot.strengthLv) || 0);
+  const customName = typeof slot.customName === 'string' ? slot.customName.trim().slice(0, 20) : '';
   return {
     cardId,
     star,
     strengthLv: star,
-    craftQuality: cq === 0 || cq ? cq : 1,
+    craftQuality: cq === 0 || cq ? Math.max(1, Math.min(5, Number(cq) || 1)) : 1,
+    exp: Math.max(0, Math.floor(Number(slot.exp) || 0)),
+    customName: customName || null,
+    awakened: Boolean(slot.awakened),
+    attributeRoll: normalizeAttributeRoll(slot.attributeRoll),
+    powderSpent: normalizePowderSpent(slot.powderSpent),
   };
 }
 
@@ -68,7 +93,7 @@ export class CardInventoryStore {
       const card = this.cardDb.getById(id);
       if (!card?.isCollectible()) continue;
       seen.add(id);
-      slots[idx++] = { cardId: id, star: 0, strengthLv: 0, craftQuality: 1 };
+      slots[idx++] = normalizeSlot({ cardId: id, star: 0, strengthLv: 0, craftQuality: 1 });
     }
     return { slotCount, slots };
   }
@@ -82,25 +107,11 @@ export class CardInventoryStore {
     this.save();
   }
 
-  getSlotCount() {
-    return this.state.slotCount;
-  }
-
-  getSlots() {
-    return this.state.slots;
-  }
-
-  getUsedCount() {
-    return this.state.slots.filter(Boolean).length;
-  }
-
-  getFreeSlots() {
-    return this.state.slots.filter((s) => !s).length;
-  }
-
-  hasSpaceForCard(count = 1) {
-    return this.getFreeSlots() >= count;
-  }
+  getSlotCount() { return this.state.slotCount; }
+  getSlots() { return this.state.slots; }
+  getUsedCount() { return this.state.slots.filter(Boolean).length; }
+  getFreeSlots() { return this.state.slots.filter((s) => !s).length; }
+  hasSpaceForCard(count = 1) { return this.getFreeSlots() >= count; }
 
   getOwnershipMap() {
     const map = new Map();
@@ -111,13 +122,8 @@ export class CardInventoryStore {
     return map;
   }
 
-  getOwnedCardIds() {
-    return [...this.getOwnershipMap().keys()];
-  }
-
-  ownsCard(cardId) {
-    return (this.getOwnershipMap().get(Number(cardId)) ?? 0) > 0;
-  }
+  getOwnedCardIds() { return [...this.getOwnershipMap().keys()]; }
+  ownsCard(cardId) { return (this.getOwnershipMap().get(Number(cardId)) ?? 0) > 0; }
 
   findFirstInstance(cardId) {
     const id = Number(cardId);
@@ -129,7 +135,9 @@ export class CardInventoryStore {
     if (!Number.isInteger(index) || !patch || typeof patch !== 'object') return false;
     const slot = this.state.slots[index];
     if (!slot) return false;
-    Object.assign(slot, patch);
+    const next = normalizeSlot({ ...slot, ...patch });
+    if (!next) return false;
+    this.state.slots[index] = next;
     this.save();
     return true;
   }
@@ -138,18 +146,20 @@ export class CardInventoryStore {
     const id = Number(cardId);
     const card = this.cardDb.getById(id);
     if (!card?.isCollectible()) return { ok: false, error: '无效卡牌' };
-
     const empty = this.state.slots.findIndex((s) => !s);
     if (empty < 0) return { ok: false, error: '卡牌背包已满' };
-
-    const cq = opts.craftQuality;
     const normalizedStar = Math.max(0, Number(star ?? opts.strengthLv) || 0);
-    this.state.slots[empty] = {
+    this.state.slots[empty] = normalizeSlot({
       cardId: id,
       star: normalizedStar,
       strengthLv: normalizedStar,
-      craftQuality: cq === 0 || cq ? cq : 1,
-    };
+      craftQuality: opts.craftQuality ?? 1,
+      exp: opts.exp ?? 0,
+      customName: opts.customName ?? null,
+      awakened: opts.awakened ?? false,
+      attributeRoll: opts.attributeRoll ?? null,
+      powderSpent: opts.powderSpent ?? {},
+    });
     this.save();
     return { ok: true, index: empty };
   }
@@ -177,8 +187,7 @@ export class CardInventoryStore {
 
   removeAt(index) {
     if (!Number.isInteger(index)) return false;
-    const slot = this.state.slots[index];
-    if (!slot) return false;
+    if (!this.state.slots[index]) return false;
     this.state.slots[index] = null;
     this.save();
     return true;
@@ -194,9 +203,7 @@ export class CardInventoryStore {
     const info = this.getExpandInfo();
     if (!info) return { ok: false, error: '已达上限' };
     this.state.slotCount = info.nextSlots;
-    while (this.state.slots.length < info.nextSlots) {
-      this.state.slots.push(null);
-    }
+    while (this.state.slots.length < info.nextSlots) this.state.slots.push(null);
     this.save();
     return { ok: true, gemCost: info.gemCost, slotCount: info.nextSlots };
   }
@@ -207,7 +214,6 @@ export class CardInventoryStore {
       .filter(({ slot }) => slot && isCraftableCard(this.cardDb.getById(slot.cardId)));
   }
 
-  /** 整理：合并排序，已占格子靠前，空格子靠后 */
   organize() {
     const filled = this.state.slots.filter(Boolean);
     filled.sort((a, b) => {
