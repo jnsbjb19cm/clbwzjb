@@ -19,6 +19,7 @@
     "verify:card-specials": "node scripts/verify-card-specials.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:sounds": "node scripts/verify-sound-registry.mjs",
+    "verify:functional-items": "node scripts/verify-functional-items.mjs",
     "verify:room": "node scripts/verify-room-rebuild.mjs",
     "verify:room-polish": "node scripts/verify-room-polish.mjs",
     "verify:room-cards": "node scripts/verify-room-cards.mjs",
