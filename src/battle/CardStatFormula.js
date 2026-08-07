@@ -49,13 +49,20 @@ export function isDefenseBattleCard(card) {
   return Number(card?.atkStyle ?? card?.atk_style) === 1;
 }
 
-export function calculateCardStats(card, craftQuality = 2, stars = 0) {
+function normalizeAttributeRoll(value) {
+  if (!value || typeof value !== 'object') return { atk: 0, hp: 0, cd: 0 };
+  return {
+    atk: Math.max(-20, Math.min(20, Number(value.atk) || 0)),
+    hp: Math.max(-20, Math.min(20, Number(value.hp) || 0)),
+    cd: Math.max(-20, Math.min(20, Number(value.cd) || 0)),
+  };
+}
+
+export function calculateCardStats(card, craftQuality = 2, stars = 0, attributeRoll = null) {
   const quality = normalizeBattleCraftQuality(craftQuality);
   const P = getBattleQualityMultiplier(quality);
   const Q = Math.max(0, Number(stars) || 0);
   const baseAtk = Math.max(0, Number(card?.atk ?? card?.card_atk) || 0);
-  // 原始攻击为 0 的治疗/辅助/防御卡永远保持 0 攻击。
-  // 星级只能强化“原本具备攻击能力”的卡，不能凭空给蒲公英医生等辅助卡制造攻击力。
   const R = baseAtk > 0 ? getStarAttackBonus(Q) : 0;
   const baseHp = Math.max(0, Number(card?.hp ?? card?.card_hp) || 0);
   const baseCooldown = Math.max(0, Number(card?.cooldown ?? card?.card_cd) || 0);
@@ -64,15 +71,27 @@ export function calculateCardStats(card, craftQuality = 2, stars = 0) {
   const V = defense && baseCooldown <= 6 ? getStarDefenseBonus(Q) : 0;
   const mult = P + 0.08 * Q;
   const hpMult = defense ? P + 0.16 * Q + 0.16 * V : mult;
+  const roll = normalizeAttributeRoll(attributeRoll);
+  const atkRollMult = 1 + roll.atk / 100;
+  const hpRollMult = 1 + roll.hp / 100;
+  const cdRollMult = 1 - roll.cd / 100;
+
+  // 原始攻击为0的辅助/治疗卡，即使品质、星级、属性洗练都很高，也必须保持0攻击。
+  const attack = baseAtk > 0
+    ? Math.round((baseAtk + R) * mult * atkRollMult * 100) / 100
+    : 0;
+  const hp = Math.round(baseHp * hpMult * hpRollMult * 100) / 100;
+  const cooldown = Math.max(6, Math.round(Math.max(0, baseCooldown - M) * cdRollMult * 100) / 100);
 
   return Object.freeze({
-    atk: Math.round((baseAtk + R) * mult * 100) / 100,
-    hp: Math.round(baseHp * hpMult * 100) / 100,
-    cd: Math.max(6, baseCooldown - M),
+    atk: attack,
+    hp,
+    cd: cooldown,
     baseAtk,
     baseHp,
     baseCooldown,
     quality,
+    attributeRoll: roll,
     P,
     Q,
     R,
