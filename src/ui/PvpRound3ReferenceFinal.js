@@ -32,10 +32,10 @@ const SCENES = Object.freeze({
   },
   rock: {
     key: 'rock',
-    base: '/battle/background/backrock.png',
-    map: '/battle/background/backrock.png',
-    left: '/battle/background/leftrock.png',
-    right: '/battle/background/rightrock.png',
+    base: '/battle/xinsucai/backrock.png',
+    map: '/battle/xinsucai/backrock.png',
+    left: '/battle/xinsucai/leftrock.png',
+    right: '/battle/xinsucai/leftrock.png',
   },
   bossDot: {
     key: 'boss-dot',
@@ -46,11 +46,11 @@ const SCENES = Object.freeze({
   },
   bossGravo: {
     key: 'boss-gravo',
-    base: '/battle/background/backrock.png',
-    map: '/battle/background/backrock.png',
-    // 用户指定格拉沃左右均使用 leftrock；右侧在 CSS 中镜像。
-    left: '/battle/background/leftrock.png',
-    right: '/battle/background/leftrock.png',
+    base: '/battle/xinsucai/backrock.png',
+    map: '/battle/xinsucai/backrock.png',
+    // 格拉沃左右均使用 leftrock；右侧只做视觉镜像。
+    left: '/battle/xinsucai/leftrock.png',
+    right: '/battle/xinsucai/leftrock.png',
   },
 });
 
@@ -85,12 +85,14 @@ function setBackgroundImage(element, url) {
   element.style.setProperty('background-image', `url('${url}')`, 'important');
 }
 
-function applyScene(view, snapshot = null) {
-  if (!view?.pvp) return;
+function applyScene(view, snapshot = null, { force = false } = {}) {
+  if (!view?.pvp) return null;
   const wrap = view.viewRoot?.querySelector?.('.battle-game-wrap');
   const game = view.viewRoot?.querySelector?.('.game-container');
-  if (!(wrap instanceof HTMLElement) || !(game instanceof HTMLElement)) return;
+  if (!(wrap instanceof HTMLElement) || !(game instanceof HTMLElement)) return null;
   const scene = resolveScene(view, snapshot);
+  if (!force && view.__round3SceneKey === scene.key) return scene.key;
+  view.__round3SceneKey = scene.key;
 
   wrap.dataset.round3Scene = scene.key;
   game.dataset.round3Scene = scene.key;
@@ -108,6 +110,7 @@ function applyScene(view, snapshot = null) {
   setBackgroundImage(wrap.querySelector('.bg-layer-right-column'), scene.right);
   setBackgroundImage(wrap.querySelector('.pvp-authority-column.left'), scene.left);
   setBackgroundImage(wrap.querySelector('.pvp-authority-column.right'), scene.right);
+  return scene.key;
 }
 
 function setImportantPx(element, property, value) {
@@ -124,8 +127,6 @@ function desiredReferenceRect() {
 }
 
 function neutralizeFieldAncestors(field) {
-  // 旧版全屏适配在中间父层留下 transform/filter/perspective，position:fixed 会因此
-  // 改为相对该父层而不是相对视口。只清理战斗根到 field 之间的几何包含属性。
   let ancestor = field.parentElement;
   while (ancestor && ancestor !== document.body && ancestor !== document.documentElement) {
     const style = getComputedStyle(ancestor);
@@ -150,7 +151,6 @@ function placeFieldInViewport(field) {
   field.style.setProperty('transform', 'none', 'important');
   field.style.setProperty('transform-origin', '0 0', 'important');
 
-  // 先写入期望值，再读取最终矩形。若仍有无法清除的包含块缩放，则反解其比例和原点。
   setImportantPx(field, 'left', desired.left);
   setImportantPx(field, 'top', desired.top);
   setImportantPx(field, 'width', desired.width);
@@ -172,7 +172,6 @@ function placeFieldInViewport(field) {
   setImportantPx(field, 'height', cssHeight);
   rect = field.getBoundingClientRect();
 
-  // 最后一遍消除浏览器小数像素、边框和旧父层原点产生的残差。
   const residualScaleX = rect.width > 0 ? rect.width / cssWidth : 1;
   const residualScaleY = rect.height > 0 ? rect.height / cssHeight : 1;
   cssLeft += (desired.left - rect.left) / Math.max(0.001, residualScaleX);
@@ -209,7 +208,6 @@ function fitReferenceBattlefield(view, root) {
   game.style.setProperty('--battle-scale', '1');
   placeFieldInViewport(field);
 
-  // 逻辑 Canvas 固定为 BattleConfig 尺寸，CSS 只负责把棋盘段裁切到参考图矩形。
   if (canvas.width !== FIELD_W) canvas.width = FIELD_W;
   if (canvas.height !== FIELD_H) canvas.height = FIELD_H;
   if (view.renderer) {
@@ -273,31 +271,38 @@ function drawAuthorityFloats(renderer, ctx, engine) {
   ctx.restore();
 }
 
+function scheduleStableFit(view) {
+  if (view.__pvpRound3FitRaf) cancelAnimationFrame(view.__pvpRound3FitRaf);
+  view.__pvpRound3FitRaf = requestAnimationFrame(() => {
+    view.__pvpRound3FitRaf = null;
+    fitReferenceBattlefield(view, view.viewRoot);
+    requestAnimationFrame(() => fitReferenceBattlefield(view, view.viewRoot));
+  });
+}
+
 function installForView(view) {
   if (!view.pvp || view.__pvpRound3ReferenceInstalled) return;
   view.__pvpRound3ReferenceInstalled = true;
 
   if (view.pvpSocket?.on) {
     view.__pvpRound3SnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => {
-      queueMicrotask(() => {
-        applyScene(view, snapshot);
-        fitReferenceBattlefield(view, view.viewRoot);
-      });
+      // 快照是战斗数据，不是布局事件。这里只在场景真正改变时更新背景；
+      // 禁止每 50ms 读取/写入布局，否则 Canvas 会被浏览器强制重排拖慢。
+      queueMicrotask(() => applyScene(view, snapshot));
     });
     view.__pvpRound3FinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       queueMicrotask(() => applyScene(view, snapshot));
     });
   }
 
-  view.__pvpRound3ResizeHandler = () => fitReferenceBattlefield(view, view.viewRoot);
+  view.__pvpRound3ResizeHandler = () => scheduleStableFit(view);
   window.addEventListener('resize', view.__pvpRound3ResizeHandler, { passive: true });
-  requestAnimationFrame(() => {
-    fitReferenceBattlefield(view, view.viewRoot);
-    requestAnimationFrame(() => {
-      fitReferenceBattlefield(view, view.viewRoot);
-      requestAnimationFrame(() => fitReferenceBattlefield(view, view.viewRoot));
-    });
-  });
+  window.addEventListener('orientationchange', view.__pvpRound3ResizeHandler, { passive: true });
+  document.addEventListener('fullscreenchange', view.__pvpRound3ResizeHandler);
+  window.visualViewport?.addEventListener?.('resize', view.__pvpRound3ResizeHandler, { passive: true });
+
+  applyScene(view, view.__pvpLatestSnapshot, { force: true });
+  scheduleStableFit(view);
 }
 
 function cleanupForView(view) {
@@ -307,9 +312,15 @@ function cleanupForView(view) {
   view.__pvpRound3FinishedUnsub = null;
   if (view.__pvpRound3ResizeHandler) {
     window.removeEventListener('resize', view.__pvpRound3ResizeHandler);
+    window.removeEventListener('orientationchange', view.__pvpRound3ResizeHandler);
+    document.removeEventListener('fullscreenchange', view.__pvpRound3ResizeHandler);
+    window.visualViewport?.removeEventListener?.('resize', view.__pvpRound3ResizeHandler);
   }
+  if (view.__pvpRound3FitRaf) cancelAnimationFrame(view.__pvpRound3FitRaf);
+  view.__pvpRound3FitRaf = null;
   view.__pvpRound3ResizeHandler = null;
   view.__pvpRound3ReferenceInstalled = false;
+  view.__round3SceneKey = null;
 }
 
 export function installPvpRound3ReferenceFinal() {
@@ -345,7 +356,6 @@ export function installPvpRound3ReferenceFinal() {
     const queue = engine.__pvpAuthorityFloats;
     engine.__pvpAuthorityFloats = [];
     try {
-      // 保留本地非权威飘字；权威飘字在下面按真实命中点单独绘制。
       previousDrawFloats.call(this, ctx, engine);
     } finally {
       engine.__pvpAuthorityFloats = queue;
@@ -390,6 +400,7 @@ export function installPvpRound3ReferenceFinal() {
       gridCells: field?.querySelectorAll?.('.place-grid-cell')?.length ?? 0,
       floatDuration: FLOAT_DURATION,
       floatRisePx: FLOAT_RISE_PX,
+      snapshotLayoutThrash: false,
     };
   };
 }
