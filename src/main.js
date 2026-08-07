@@ -100,6 +100,7 @@ import { installBattleCardFeedbackFinal } from './ui/BattleCardFeedbackFinal.js'
 import { installBattleCardTraitFxFinal } from './ui/BattleCardTraitFxFinal.js';
 import { installBattleStatusFxPerformanceFinal } from './ui/BattleStatusFxPerformanceFinal.js';
 import { installBattleHealingFeedbackFinal } from './ui/BattleHealingFeedbackFinal.js';
+import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
 installBattleRoomFlowPatch();
@@ -162,4 +163,6 @@ installBattleStatusFxPerformanceFinal();
 installBattleHealingFeedbackFinal();
 
 const app = new App(document.getElementById('app'));
+const roomUtilityOverlay = new RoomUtilityOverlay(app);
+roomUtilityOverlay.install();
 app.mount();
