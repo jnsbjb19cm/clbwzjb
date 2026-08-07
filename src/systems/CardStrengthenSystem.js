@@ -48,12 +48,18 @@ export class CardStrengthenSystem {
       return { ok: false, error: '强化粉不足' };
     }
 
-    inventory.consumeItem(check.need.itemId, check.need.count);
+    if (!inventory.consumeItem(check.need.itemId, check.need.count)) {
+      return { ok: false, error: '强化粉扣除失败' };
+    }
+    slot.powderSpent = { ...(slot.powderSpent ?? {}) };
+    slot.powderSpent[check.need.itemId] = (Number(slot.powderSpent[check.need.itemId]) || 0) + check.need.count;
+
     const lv = slot.strengthLv ?? 0;
     const success = Math.random() < check.rate;
 
     if (success) {
       slot.strengthLv = lv + 1;
+      slot.star = slot.strengthLv;
       cardInventory.save();
       const mult = getInstanceStatMultiplier(slot.craftQuality ?? 1, slot.strengthLv);
       return {
@@ -65,6 +71,7 @@ export class CardStrengthenSystem {
     }
 
     slot.strengthLv = Math.max(0, lv - 1);
+    slot.star = slot.strengthLv;
     cardInventory.save();
     return {
       ok: true,
@@ -83,5 +90,9 @@ export class CardStrengthenSystem {
       10005: '五级强化粉',
     };
     return names[itemId] ?? `粉末#${itemId}`;
+  }
+
+  static powderIds() {
+    return [...POWDER_IDS];
   }
 }
