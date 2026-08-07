@@ -7,10 +7,6 @@ import {
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRound3Rules');
-const ATTACK_DURATION_FACTOR = 1.42;
-const PASSIVE_CLOCK_FACTOR = 0.88;
-const ATTACK_CLOCK_FACTOR = 0.62;
-const SPECIAL_FULL_FRAME_RES = new Set([56, 58]);
 
 function finite(value, fallback = 0) {
   const number = Number(value);
@@ -21,15 +17,10 @@ function isAuthorityBattle(engine) {
   return Boolean(engine?.pvp || engine?.coopBoss);
 }
 
-function isAttacking(unit, engine) {
-  const now = finite(engine?.time);
-  return Boolean(
-    unit?.attackingBase
-    || (unit?._attackAnimUntil && now < unit._attackAnimUntil)
-    || unit?._forcedAnimState === 'attacking',
-  );
-}
-
+/**
+ * 权威战斗的攻击节奏只约束“下一次攻击何时允许开始”。
+ * 动画播放速度完全交给 UnitAnimPlayer，不再在这里改 draw 时钟、帧率或动画时长。
+ */
 function attackCooldownFloor(atkSpeed) {
   const speed = Math.max(0, finite(atkSpeed));
   if (speed <= 0) return 99;
@@ -73,20 +64,13 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
     return false;
   }
 
-  // 放置只看己方同类型占位：敌方单位永远不影响我方落点。
-  // 可移动与不可移动单位可互相叠放；同格只禁止两个己方同类型单位。
+  // 放置资格只由己方规则决定：敌方单位永远不参与己方格子的可放置判断。
+  // 不可移动卡只检查己方不可移动卡；可移动卡允许与不可移动卡同格。
   const ownUnits = (engine.getUnitsAt?.(row, column) ?? []).filter(
     (unit) => unit?.alive && unit.team === 'player' && !unit.pvpNeutral,
   );
-  const sameTypeOccupied = movable
-    ? ownUnits.some((unit) => unit.isMovable?.())
-    : ownUnits.some((unit) => !unit.isMovable?.());
-  if (sameTypeOccupied) {
-    if (!silent) {
-      engine.lastDeployError = movable
-        ? '该格已有己方可移动单位'
-        : '该格已有己方不可移动单位';
-    }
+  if (!movable && ownUnits.some((unit) => !unit.isMovable?.())) {
+    if (!silent) engine.lastDeployError = '该格已有己方不可移动卡牌';
     return false;
   }
 
@@ -104,104 +88,17 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
   return true;
 }
 
-function installAnimationClockSmoothing() {
-  if (unitAnimPlayer.__round3AnimationClockInstalled) return;
-  unitAnimPlayer.__round3AnimationClockInstalled = true;
-
-  const originalResolveAttackDuration = unitAnimPlayer.resolveAttackDuration;
-  const originalResolveAttackReleaseDelay = unitAnimPlayer.resolveAttackReleaseDelay;
-  const originalDraw = unitAnimPlayer.draw;
-  const lastPerformance = new Map();
-
-  unitAnimPlayer.resolveAttackDuration = function resolveRound3AttackDuration(unit, duration) {
-    const raw = originalResolveAttackDuration.call(this, unit, duration);
-    return Math.max(0.18, raw * ATTACK_DURATION_FACTOR);
-  };
-
-  unitAnimPlayer.resolveAttackReleaseDelay = function resolveRound3AttackReleaseDelay(unit) {
-    // 原方法内部会调用 resolveAttackDuration；使用代理恢复原时长，避免倍率叠加两次。
-    const proxy = Object.create(this);
-    proxy.resolveAttackDuration = (...args) => originalResolveAttackDuration.call(this, ...args);
-    const raw = originalResolveAttackReleaseDelay.call(proxy, unit);
-    return Math.max(0.06, raw * ATTACK_DURATION_FACTOR);
-  };
-
-  unitAnimPlayer.draw = function drawRound3SmoothAnimation(
-    ctx,
-    unit,
-    engine,
-    boxX,
-    boxY,
-    boxW,
-    boxH,
-    options = {},
-  ) {
-    const advanceClock = options.advanceClock !== false;
-    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    if (advanceClock) {
-      const previousMs = lastPerformance.get(unit.uid);
-      const realDt = previousMs == null
-        ? 0
-        : Math.max(0, Math.min(0.05, (nowMs - previousMs) / 1000));
-      lastPerformance.set(unit.uid, nowMs);
-      const clockFactor = isAttacking(unit, engine) ? ATTACK_CLOCK_FACTOR : PASSIVE_CLOCK_FACTOR;
-      // draw() 原本用 engine.time 差值推进动画。权威快照会反复校正 engine.time，
-      // 这里改成真实逐帧时间，避免每 50ms 回跳造成卡顿，同时降低过快的攻击播放速度。
-      this.lastDrawTimes.set(unit.uid, finite(engine?.time) - realDt * clockFactor);
-      if (lastPerformance.size > 768) {
-        const first = lastPerformance.keys().next().value;
-        lastPerformance.delete(first);
-      }
-    }
-
-    const key = String(unit?.res ?? '');
-    const specialAttack = SPECIAL_FULL_FRAME_RES.has(Number(key)) && isAttacking(unit, engine);
-    const pack = specialAttack ? this.ready.get(key) : null;
-    if (!pack) {
-      return originalDraw.call(this, ctx, unit, engine, boxX, boxY, boxW, boxH, options);
-    }
-
-    // 火龙与蘑菇仙人的攻击帧包含超出待机裁切框的火焰/法阵。
-    // 攻击时临时使用完整帧并扩大绘制窗口，结束后立即恢复元数据。
-    const meta = pack.meta;
-    const previousUniformBounds = meta.uniformBounds;
-    const previousFlying = meta.flying;
-    const previousPerFrame = meta.usePerFrameBounds;
-    meta.uniformBounds = null;
-    meta.flying = true;
-    meta.usePerFrameBounds = true;
-    const expandedW = boxW * 1.38;
-    const expandedH = boxH * 1.22;
-    const expandedX = boxX - (expandedW - boxW) / 2;
-    const expandedY = boxY - (expandedH - boxH) * 0.55;
-    try {
-      return originalDraw.call(
-        this,
-        ctx,
-        unit,
-        engine,
-        expandedX,
-        expandedY,
-        expandedW,
-        expandedH,
-        options,
-      );
-    } finally {
-      meta.uniformBounds = previousUniformBounds;
-      meta.flying = previousFlying;
-      meta.usePerFrameBounds = previousPerFrame;
-    }
-  };
-}
-
 export function installBattleRound3Rules() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  installAnimationClockSmoothing();
-
   const previousCanDeploy = BattleEngine.prototype.canDeploy;
-  BattleEngine.prototype.canDeploy = function canDeployRound3(lane, col, handIndex = this.selectedHandIndex, options = {}) {
+  BattleEngine.prototype.canDeploy = function canDeployRound3(
+    lane,
+    col,
+    handIndex = this.selectedHandIndex,
+    options = {},
+  ) {
     if (!this.pvp && !this.coopBoss) {
       return previousCanDeploy.call(this, lane, col, handIndex, options);
     }
@@ -212,11 +109,14 @@ export function installBattleRound3Rules() {
   BattleEngine.prototype.tryAttack = function tryAttackRound3Pacing(unit) {
     const attacked = previousTryAttack.call(this, unit);
     if (!attacked || !isAuthorityBattle(this) || !unit) return attacked;
-    const animationDuration = unitAnimPlayer.resolveAttackDuration(unit);
+
+    // 下一次攻击必须晚于完整攻击动画，并留出短恢复时间。
+    // 攻速只改变攻击间隔，不再改变动画播放速度。
+    const animationDuration = Math.max(0, unitAnimPlayer.resolveAttackDuration(unit));
     unit.atkTimer = Math.max(
       finite(unit.atkTimer),
       attackCooldownFloor(unit.atkSpeed),
-      animationDuration + 0.12,
+      animationDuration + 0.24,
     );
     return attacked;
   };
