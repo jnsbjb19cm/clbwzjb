@@ -1,4 +1,5 @@
 import { formatCraftCardName } from '../core/constants.js';
+import { HeroSkillStore } from '../core/HeroSkillStore.js';
 
 const FIXED_GIFTS = { 1:{gold:5000}, 2:{gem:10}, 3:{honor:5000}, 4:{stamina:6}, 5:{exp:200} };
 const RANDOM_ITEM_POOL = [1,2,3,4,5,10001,10002,30055];
@@ -56,8 +57,7 @@ export class ItemUseSystem {
     }
 
     if (id === 87) {
-      const heroSkills = this.heroSkills ?? globalThis.__clbwzHeroSkills ?? null;
-      if (!heroSkills) return { ok: false, error: '技能系统尚未载入，不能使用遗忘卷轴' };
+      const heroSkills = this.heroSkills ?? new HeroSkillStore(this.cardDb);
       const refund = Number(heroSkills.resetTalents?.()) || 0;
       player.extraTalentPoints = (Number(player.extraTalentPoints) || 0) + refund;
       inventory.consumeAt(slotIndex, 1);
