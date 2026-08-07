@@ -46,6 +46,9 @@ jobs:
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
+      - name: Verify functional shop items
+        run: npm run verify:functional-items
+
       - name: Verify PVP server authority
         run: npm run verify:pvp-authority
 
