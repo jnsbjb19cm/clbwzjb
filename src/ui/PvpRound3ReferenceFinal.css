@@ -1,13 +1,29 @@
 /*
- * 第三轮实图标定：参考图的 12×5 棋盘位于视口 x≈9.2%..87.2%、y≈23.3%..84.6%。
- * Canvas 保留 BattleConfig 的 978×702 逻辑坐标，再把其中 y=81..486 的棋盘段
- * 裁切拉伸到同一可见矩形。单位、子弹、技能、跳字、点击和 DOM 格子共用一套坐标。
+ * PVP/BOSS 战斗场地参考图标定。
+ * 战斗阶段必须脱离准备房间 1632×918 的缩放容器；浏览器窗口变化只改变显示矩形，
+ * 不改变逻辑战斗坐标。
  */
 body.pvp-battle-active,
+body.pvp-battle-active .lobby-stage,
 body.pvp-battle-active .battle-page,
 body.pvp-battle-active .battle-game-wrap,
 body.pvp-battle-active .game-container {
   overflow: hidden !important;
+}
+
+/* 房间从半屏进入全屏时，RoomView.fitScale 仍会给 lobby-stage 写 transform。
+ * 战斗期间明确取消该缩放，避免左右半场被父级裁掉。 */
+body.pvp-battle-active .lobby-stage {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  min-width: 100vw !important;
+  min-height: 100vh !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  transform: none !important;
+  transform-origin: 0 0 !important;
 }
 
 body.pvp-battle-active .battle-page,
@@ -22,6 +38,7 @@ body.pvp-battle-active .game-container {
   max-width: 100vw !important;
   max-height: 100vh !important;
   transform: none !important;
+  transform-origin: 0 0 !important;
 }
 
 body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 {
@@ -46,7 +63,6 @@ body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 {
 /*
  * 逻辑棋盘 y=81..486：
  * top = -81/(486-81) = -20%；height = 702/(486-81) = 173.333%。
- * 横向逻辑棋盘约 977/978，铺满参考图可见宽度。
  */
 body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-canvas.battle-unit-health-layer {
   position: absolute !important;
@@ -82,11 +98,7 @@ body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .battle-obstacle-la
   transform-origin: 0 0 !important;
 }
 
-/*
- * 默认战斗画面完全不显示格子。
- * 只有选中卡牌进入放置状态，或技能确实需要选择目标格时才显示。
- * 隐藏时仍保留布局几何，供鼠标/拖拽统一坐标服务读取真实格子边界。
- */
+/* 默认不显示格子；选中卡牌或目标型技能时才显示。 */
 body.pvp-battle-active .battlefield-wrap.battlefield-grid-v2 .place-grid-overlay.battle-placement-layer {
   display: grid !important;
   opacity: 1 !important;
@@ -119,13 +131,11 @@ body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell {
   transition: background 90ms linear, box-shadow 90ms linear, border-color 90ms linear !important;
 }
 
-/* 可放置格内部透明，只保留黄色边框。 */
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-ok,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.skill-target-ok {
   background: rgba(255, 255, 255, 0.015) !important;
 }
 
-/* 敌方、障碍、规则禁止和已被同类占用的格子统一显示红色。 */
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-forbidden,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-occupied,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-enemy,
@@ -134,7 +144,6 @@ body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.zone-obstacle {
     radial-gradient(circle at 50% 48%, rgba(255, 156, 151, 0.68), rgba(212, 75, 78, 0.52) 72%) !important;
 }
 
-/* 当前鼠标指向、即将释放的单格显示蓝色。 */
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.place-hover,
 body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell.skill-target-hover {
   border-color: #fff0a0 !important;
@@ -152,7 +161,6 @@ body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell::after {
   display: none !important;
 }
 
-/* 柱子按参考图缩窄；不同场景资源由 PvpRound3ReferenceFinal.js 设置。 */
 body.pvp-battle-active .pvp-authority-column {
   width: clamp(132px, 11.2vw, 205px) !important;
   min-width: clamp(132px, 11.2vw, 205px) !important;
@@ -162,7 +170,8 @@ body.pvp-battle-active .pvp-authority-column {
   z-index: 34 !important;
 }
 
-body.pvp-battle-active [data-round3-scene='boss-gravo'] .pvp-authority-column.right {
+body.pvp-battle-active [data-round3-scene='boss-gravo'] .pvp-authority-column.right,
+body.pvp-battle-active [data-round3-scene='rock'] .pvp-authority-column.right {
   transform: scaleX(-1) !important;
 }
 
