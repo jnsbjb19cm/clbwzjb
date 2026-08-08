@@ -136,3 +136,15 @@ test('mushroom attack frames are rebaked on a wide multi-column canvas without t
   expect(result.attackFrames).toBeGreaterThan(0);
   expect(result.minMargin).toBeGreaterThan(2);
 });
+
+test('attack renderer recognizes hp attack aliases and no longer clamps to the logical grid', async ({ page }) => {
+  await openFixture(page);
+  const result = await page.evaluate(() => window.__verifyUnitAnimationViewportFinal?.());
+  expect(result?.enabled).toBeTruthy();
+  expect(result?.fullSourceFrameForAttacks).toBeTruthy();
+  expect(result?.scaleUsesUniformBounds).toBeTruthy();
+  expect(result?.logicalGridClampRemoved).toBeTruthy();
+  expect(result?.recognizesHpAttackState).toBeTruthy();
+  expect(result?.recognizesAttackAlias).toBeTruthy();
+  expect(result?.ignoresIdleFallback).toBeTruthy();
+});
