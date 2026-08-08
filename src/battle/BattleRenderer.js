@@ -1006,21 +1006,6 @@ export class BattleRenderer {
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
-        // 蘑菇仙人法阵特效：优先用 Bullet58 baoza 精灵图（bullets/anim/58.json，21帧完整法阵动画）
-        if (fx.kind === 'mushroom_bubble' || fx.skillId === 58) {
-          const bpack = this.bulletAnims.get('58');
-          if (bpack?.meta?.animations?.baoza) {
-            const rawCx = Number.isFinite(fx.col) ? cellCenterX(fx.col) : FIELD_W / 2;
-            const rawCy = Number.isFinite(fx.lane) ? cellCenterY(fx.lane) : FIELD_H / 2;
-            const bsize = CELL_W * 3.2;
-            const ccx = Math.max(bsize / 2, Math.min(FIELD_W - bsize / 2, rawCx));
-            const ccy = Math.max(bsize / 2, Math.min(FIELD_H - bsize / 2, rawCy));
-            const fade = Math.max(0, 1 - fx.t / Math.max(0.9, Number(fx.duration) || 1.2));
-            this.drawBulletAnimFrame(ctx, bpack, 'baoza', ccx, ccy, bsize, fx.t, false, alpha * (0.35 + fade * 0.65), false, 1);
-            continue;
-          }
-          void this.requestBulletAnim('58');
-        }
         const drawn = skillAnimPlayer.drawCover(
           ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
           alpha * 0.92, fx.loop === true,
