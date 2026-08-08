@@ -9,7 +9,7 @@ import { getCardTraits, isSuicideCard } from '../core/CardTraitRegistry.js';
 import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
-const UNLOADED_ATTACK_RELEASE_FALLBACK = 0.42;
+const UNLOADED_ATTACK_RELEASE_FALLBACK = 0.22;
 const UNLOADED_MUSHROOM_BUBBLE_FALLBACK = 0.12;
 const UNLOADED_MUSHROOM_DAMAGE_FALLBACK = 0.22;
 
@@ -24,7 +24,7 @@ function queueAttackRelease(engine, action) {
 /**
  * 动画资源尚未 preload 完成时，完整动画时长可以继续用 3.5s 兜底防止动作被截断，
  * 但“伤害出手帧”不能跟着拖到 3.5*0.42≈1.47s。
- * 否则首轮攻击会因为网络/资源加载速度而改变实际战斗节奏。
+ * 首击统一使用很短、确定的出手兜底；资源 ready 后仍严格按真实 releaseFrame。
  */
 function resolveAttackReleaseDelay(unit) {
   if (!unitAnimPlayer.hasAnim(unit?.res)) return UNLOADED_ATTACK_RELEASE_FALLBACK;
