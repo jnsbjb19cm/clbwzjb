@@ -11,6 +11,14 @@ function sameCell(aLane, aCol, bLane, bCol) {
   return finiteInt(aLane) === finiteInt(bLane) && finiteInt(aCol) === finiteInt(bCol);
 }
 
+function sameTypeFriendlyOccupants(units, side, movable) {
+  return units.filter((unit) => {
+    if (!unit?.alive || unit.team !== side || unit.pvpNeutral) return false;
+    const unitMovable = Boolean(unit.isMovable?.());
+    return movable ? unitMovable : !unitMovable;
+  });
+}
+
 /**
  * 兼容现有 PvpBattle/CoopBossBattle 的旧“任意单位占格”检查。
  * 领域规则只有两条占位约束：
@@ -23,15 +31,21 @@ function withPlacementOccupants(battle, payload, side, movable, callback) {
   const lane = finiteInt(payload?.lane);
   const col = finiteInt(payload?.col);
   const previousGetUnitsAt = engine.getUnitsAt;
+  const realCellUnits = previousGetUnitsAt.call(engine, lane, col);
+  const blockers = sameTypeFriendlyOccupants(realCellUnits, side, movable);
+
+  // 不能只依赖旧 deploy()：PvpBattle 的旧实现只校验 ownFixed，
+  // 因此“第二个己方可移动单位”过去会被错误放进同格。
+  if (blockers.length > 0) {
+    throw new Error(movable
+      ? '该格已有己方可移动单位'
+      : '该格已有己方不可移动单位');
+  }
 
   engine.getUnitsAt = function getPlacementOccupants(queryLane, queryCol) {
     const units = previousGetUnitsAt.call(this, queryLane, queryCol);
     if (!sameCell(queryLane, queryCol, lane, col)) return units;
-    return units.filter((unit) => {
-      if (!unit?.alive || unit.team !== side || unit.pvpNeutral) return false;
-      const unitMovable = Boolean(unit.isMovable?.());
-      return movable ? unitMovable : !unitMovable;
-    });
+    return sameTypeFriendlyOccupants(units, side, movable);
   };
 
   try {
