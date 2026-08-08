@@ -1,6 +1,7 @@
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { installBattlefieldViewportFxFinal } from './BattlefieldViewportFxFinal.js';
+import { installUnitAnimationViewportFinal } from './UnitAnimationViewportFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleStatusFxPerformanceFinal');
 const MAX_MASK_CACHE = 16;
@@ -271,8 +272,10 @@ export function installBattleStatusFxPerformanceFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  // 必须晚于 CoordinateAuthorityFinal 安装：确保 full-screen drawCover 最终使用整个战斗视口。
+  // 最终视觉补丁都在 CoordinateAuthorityFinal 之后安装：
+  // 1) 全屏技能覆盖整个战斗视口；2) 攻击动画允许越过 12x5 逻辑网格边界。
   installBattlefieldViewportFxFinal();
+  installUnitAnimationViewportFinal();
   BattleRenderer.prototype.drawStatusEffects = drawStatusEffectsCached;
 
   window.__verifyBattleStatusFxPerformanceFinal = () => {
