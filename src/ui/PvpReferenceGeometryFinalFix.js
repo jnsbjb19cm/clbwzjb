@@ -1,3 +1,4 @@
+import { FIELD_H, FIELD_W } from '../battle/BattleConfig.js';
 import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpReferenceGeometryFinalFix');
@@ -10,6 +11,73 @@ const REFERENCE_RECT = Object.freeze({
 
 function setPx(element, property, value) {
   element.style.setProperty(property, `${Number(value).toFixed(4)}px`, 'important');
+}
+
+/**
+ * 12x5 只负责逻辑网格；真正的战斗 Canvas 必须覆盖整个 battle viewport。
+ *
+ * Canvas 的 CSS 矩形铺满 viewport，同时通过 intrinsic size + fieldOffset 把 FIELD_W/FIELD_H
+ * 精确映射回 reference field。这样单位、弹道、命中特效、全屏技能都能越过网格边界，
+ * 但网格中心/点击坐标仍保持不变。
+ */
+function expandCanvasToViewport(view, root, field) {
+  const viewport = root?.querySelector?.('.battle-game-wrap')
+    ?? field?.closest?.('.battle-game-wrap');
+  const canvas = field?.querySelector?.('#battle-canvas');
+  const renderer = view?.renderer;
+  if (!(viewport instanceof HTMLElement)
+    || !(field instanceof HTMLElement)
+    || !(canvas instanceof HTMLCanvasElement)
+    || !renderer) return null;
+
+  const viewportRect = viewport.getBoundingClientRect();
+  const fieldRect = field.getBoundingClientRect();
+  if (!viewportRect.width || !viewportRect.height || !fieldRect.width || !fieldRect.height) return null;
+
+  const displayLeft = Math.max(0, fieldRect.left - viewportRect.left);
+  const displayTop = Math.max(0, fieldRect.top - viewportRect.top);
+  const displayRight = Math.max(0, viewportRect.right - fieldRect.right);
+  const displayBottom = Math.max(0, viewportRect.bottom - fieldRect.bottom);
+
+  const fieldScreenScaleX = fieldRect.width / FIELD_W;
+  const fieldScreenScaleY = fieldRect.height / FIELD_H;
+  const logicalLeft = displayLeft / Math.max(fieldScreenScaleX, 0.0001);
+  const logicalRight = displayRight / Math.max(fieldScreenScaleX, 0.0001);
+  const logicalTop = displayTop / Math.max(fieldScreenScaleY, 0.0001);
+  const logicalBottom = displayBottom / Math.max(fieldScreenScaleY, 0.0001);
+
+  const canvasWidth = Math.max(1, Math.round(FIELD_W + logicalLeft + logicalRight));
+  const canvasHeight = Math.max(1, Math.round(FIELD_H + logicalTop + logicalBottom));
+  if (canvas.width !== canvasWidth) canvas.width = canvasWidth;
+  if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
+
+  renderer.fieldScale = 1;
+  renderer.fieldOffsetX = logicalLeft;
+  renderer.fieldOffsetY = logicalTop;
+
+  // field 已经 fixed 且没有 transform；Canvas 作为其 absolute 子元素用负偏移即可铺满 viewport。
+  field.style.setProperty('overflow', 'visible', 'important');
+  canvas.style.setProperty('position', 'absolute', 'important');
+  canvas.style.setProperty('left', `${-displayLeft}px`, 'important');
+  canvas.style.setProperty('top', `${-displayTop}px`, 'important');
+  canvas.style.setProperty('right', 'auto', 'important');
+  canvas.style.setProperty('bottom', 'auto', 'important');
+  canvas.style.setProperty('width', `${viewportRect.width}px`, 'important');
+  canvas.style.setProperty('height', `${viewportRect.height}px`, 'important');
+  canvas.classList.add('battle-canvas-full-viewport-final');
+  canvas.dataset.viewportLogicalPadding = [logicalLeft, logicalTop, logicalRight, logicalBottom]
+    .map((value) => value.toFixed(3))
+    .join(',');
+
+  return {
+    viewport: viewportRect,
+    field: fieldRect,
+    canvas: canvas.getBoundingClientRect(),
+    logicalLeft,
+    logicalTop,
+    logicalRight,
+    logicalBottom,
+  };
 }
 
 function applyReferenceRect(view, root = view?.viewRoot) {
@@ -45,6 +113,7 @@ function applyReferenceRect(view, root = view?.viewRoot) {
   field.dataset.pvpExactTop = rect.top.toFixed(3);
   field.dataset.pvpExactWidth = rect.width.toFixed(3);
   field.dataset.pvpExactHeight = rect.height.toFixed(3);
+  view.__pvpExactViewportAudit = expandCanvasToViewport(view, root, field);
   return rect;
 }
 
@@ -116,7 +185,9 @@ export function installPvpReferenceGeometryFinalFix() {
   window.__verifyPvpReferenceGeometryFinalFix = () => {
     const field = document.querySelector('.pvp-wilderness-battle .battlefield-wrap')
       ?? document.querySelector('.battlefield-wrap');
+    const canvas = field?.querySelector?.('#battle-canvas');
     const rect = field?.getBoundingClientRect?.();
+    const canvasRect = canvas?.getBoundingClientRect?.();
     return {
       enabled: Boolean(field?.dataset?.pvpExactReference === 'true'),
       target: { ...REFERENCE_RECT },
@@ -126,6 +197,16 @@ export function installPvpReferenceGeometryFinalFix() {
         width: rect.width / Math.max(1, window.innerWidth),
         height: rect.height / Math.max(1, window.innerHeight),
       } : null,
+      canvas: canvasRect ? {
+        left: canvasRect.left,
+        top: canvasRect.top,
+        right: canvasRect.right,
+        bottom: canvasRect.bottom,
+        width: canvasRect.width,
+        height: canvasRect.height,
+      } : null,
+      fullViewportCanvas: Boolean(canvas?.classList.contains('battle-canvas-full-viewport-final')),
+      logicalPadding: canvas?.dataset?.viewportLogicalPadding ?? null,
     };
   };
 }
