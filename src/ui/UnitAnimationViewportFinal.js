@@ -11,10 +11,9 @@ import {
 const PATCH_FLAG = Symbol.for('clbwzzz.unitAnimationViewportFinal');
 const ATTACK_MIN_FRAME_RATE = 24;
 
-function isAttackVisualState(state, requested) {
+function isAttackVisualState(state) {
   const key = String(state ?? '');
-  return requested === 'attacking'
-    || key === 'attacking'
+  return key === 'attacking'
     || key.startsWith('attacking_')
     || key.startsWith('attack_');
 }
@@ -92,9 +91,11 @@ function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, box
   const stableLeft = boxX + (boxW - scaleW * scale) / 2;
   const stableTop = boxY + (boxH - scaleH * scale) / 2;
 
-  // 完整帧从源坐标 0,0 开始；把 uniformBounds.left/top 精确映射回稳定人物框。
-  // 不能再用“完整帧自身居中”，否则 600px 帧会把人物从格子中心推走。
-  let dx = stableLeft - scaleBounds.left * scale;
+  // 完整帧从源坐标 0,0 开始；把 uniformBounds 精确映射回稳定人物框。
+  // 对手水平镜像时要用镜像后的 bounds 左缘，否则大帧会把人物向左右推移。
+  const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
+  const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;
+  let dx = stableLeft - sourceBodyLeft * scale;
   let dy = stableTop - scaleBounds.top * scale;
 
   const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
@@ -147,6 +148,7 @@ function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, box
     scaleBounds: { ...scaleBounds },
     dx,
     dy,
+    flipX,
     usesFullSourceFrame: true,
     clampsToLogicalGrid: false,
   };
@@ -173,7 +175,7 @@ export function installUnitAnimationViewportFinal() {
     if (!pack) return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
 
     const picked = this.pickDrawState(pack, unit, engine);
-    if (!picked?.state || !isAttackVisualState(picked.state, picked.requested)) {
+    if (!picked?.state || !isAttackVisualState(picked.state)) {
       return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
     }
 
@@ -198,6 +200,9 @@ export function installUnitAnimationViewportFinal() {
     fullSourceFrameForAttacks: true,
     scaleUsesUniformBounds: true,
     logicalGridClampRemoved: true,
+    recognizesHpAttackState: isAttackVisualState('attacking_100'),
+    recognizesAttackAlias: isAttackVisualState('attack_60'),
+    ignoresIdleFallback: !isAttackVisualState('default_100'),
     lastAttack: unitAnimPlayer.__viewportAttackAudit ?? null,
   });
 }
