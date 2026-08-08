@@ -698,6 +698,13 @@ export class UnitAnimPlayer {
       if (alpha <= 0) return false;
     }
 
+    // 完整帧可能超出画布顶部/左缘(lane0/col0 的蘑菇法杖/法阵)：
+    // 攻击完整帧按人物脚锚定时 dy 会为负(法杖伸到画布外被裁)。clamp 进画布保证完整显示。
+    if (!Number.isFinite(dx)) dx = boxX;
+    if (!Number.isFinite(dy)) dy = boxY;
+    if (dy < 0) dy = 0;
+    if (dx < 0) dx = 0;
+
     ctx.save();
     ctx.globalAlpha *= alpha;
     if (flipX) {
