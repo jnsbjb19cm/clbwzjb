@@ -65,6 +65,10 @@ function imagePath(base) {
   return fs.existsSync(file) ? file : null;
 }
 
+function isPngAtlas(atlasPath) {
+  return /\.png$/i.test(atlasPath ?? '');
+}
+
 function findSprite(sprites, name) {
   return sprites.find((sprite) => sprite.name === name);
 }
@@ -98,8 +102,12 @@ async function cropSprite(atlasPath, sprite) {
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  const chroma = chromaOptionsForSprite(sprite.name);
-  chromaKeyRgbaBuffer(crop.data, crop.info.width, crop.info.height, chroma);
+  // 与主烘焙脚本一致：PNG 图集已经有正确 alpha，不能再次按黑底色键抠图，
+  // 否则眼睛、描边、法杖暗部会被误删。
+  if (!isPngAtlas(atlasPath)) {
+    const chroma = chromaOptionsForSprite(sprite.name);
+    chromaKeyRgbaBuffer(crop.data, crop.info.width, crop.info.height, chroma);
+  }
 
   const pasteX = frameX < 0 ? -frameX : frameX;
   const pasteY = frameY < 0 ? -frameY : frameY;
@@ -119,6 +127,7 @@ async function chromaFrameBuffer(pngBuffer) {
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
+  // 合成帧只清理画布边缘的残留黑底，不做 defringe，保留角色内部深色细节。
   chromaKeyRgbaBuffer(data, info.width, info.height, {
     threshold: 22,
     defringe: false,
