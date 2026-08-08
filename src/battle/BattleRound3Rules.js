@@ -65,10 +65,15 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
   }
 
   // 放置资格只由己方规则决定：敌方单位永远不参与己方格子的可放置判断。
-  // 不可移动卡只检查己方不可移动卡；可移动卡允许与不可移动卡同格。
+  // 可移动卡只会被己方可移动卡阻止；不可移动卡只会被己方不可移动卡阻止。
+  // 两种类型允许同格，但同类型不允许叠放。
   const ownUnits = (engine.getUnitsAt?.(row, column) ?? []).filter(
     (unit) => unit?.alive && unit.team === 'player' && !unit.pvpNeutral,
   );
+  if (movable && ownUnits.some((unit) => Boolean(unit.isMovable?.()))) {
+    if (!silent) engine.lastDeployError = '该格已有己方可移动单位';
+    return false;
+  }
   if (!movable && ownUnits.some((unit) => !unit.isMovable?.())) {
     if (!silent) engine.lastDeployError = '该格已有己方不可移动卡牌';
     return false;
