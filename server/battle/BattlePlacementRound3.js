@@ -14,9 +14,9 @@ function sameCell(aLane, aCol, bLane, bCol) {
 /**
  * 兼容现有 PvpBattle/CoopBossBattle 的旧“任意单位占格”检查。
  * 领域规则只有两条占位约束：
- * 1. 可移动卡在己方前三列任何位置都能部署，当前格单位完全不参与资格判断；
- * 2. 不可移动卡只会被己方不可移动卡占位。
- * 敌方单位、中立单位和己方可移动单位都不能阻止不可移动卡部署。
+ * 1. 可移动卡只会被同格己方可移动单位阻止；
+ * 2. 不可移动卡只会被同格己方不可移动单位阻止。
+ * 两种类型允许同格；敌方单位和中立单位永远不阻止己方部署。
  */
 function withPlacementOccupants(battle, payload, side, movable, callback) {
   const engine = battle.engine;
@@ -27,13 +27,11 @@ function withPlacementOccupants(battle, payload, side, movable, callback) {
   engine.getUnitsAt = function getPlacementOccupants(queryLane, queryCol) {
     const units = previousGetUnitsAt.call(this, queryLane, queryCol);
     if (!sameCell(queryLane, queryCol, lane, col)) return units;
-    if (movable) return [];
-    return units.filter((unit) =>
-      unit?.alive
-      && unit.team === side
-      && !unit.pvpNeutral
-      && !unit.isMovable?.(),
-    );
+    return units.filter((unit) => {
+      if (!unit?.alive || unit.team !== side || unit.pvpNeutral) return false;
+      const unitMovable = Boolean(unit.isMovable?.());
+      return movable ? unitMovable : !unitMovable;
+    });
   };
 
   try {
