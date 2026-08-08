@@ -32,8 +32,11 @@ const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
 assert.equal(fixed.unit.cardId, 1, '己方不可移动单位应允许与己方可移动单位同格');
-const secondMovable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
-assert.equal(secondMovable.unit.cardId, 3, '前三列内已有单位也不能阻止己方可移动卡部署');
+assert.throws(
+  () => battle.deploy(1, { cardId: 3, lane: 0, col: 0 }),
+  /已有单位|可移动/,
+  '同格第二个己方可移动单位应被阻止',
+);
 assert.throws(
   () => battle.deploy(1, { cardId: 1, lane: 0, col: 0 }),
   /不可移动|已有单位/,
@@ -52,9 +55,15 @@ assert.throws(
   /靠基地3列/,
   '红方可移动单位只能使用靠红方基地的9-11列',
 );
-redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
-redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
-redBattle.deploy(2, { cardId: 1, lane: 1, col: 9 });
+const redMovable = redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
+assert.equal(redMovable.unit.team, 'enemy', '红方单位必须映射到 enemy 阵营');
+assert.throws(
+  () => redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 }),
+  /已有单位|可移动/,
+  '红方同格第二个可移动单位也必须被阻止',
+);
+const redFixed = redBattle.deploy(2, { cardId: 1, lane: 1, col: 9 });
+assert.equal(redFixed.unit.cardId, 1, '红方不可移动单位仍可与己方可移动单位同格');
 
 const boss = new CoopBossBattle({
   roomId: 303,
@@ -65,9 +74,15 @@ const boss = new CoopBossBattle({
 });
 grantResources(boss, 3);
 addEnemyAt(boss.engine, 4, 1);
-boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
-boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
-boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
+const bossMovable = boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
+assert.equal(bossMovable.unit.cardId, 3, 'BOSS 模式敌方单位不能阻止己方可移动单位放置');
+assert.throws(
+  () => boss.deploy(3, { cardId: 3, lane: 4, col: 1 }),
+  /已有单位|可移动/,
+  'BOSS 模式同格第二个可移动单位也必须被阻止',
+);
+const bossFixed = boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
+assert.equal(bossFixed.unit.cardId, 1, 'BOSS 模式不可移动单位仍可与己方可移动单位同格');
 assert.throws(
   () => boss.deploy(3, { cardId: 3, lane: 4, col: 4 }),
   /靠基地3列/,
