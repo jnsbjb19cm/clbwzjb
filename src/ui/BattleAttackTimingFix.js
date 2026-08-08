@@ -10,6 +10,8 @@ import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
 const UNLOADED_ATTACK_RELEASE_FALLBACK = 0.42;
+const UNLOADED_MUSHROOM_BUBBLE_FALLBACK = 0.12;
+const UNLOADED_MUSHROOM_DAMAGE_FALLBACK = 0.22;
 
 function queueAttackRelease(engine, action) {
   engine._pendingAttackReleases ??= [];
@@ -134,6 +136,30 @@ export function installBattleAttackTimingFix() {
       return;
     }
     return originalTriggerAttack(unit, engine, duration);
+  };
+
+  /*
+   * 蘑菇仙人有独立的帧20法阵 / 帧34伤害节奏。正常浏览器路径已预载时继续严格按骨骼帧；
+   * 但首次资源尚未 ready 时不能把 3.5s“完整动画兜底”误当成出手时长，否则第一次攻击会
+   * 比后续攻击慢一秒以上。这里只在 metadata 尚未 ready 的首击把事件收敛到稳定短兜底。
+   */
+  const originalTryMushroomAttack = BattleEngine.prototype.tryMushroomAttack;
+  BattleEngine.prototype.tryMushroomAttack = function tryMushroomAttackWithStablePreloadFallback(unit) {
+    const animReady = unitAnimPlayer.hasAnim(unit?.res);
+    const pendingBefore = this.pendingDamageEvents?.length ?? 0;
+    const fxBefore = this.skillFx?.length ?? 0;
+    const result = originalTryMushroomAttack.call(this, unit);
+    if (!result || animReady) return result;
+
+    const event = this.pendingDamageEvents?.[pendingBefore];
+    if (event?.sourceUid === unit.uid) {
+      event.at = Math.min(event.at, this.time + UNLOADED_MUSHROOM_DAMAGE_FALLBACK);
+    }
+    const fx = this.skillFx?.[fxBefore];
+    if (fx?.kind === 'mushroom_bubble' && fx.skillId === 58) {
+      fx.startAt = Math.min(fx.startAt ?? Infinity, this.time + UNLOADED_MUSHROOM_BUBBLE_FALLBACK);
+    }
+    return result;
   };
 
   const originalTryAttack = BattleEngine.prototype.tryAttack;
