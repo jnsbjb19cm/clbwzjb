@@ -1,0 +1,47 @@
+{
+  "res": "63",
+  "frameW": 160,
+  "frameH": 160,
+  "animations": {
+    "yidong": {
+      "frameRate": 12,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 41,
+            "top": 74,
+            "right": 117,
+            "bottom": 82,
+            "opaque": 233
+          }
+        }
+      ],
+      "loop": true,
+      "duration": 0.041666666666666664
+    },
+    "baoza": {
+      "frameRate": 12,
+      "frames": [
+        {
+          "x": 0,
+          "y": 160,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 41,
+            "top": 74,
+            "right": 117,
+            "bottom": 82,
+            "opaque": 306
+          }
+        }
+      ],
+      "loop": false,
+      "duration": 0.041666666666666664
+    }
+  }
+}

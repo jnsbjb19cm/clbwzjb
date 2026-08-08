@@ -1,0 +1,307 @@
+{
+  "res": "104",
+  "frameW": 160,
+  "frameH": 160,
+  "animations": {
+    "yidong": {
+      "frameRate": 12,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 6,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2173
+          }
+        },
+        {
+          "x": 0,
+          "y": 160,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 6,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2173
+          }
+        },
+        {
+          "x": 0,
+          "y": 320,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 6,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2173
+          }
+        },
+        {
+          "x": 0,
+          "y": 480,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 6,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2173
+          }
+        },
+        {
+          "x": 0,
+          "y": 640,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 10,
+            "top": 58,
+            "right": 95,
+            "bottom": 98,
+            "opaque": 2022
+          }
+        },
+        {
+          "x": 0,
+          "y": 800,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 10,
+            "top": 58,
+            "right": 95,
+            "bottom": 98,
+            "opaque": 2022
+          }
+        },
+        {
+          "x": 0,
+          "y": 960,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 14,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2149
+          }
+        },
+        {
+          "x": 0,
+          "y": 1120,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 14,
+            "top": 59,
+            "right": 95,
+            "bottom": 97,
+            "opaque": 2149
+          }
+        }
+      ],
+      "loop": true,
+      "duration": 0.3333333333333333
+    },
+    "baoza": {
+      "frameRate": 12,
+      "frames": [
+        {
+          "x": 0,
+          "y": 1280,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 59,
+            "top": 51,
+            "right": 101,
+            "bottom": 101,
+            "opaque": 1739
+          }
+        },
+        {
+          "x": 0,
+          "y": 1440,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 59,
+            "top": 51,
+            "right": 101,
+            "bottom": 101,
+            "opaque": 1739
+          }
+        },
+        {
+          "x": 0,
+          "y": 1600,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 42,
+            "top": 44,
+            "right": 121,
+            "bottom": 117,
+            "opaque": 3641
+          }
+        },
+        {
+          "x": 0,
+          "y": 1760,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 42,
+            "top": 44,
+            "right": 121,
+            "bottom": 117,
+            "opaque": 3641
+          }
+        },
+        {
+          "x": 0,
+          "y": 1920,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 48,
+            "top": 44,
+            "right": 112,
+            "bottom": 108,
+            "opaque": 3088
+          }
+        },
+        {
+          "x": 0,
+          "y": 2080,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 48,
+            "top": 44,
+            "right": 112,
+            "bottom": 108,
+            "opaque": 3088
+          }
+        },
+        {
+          "x": 0,
+          "y": 2240,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 47,
+            "top": 43,
+            "right": 113,
+            "bottom": 108,
+            "opaque": 3250
+          }
+        },
+        {
+          "x": 0,
+          "y": 2400,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 47,
+            "top": 43,
+            "right": 113,
+            "bottom": 108,
+            "opaque": 3250
+          }
+        },
+        {
+          "x": 0,
+          "y": 2560,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 45,
+            "top": 41,
+            "right": 114,
+            "bottom": 110,
+            "opaque": 3491
+          }
+        },
+        {
+          "x": 0,
+          "y": 2720,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 45,
+            "top": 41,
+            "right": 114,
+            "bottom": 110,
+            "opaque": 3491
+          }
+        },
+        {
+          "x": 0,
+          "y": 2880,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 47,
+            "top": 42,
+            "right": 112,
+            "bottom": 107,
+            "opaque": 3172
+          }
+        },
+        {
+          "x": 0,
+          "y": 3040,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 47,
+            "top": 42,
+            "right": 112,
+            "bottom": 107,
+            "opaque": 3172
+          }
+        },
+        {
+          "x": 0,
+          "y": 3200,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 55,
+            "top": 53,
+            "right": 100,
+            "bottom": 93,
+            "opaque": 1277
+          }
+        },
+        {
+          "x": 0,
+          "y": 3360,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 55,
+            "top": 53,
+            "right": 100,
+            "bottom": 93,
+            "opaque": 1277
+          }
+        }
+      ],
+      "loop": false,
+      "duration": 0.5833333333333334
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "res": "98",
+  "frameW": 160,
+  "frameH": 160,
+  "animations": {
+    "yidong": {
+      "frameRate": 16.799999999999997,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 35,
+            "top": 69,
+            "right": 90,
+            "bottom": 88,
+            "opaque": 638
+          }
+        },
+        {
+          "x": 0,
+          "y": 160,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 35,
+            "top": 69,
+            "right": 90,
+            "bottom": 88,
+            "opaque": 638
+          }
+        },
+        {
+          "x": 0,
+          "y": 320,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 34,
+            "top": 69,
+            "right": 91,
+            "bottom": 88,
+            "opaque": 644
+          }
+        },
+        {
+          "x": 0,
+          "y": 480,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 37,
+            "top": 68,
+            "right": 92,
+            "bottom": 88,
+            "opaque": 673
+          }
+        }
+      ],
+      "loop": true,
+      "duration": 0.16666666666666666
+    },
+    "baoza": {
+      "frameRate": 12,
+      "frames": [
+        {
+          "x": 0,
+          "y": 640,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 54,
+            "top": 65,
+            "right": 104,
+            "bottom": 99,
+            "opaque": 696
+          }
+        },
+        {
+          "x": 0,
+          "y": 800,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 54,
+            "top": 64,
+            "right": 104,
+            "bottom": 98,
+            "opaque": 696
+          }
+        },
+        {
+          "x": 0,
+          "y": 960,
+          "w": 160,
+          "h": 160,
+          "bounds": {
+            "left": 68,
+            "top": 68,
+            "right": 93,
+            "bottom": 91,
+            "opaque": 103
+          }
+        }
+      ],
+      "loop": false,
+      "duration": 0.16666666666666666
+    }
+  }
+}
