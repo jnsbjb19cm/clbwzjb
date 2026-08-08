@@ -1,5 +1,7 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
+import { installPvpReferenceGeometryFinalFix } from './PvpReferenceGeometryFinalFix.js';
+import { installPvpWildernessRoomRenderFinalFix } from './PvpWildernessRoomRenderFinalFix.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldViewportFxFinal');
 
@@ -66,6 +68,10 @@ function clientBoundsFor(renderer, bounds) {
 export function installBattlefieldViewportFxFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
+
+  // 这两个 bridge 需要晚于原 Round3 / Wilderness 补丁安装，才能成为最终布局与房间渲染入口。
+  installPvpReferenceGeometryFinalFix();
+  installPvpWildernessRoomRenderFinalFix();
 
   const previousDrawSkillFx = BattleRenderer.prototype.drawSkillFx;
   BattleRenderer.prototype.drawSkillFx = function drawSkillFxAcrossViewport(ctx, engine) {
