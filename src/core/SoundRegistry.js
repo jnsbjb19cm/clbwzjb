@@ -7,9 +7,9 @@ import { getSkillEffect } from './SkillRegistry.js';
 const p = (rel) => `/${rel.replace(/^\//, '')}`;
 
 /**
- * 攻击音效 1（出手音）：sound.xml 的 send 分类。
+ * 攻击音效 1(出手音)：sound.xml 的 send 分类。
  * 注意：不是部署音！召唤/部署统一用 summon.mp3。
- * 蘑菇仙人(58) 出手播 58.mp3，命中再播 b58.mp3（攻击音效 2）。
+ * 蘑菇仙人(58) 出手播 58.mp3，命中再播 b58.mp3(攻击音效 2)。
  */
 export const ATTACK_START_SOUNDS = {
   1: p('sound/effect/fire/1.mp3'),
@@ -84,7 +84,7 @@ export const SKILL_SOUNDS = {
   523: p('sound/effect/fire/skill_506.mp3'),
 };
 
-/** 按技能效果 kind 兜底（避免播 readyAlert 误音） */
+/** 按技能效果 kind 兜底(避免播 readyAlert 误音) */
 const SKILL_KIND_FALLBACK = {
   aoe_damage: SKILL_SOUNDS[500],
   enemy_hero_damage: SKILL_SOUNDS[501],
@@ -115,7 +115,7 @@ export const DEFAULT_SUMMON = p('sound/effect/fire/summon.mp3');
 export const DEFAULT_BULLET = p('sound/effect/fire/b1.mp3');
 export const DEFAULT_NEAR = p('sound/effect/fire/n5.mp3');
 
-/** 场景音量层级（相对 sfxVolume 的倍率） */
+/** 场景音量层级(相对 sfxVolume 的倍率) */
 export const SFX_TIER_VOLUME = {
   hero: 1,
   primary: 0.92,
@@ -127,13 +127,13 @@ export const SFX_TIER_VOLUME = {
 };
 
 /**
- * 战斗召唤/部署：统一 summon.mp3（原版所有卡召唤音效一致）
+ * 战斗召唤/部署：统一 summon.mp3(原版所有卡召唤音效一致)
  */
 export function resolveDeploySound() {
   return DEFAULT_SUMMON;
 }
 
-/** 攻击音效 1（出手音）：sound.xml send 分类，无则 null */
+/** 攻击音效 1(出手音)：sound.xml send 分类，无则 null */
 export function resolveAttackStartSound(cardId) {
   return ATTACK_START_SOUNDS[cardId] ?? null;
 }
@@ -150,7 +150,7 @@ export function resolveAttackSound(cardId, unit) {
 }
 
 /**
- * 附加攻击音（同一张卡引用不止一个音效时，与主攻击音同时播放）。
+ * 附加攻击音(同一张卡引用不止一个音效时，与主攻击音同时播放)。
  * sound.xml 中 12/45 同时出现在 nearAttack(n12/n45) 和 other(o12/o45)。
  */
 export function resolveExtraAttackSound(cardId) {

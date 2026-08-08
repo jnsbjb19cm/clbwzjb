@@ -40,7 +40,7 @@ var appManager = {
 
 		var reqData = "gid=" + gameId + "&os=" + os + "&srid=" + serverId
 				+ "&sid=" + sid;
-		// 加载动态数据（授权支付方式）
+		// 加载动态数据(授权支付方式)
 		this.authReqKey = SecurityUtil.randomKey(16);
 		mainUrl = authUrl + "?" + "data="
 				+ this.encAuthReqData(reqData, this.authReqKey);

@@ -1,5 +1,5 @@
 /**
- * 区域说明.md：5×12 战场（基地列在血池球处，不计入此 12 列）
+ * 区域说明.md：5×12 战场(基地列在血池球处，不计入此 12 列)
  * 左 5 列我方 | 6–7 列缓冲 | 8–12 列敌方
  */
 export const LANES = 5;
@@ -23,14 +23,14 @@ export const FIELD_W = GAME_W - FIELD_LEFT * 2;
 export const FIELD_H = GAME_H - FIELD_TOP - FIELD_BOTTOM;
 
 /**
- * 12×5 方格区：更改意见.png 蓝框 + 顶对齐均分（scripts/render-user-grid-feedback.mjs）
+ * 12×5 方格区：更改意见.png 蓝框 + 顶对齐均分(scripts/render-user-grid-feedback.mjs)
  * 蓝框 field Y=81 顶满宽；12 列(5+2+5) × 5 行正方形，首行贴蓝框顶 vPad=0
  */
 export const PLAYER_TREE_BEARD_BOTTOM_GAME_Y = 192;
 export const PLAYER_TREE_BEARD_LEFT_FIELD_X = 0;
 export const BOTTOM_ROOT_TOP_FIELD_Y = 645;
 
-/** 用户蓝框（更改意见.png 手绘，非脚本推断的 YouTube 框） */
+/** 用户蓝框(更改意见.png 手绘，非脚本推断的 YouTube 框) */
 export const GRID_BOX_TOP_FIELD_Y = 81;
 export const GRID_BOX_INNER_W = 977;
 export const GRID_BOX_INNER_H = 574;
@@ -87,7 +87,7 @@ export function cellCenterY(lane) {
   return cellY(lane) + CELL_H / 2;
 }
 
-/** 血池槽 UI（与 style.css .base-hp-slot 一致），基地判定对齐槽中心 */
+/** 血池槽 UI(与 style.css .base-hp-slot 一致)，基地判定对齐槽中心 */
 export const BASE_HP_SLOT_W = 197;
 export const BASE_HP_SLOT_H = 43;
 export const BASE_HP_SLOT_EDGE = 14;
@@ -110,7 +110,7 @@ export function centerXToFracCol(x) {
 export const PLAYER_BASE_FRAC = centerXToFracCol(PLAYER_BASE_FIELD_X);
 export const ENEMY_BASE_FRAC = centerXToFracCol(ENEMY_BASE_FIELD_X);
 
-/** 攻基地时单位停住的渲染位置（最后一格边缘，不跳到球心） */
+/** 攻基地时单位停住的渲染位置(最后一格边缘，不跳到球心) */
 export const PLAYER_GRID_EDGE_FRAC = centerXToFracCol(cellX(0));
 export const ENEMY_GRID_EDGE_FRAC = centerXToFracCol(cellX(COLS - 1) + CELL_W);
 
@@ -126,13 +126,13 @@ export function getOpponentBaseFieldX(attackerTeam) {
   return attackerTeam === 'player' ? ENEMY_BASE_FIELD_X : PLAYER_BASE_FIELD_X;
 }
 
-/** 近战卡（atk_style=7 或 view_type=2） */
+/** 近战卡(atk_style=7 或 view_type=2) */
 export function isMeleeCard(card) {
   return card.atkStyle === 7 || card.viewType === 2;
 }
 
 /**
- * 近战攻击力分档平衡（创建单位时写入 atk）：
+ * 近战攻击力分档平衡(创建单位时写入 atk)：
  * - ≥400：减 1/4
  * - 300–400：减 50
  * - 250–300：减 30
@@ -148,7 +148,7 @@ export function adjustMeleeAtk(atk) {
   return a - 20;
 }
 
-/** 弹道命中：目标格靠射手一侧的前沿（避免飞到格尾才结算） */
+/** 弹道命中：目标格靠射手一侧的前沿(避免飞到格尾才结算) */
 export function getProjectileHitFrac(attackerTeam, targetCol) {
   const tc = Math.max(0, Math.min(COLS - 1, Math.round(targetCol)));
   const edgeX = attackerTeam === 'player' ? cellX(tc) : cellX(tc) + CELL_W;
@@ -158,7 +158,7 @@ export function getProjectileHitFrac(attackerTeam, targetCol) {
 /** 基地在网格外，射程需补偿球心超出最后一格的列距 */
 export const BASE_RANGE_SLACK = 1.5;
 
-/** 按列距判定是否可攻击对方基地（基地 frac 在网格外，与 REMOTE_RANGE 一致） */
+/** 按列距判定是否可攻击对方基地(基地 frac 在网格外，与 REMOTE_RANGE 一致) */
 export function canUnitHitBase(unit) {
   if (unit.attackingBase) return true;
   const baseFrac = getOpponentBaseFracCol(unit.team);
@@ -207,7 +207,7 @@ export const BATTLE_UI_PARTS = {
   hpSlotRight: '/sprites/parts/HeroHP_right_bg.png',
 };
 
-/** 顶栏 874×95（对齐 155721；透明槽，不用 cardslot 贴图） */
+/** 顶栏 874×95(对齐 155721；透明槽，不用 cardslot 贴图) */
 export const TOP_UI_W = 874;
 export const TOP_UI_H = 95;
 export const TOP_UI_LEFT = 171;
@@ -234,7 +234,7 @@ export const RES_FOOD_NUM = {
 };
 
 /**
- * 手牌透明槽：155721 标定（缩放到顶栏 874×95），槽占顶栏 ~98% 高
+ * 手牌透明槽：155721 标定(缩放到顶栏 874×95)，槽占顶栏 ~98% 高
  */
 export const HAND_SLOT_COUNT = 10;
 export const HAND_SLOTS_LEFT = 113;
@@ -263,7 +263,7 @@ export const TRAINING_RESOURCE = 9999;
 
 export const STARTER_DECK = [1, 2, 4, 15, 19, 25, 22, 17, 11, 3];
 
-/** 战斗数值全局缩放（缓解数值膨胀） */
+/** 战斗数值全局缩放(缓解数值膨胀) */
 export const BATTLE_STAT_SCALE = 0.75;
 
 /** 伤害/治疗数值：保留两位小数 */
@@ -280,7 +280,7 @@ export function formatBattleAmount(n) {
   return v.toFixed(2).replace(/\.?0+$/, '');
 }
 
-/** 带符号的伤害/治疗飘字（+治疗 / -伤害） */
+/** 带符号的伤害/治疗飘字(+治疗 / -伤害) */
 export function formatBattleDelta(amount) {
   const v = roundBattleAmount(amount);
   const body = formatBattleAmount(Math.abs(v));
@@ -317,7 +317,7 @@ export function getMoveColPerSec(moveSpeed) {
 }
 
 export function getAttackCooldown(atkSpeed) {
-  // 攻速等级 → 攻击间隔（秒），基准至少 2s；0=不攻击，1~6 递增攻速
+  // 攻速等级 → 攻击间隔(秒)，基准至少 2s；0=不攻击，1~6 递增攻速
   const map = {
     0: 99,
     1: 3.6,
@@ -333,8 +333,8 @@ export function getAttackCooldown(atkSpeed) {
 }
 
 /**
- * 明示怪物（消耗食物）— 名字不带「怪」的高阶/特殊卡
- * 设计文档：植物扣阳光，怪物扣食物；部分植物可移动（如西瓜太郎）
+ * 明示怪物(消耗食物)— 名字不带「怪」的高阶/特殊卡
+ * 设计文档：植物扣阳光，怪物扣食物；部分植物可移动(如西瓜太郎)
  */
 const MONSTER_CARD_IDS = new Set([
   12, // 飞行忍者
@@ -360,9 +360,9 @@ const MONSTER_CARD_IDS = new Set([
   113, // 圣光十字军
 ]);
 
-/** 明示植物（消耗阳光）— 防止被误判为怪物 */
+/** 明示植物(消耗阳光)— 防止被误判为怪物 */
 const PLANT_CARD_IDS = new Set([
-  7, // 西瓜太郎（可移动植物）
+  7, // 西瓜太郎(可移动植物)
   16, // 菠萝勇士
   30, // 真.西瓜太郎
   40, // 飞行水蜜桃

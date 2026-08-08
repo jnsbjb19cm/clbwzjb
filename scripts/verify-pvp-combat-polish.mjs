@@ -28,6 +28,15 @@ assert.equal(neutral.length, 10, '中间两列 × 五行应生成10个中立冰�
 assert.deepEqual([...new Set(neutral.map((unit) => Math.round(unit.col)))], [5, 6]);
 assert.ok(neutral.every((unit) => unit.cardId === 1000 && unit.team === 'neutral'));
 
+for (const [team, column] of [['blue', 5], ['red', 6]]) {
+  const pillar = neutral.find((unit) => unit.lane === 0 && Math.round(unit.col) === column);
+  const hpBefore = pillar.hp;
+  battle.withTeamPerspective(team, () => {
+    battle.engine.skills.damageInRadius(0, column, 0, 10);
+  });
+  assert.ok(pillar.hp < hpBefore, `${team} damage skills must affect neutral pillars`);
+}
+
 const blueHpBefore = battle.engine.heroHp;
 const redHpBefore = battle.engine.enemyHeroHp;
 assert.equal(battle.engine.damageBase('player', 25), 25);
@@ -68,11 +77,45 @@ for (const userId of [1, 2, 3]) {
 battle.deploy(1, { cardId: staticCard.id, lane: 0, col: 0 });
 const stacked = battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 });
 assert.equal(stacked.unit.team, 'player', '可移动单位应能叠在己方不可移动单位格子上');
+const stackedMovable = battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 });
+assert.equal(stackedMovable.unit.team, 'player', '可移动单位也应能叠在己方可移动单位格子上');
+
+const movableOnly = battle.deploy(1, { cardId: movableCard.id, lane: 1, col: 1 });
+assert.equal(movableOnly.unit.team, 'player');
+const staticOverMovable = battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 1 });
+assert.equal(staticOverMovable.unit.team, 'player', '同格没有己方不可移动单位时，不可移动卡牌应能放在可移动单位上');
 assert.throws(
-  () => battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 }),
-  /已有可移动单位/,
-  '同格不能叠放两个可移动单位',
+  () => battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 1 }),
+  /已有.*不可移动|已有单位/,
+  '同格已有己方不可移动单位时才应阻止再次放置不可移动卡牌',
 );
+
+for (const cardId of [7, 30]) {
+  const attacker = new BattleUnit({
+    card: db.getById(cardId),
+    lane: 2,
+    col: 2,
+    team: 'player',
+  });
+  const victim = new BattleUnit({
+    card: db.getById(2),
+    lane: 2,
+    col: 3,
+    team: 'enemy',
+  });
+  attacker.atkTimer = 0;
+  battle.engine.units.push(attacker, victim);
+  const hpBefore = victim.hp;
+  assert.equal(battle.engine.tryAttack(attacker), true, `card ${cardId} must start a melee attack`);
+  for (let step = 0; step < 80 && victim.hp === hpBefore; step += 1) {
+    battle.engine.tick(0.05);
+  }
+  assert.ok(victim.hp < hpBefore, `card ${cardId} must deal damage at its release frame`);
+  battle.engine.units = battle.engine.units.filter((unit) => unit !== attacker && unit !== victim);
+  battle.engine._pendingAttackReleases = (battle.engine._pendingAttackReleases ?? []).filter(
+    (action) => action.sourceUid !== attacker.uid,
+  );
+}
 
 battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 4 });
 assert.throws(

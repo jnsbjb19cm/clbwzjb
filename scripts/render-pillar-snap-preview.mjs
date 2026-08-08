@@ -288,7 +288,7 @@ async function main() {
 
   const cap = caption([
     `末列贴柱：cell=${layout.CELL_W.toFixed(1)}×${layout.CELL_H.toFixed(1)}  FIELD_LEFT=${insets.recommended.FIELD_LEFT}  FIELD_W=${fieldW}`,
-    `col0左缘偏差=${deltaLeft.toFixed(1)}px  col11右缘偏差=${deltaRight.toFixed(1)}px（目标0）  青=col0/11  紫=柱内缘`,
+    `col0左缘偏差=${deltaLeft.toFixed(1)}px  col11右缘偏差=${deltaRight.toFixed(1)}px(目标0)  青=col0/11  紫=柱内缘`,
     `黄格Y=${yellow.originY}~${yellow.boxBottom}  裁剪草地=${path.basename(grassCorridor)}`,
   ]);
 

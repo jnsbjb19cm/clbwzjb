@@ -62,7 +62,7 @@ function detectBeardLeftFieldX(data, w, ch) {
   return samples[0];
 }
 
-/** 草地走廊下缘：树根带上沿（满草行最低点，向上内缩） */
+/** 草地走廊下缘：树根带上沿(满草行最低点，向上内缩) */
 function detectCorridorBottomFieldY(data, w, ch) {
   let bottom = FALLBACK_ROOT_TOP;
   for (let fy = 600; fy <= FIELD_H - 1; fy++) {

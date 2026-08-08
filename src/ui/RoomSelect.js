@@ -493,19 +493,19 @@ function placeCard(row, col) {
     const cardData = cardDatabase[selectedCard];
     if (!cardData) return;
 
-    // 只能在己方区域放置（0-9列）
+    // 只能在己方区域放置(0-9列)
     if (col >= 10) {
         addLog('只能在我方区域放置');
         return;
     }
 
-    // 不可移动单位（驻守类）检查
+    // 不可移动单位(驻守类)检查
     if (!cardData.canMove && col < 3) {
         addLog('驻守单位只能在空地区域放置');
         return;
     }
 
-    // 可移动单位（进攻类）可以在基地或空地区域放置
+    // 可移动单位(进攻类)可以在基地或空地区域放置
     if (cardData.canMove && col >= 10) {
         addLog('可移动单位只能在己方区域放置');
         return;

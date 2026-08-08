@@ -121,7 +121,7 @@
 .game-room.room-rebuild .drawer-card .room-card-cost { font-size: .68em !important; }
 .game-room.room-rebuild .drawer-card .room-card-type { width: 20% !important; }
 
-/* 等级背景色（方案1：蒙版式等级底色，星星从左上角排布） */
+/* 等级背景色(方案1：蒙版式等级底色，星星从左上角排布) */
 .game-room.room-rebuild .card-level-1 { background-color: #a9b1ad !important; }
 .game-room.room-rebuild .card-level-2 { background-color: #83b56e !important; }
 .game-room.room-rebuild .card-level-3 { background-color: #83b7d7 !important; }

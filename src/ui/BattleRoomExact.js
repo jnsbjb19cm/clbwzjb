@@ -41,7 +41,7 @@ function syncRoomLabels(room) {
   if (title) title.textContent = `房间${roomId}`;
 
   const stage = room.querySelector('#room-stage-display');
-  // PVP/PVE 房间（DeckSelectView roomState 模式）标题已是房间简介，不加难度
+  // PVP/PVE 房间(DeckSelectView roomState 模式)标题已是房间简介，不加难度
   if (stage && !/[【\[]/.test(stage.textContent) && room.dataset.mode !== 'pvp' && room.dataset.mode !== 'pve') {
     stage.textContent = `${stage.textContent.trim()} [简单]`;
   }
@@ -102,7 +102,7 @@ function installChat(room) {
     const input = chat.querySelector('input');
     const message = input?.value.trim();
     if (!message) return;
-    // 不再本地显示：消息经 socket（room:chat）广播后由 RoomView 统一写入聊天日志，避免重复
+    // 不再本地显示：消息经 socket(room:chat)广播后由 RoomView 统一写入聊天日志，避免重复
     input.value = '';
     window.dispatchEvent(new CustomEvent(CHAT_SEND_EVENT, {
       detail: {

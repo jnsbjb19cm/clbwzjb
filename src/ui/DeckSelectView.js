@@ -118,13 +118,13 @@ export class DeckSelectView {
     this._mode = mode; // 'pvp' | 'pve' | 'boss'
     this._roomState = roomState || null;
 
-    // 真实房间数据（PVP/BOSS 房间由 RoomView 传入）：覆盖本地模拟成员
+    // 真实房间数据(PVP/BOSS 房间由 RoomView 传入)：覆盖本地模拟成员
     if (this._roomState) {
       this._roomId = this._roomState.roomId ?? 1;
       this._myId = this._roomState.myUserId ?? null;
       if (this._roomState.stageName) this._stageName = this._roomState.stageName;
       if (this._roomState.allowUnbalanced != null) this._allowUnbalanced = this._roomState.allowUnbalanced;
-      // 按队伍分边：蓝队左侧（含房主），红队右侧 —— 玩家在哪个队就显示在哪边
+      // 按队伍分边：蓝队左侧(含房主)，红队右侧 —— 玩家在哪个队就显示在哪边
       const membersAll = this._roomState.members ?? [];
       const blueMembers = membersAll.filter((m) => m.team === 'blue');
       const redMembers = membersAll.filter((m) => m.team === 'red');
@@ -139,7 +139,7 @@ export class DeckSelectView {
       if (!this._members.length) {
         this._members = [{ id: 1, name: playerName || '玩家', lv: playerLv || 1, owner: isOwner, ready: false, avatar: '/sprites/cards/1.png' }];
       }
-      // 敌方成员 / BOSS：红队（PVP）或 BOSS 卡
+      // 敌方成员 / BOSS：红队(PVP)或 BOSS 卡
       if (mode === 'boss') {
         this._enemyPlayers = [];
         this._bossInfo = this._roomState.bossInfo || null;
@@ -160,20 +160,20 @@ export class DeckSelectView {
     this._sid = stageId === TRAINING_STAGE_VALUE ? 1 : stageId;
     this._training = stageId === TRAINING_STAGE_VALUE;
 
-    // 关卡名称（roomState 模式用房间简介：PVP={昵称}的房间 / BOSS={BOSS名}[难度]，不覆盖）
+    // 关卡名称(roomState 模式用房间简介：PVP={昵称}的房间 / BOSS={BOSS名}[难度]，不覆盖)
     if (!this._roomState) {
       const stage = stages?.find(s => s.stage_id === this._sid) || stageInfoData.find(s => s.id === this._sid);
       this._stageName = stage?.stage_name || (this._training ? '训练场' : `第${this._sid}关`);
     }
 
-    // 更新房主信息（仅非 roomState 模式，roomState 已有真实成员）
+    // 更新房主信息(仅非 roomState 模式，roomState 已有真实成员)
     if (!this._roomState) {
       this._members[0].name = playerName;
       this._members[0].lv = playerLv;
       this._members[0].owner = isOwner;
     }
 
-    // 如果是PVP且没有敌方玩家，模拟一个（roomState 模式已有真实敌方）
+    // 如果是PVP且没有敌方玩家，模拟一个(roomState 模式已有真实敌方)
     if (mode === 'pvp' && !this._enemyPlayers.length) {
       this._enemyPlayers = [
         { id: 101, name: '等待加入...', lv: '--', ready: false },
@@ -190,28 +190,28 @@ export class DeckSelectView {
     this._renderEnemy(root);
     this._updateReadyBtn(root);
     this._renderRoomStatus(root);
-    // 标记房间模式（供 BattleRoomExact 等补丁判断：PVP/PVE 房间不追加难度）
+    // 标记房间模式(供 BattleRoomExact 等补丁判断：PVP/PVE 房间不追加难度)
     const gameRoomTag = root.querySelector('.game-room');
     if (gameRoomTag) gameRoomTag.dataset.mode = this._mode;
   }
 
-  /** 房间状态提示（roomState 模式）：房主看玩家准备进度 + 房间规则入口 */
+  /** 房间状态提示(roomState 模式)：房主看玩家准备进度 + 房间规则入口 */
   _renderRoomStatus(root) {
     if (!this._roomState) return;
     const gameRoom = root.querySelector('.game-room');
     if (!gameRoom) return;
 
-    // 准备进度提示（房主视角）
+    // 准备进度提示(房主视角)
     if (this._mode === 'pvp') {
       const nonHost = (this._roomState.members ?? []).filter((m) => !m.isHost);
       const allReady = nonHost.length > 0 && nonHost.every((m) => m.ready);
       const readyCount = nonHost.filter((m) => m.ready).length;
       if (this._isOwner) {
         if (!allReady) {
-          // 常驻提示：等待玩家准备（固定顶部，不移动）
+          // 常驻提示：等待玩家准备(固定顶部，不移动)
           const bar = document.createElement('div');
           bar.className = 'room-status-bar';
-          bar.textContent = `等待玩家准备…（${readyCount}/${nonHost.length}）`;
+          bar.textContent = `等待玩家准备…(${readyCount}/${nonHost.length})`;
           gameRoom.append(bar);
         }
       } else if (this._roomState.allowUnbalanced) {
@@ -222,7 +222,7 @@ export class DeckSelectView {
       }
     }
 
-    // 一次性 toast：所有玩家已准备，可开始啦（顶部弹出 → 上移 → 消失）
+    // 一次性 toast：所有玩家已准备，可开始啦(顶部弹出 → 上移 → 消失)
     if (this._isOwner && this._mode === 'pvp') {
       const nonHost = (this._roomState.members ?? []).filter((m) => !m.isHost);
       const allReady = nonHost.length > 0 && nonHost.every((m) => m.ready);
@@ -238,12 +238,12 @@ export class DeckSelectView {
       }
     }
 
-    // 房间规则入口（PVP：所有人可见，房主可点开设置）
+    // 房间规则入口(PVP：所有人可见，房主可点开设置)
     if (this._mode === 'pvp') {
       const ruleBtn = document.createElement('button');
       ruleBtn.type = 'button';
       ruleBtn.className = 'room-rule-btn';
-      ruleBtn.textContent = this._roomState.allowUnbalanced ? '⚖ 允许不对等（已开）' : '⚙ 房间规则';
+      ruleBtn.textContent = this._roomState.allowUnbalanced ? '⚖ 允许不对等(已开)' : '⚙ 房间规则';
       ruleBtn.addEventListener('click', () => {
         this._openRuleModal(root);
       });
@@ -251,7 +251,7 @@ export class DeckSelectView {
       if (topBar) topBar.append(ruleBtn);
     }
 
-    // 房主按钮强制为「开始」（防止补丁覆盖回「准备」）
+    // 房主按钮强制为「开始」(防止补丁覆盖回「准备」)
     if (this._isOwner) {
       const readyText = root.querySelector('#room-ready-btn .ready-text');
       if (readyText) readyText.textContent = '开始';
@@ -260,7 +260,7 @@ export class DeckSelectView {
     }
   }
 
-  /** 房间规则独立弹窗（PVP）：房主可勾选「允许不对等战斗」，其他玩家只读 */
+  /** 房间规则独立弹窗(PVP)：房主可勾选「允许不对等战斗」，其他玩家只读 */
   _openRuleModal(root) {
     let modal = root.querySelector('.room-rule-modal');
     if (modal) { modal.style.display = 'flex'; return; }
@@ -534,7 +534,7 @@ export class DeckSelectView {
       this._roomState?.onSetRule?.(e.target.checked);
     });
 
-    // 底部按钮（占位功能）
+    // 底部按钮(占位功能)
     root.querySelectorAll('.bottom-btn[data-action]').forEach(btn => {
       if (btn.id === 'more-btn') return;
       btn.addEventListener('click', () => {
@@ -564,7 +564,7 @@ export class DeckSelectView {
     const readyBtn = root.querySelector('#room-ready-btn');
     readyBtn?.addEventListener('click', () => {
       audio.playButton('sure');
-      // 真实房间模式（socket 驱动）
+      // 真实房间模式(socket 驱动)
       if (this._roomState) {
         const valid = this._selected.filter((i) => this._bagSlots[i]);
         if (!valid.length) { this._showToast(root, '请至少选择1张卡牌'); return; }
@@ -593,7 +593,7 @@ export class DeckSelectView {
         DeckSelectView.saveDeck(this._selected, this._cardInventory);
         this._onConfirm?.([...valid], this._sid, { trainingMode: this._training });
       } else {
-        // 普通玩家点击：切换准备状态（roomState 模式用真实 userId 匹配自己，可能在任一边）
+        // 普通玩家点击：切换准备状态(roomState 模式用真实 userId 匹配自己，可能在任一边)
         const me = this._roomState
           ? (this._members.find(m => m.id === this._myId) ?? this._enemyPlayers.find(m => m.id === this._myId))
           : this._members.find(m => m.id === 1);

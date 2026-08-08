@@ -266,7 +266,7 @@ body.battle-immersive .bg-layer-map {
   display: none !important;
 }
 
-/* 左右柱：锚定在 wrap 边缘（全屏侧边、随场景切换），不随战场缩放、不溢出 */
+/* 左右柱：锚定在 wrap 边缘(全屏侧边、随场景切换)，不随战场缩放、不溢出 */
 body.battle-immersive .battle-game-wrap > .bg-layer-left-column,
 body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
   position: absolute !important;
@@ -295,7 +295,7 @@ body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
 }
 
 body.battle-immersive .battlefield-wrap {
-  /* 战场铺满 game-container（全屏场地）：柱/血池/手牌叠在战场上方 */
+  /* 战场铺满 game-container(全屏场地)：柱/血池/手牌叠在战场上方 */
   left: 0 !important;
   right: 0 !important;
   top: 0 !important;

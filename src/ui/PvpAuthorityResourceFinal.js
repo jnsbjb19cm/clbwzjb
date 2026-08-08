@@ -76,18 +76,7 @@ function showAuthoritySkill(view, payload = {}) {
 
 function startVisualFxLoop(view) {
   if (view.__pvpAuthorityFxRaf) cancelAnimationFrame(view.__pvpAuthorityFxRaf);
-  let last = performance.now();
-  const tick = (now) => {
-    if (!view.__pvpAuthorityActive || !view.engine) {
-      view.__pvpAuthorityFxRaf = null;
-      return;
-    }
-    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
-    last = now;
-    view.engine.updateFx?.(dt);
-    view.__pvpAuthorityFxRaf = requestAnimationFrame(tick);
-  };
-  view.__pvpAuthorityFxRaf = requestAnimationFrame(tick);
+  view.__pvpAuthorityFxRaf = null;
 }
 
 async function sendSkillCast(view, skillId, target = null) {
@@ -296,13 +285,13 @@ export function installPvpAuthorityResourceFinal() {
     const mpCost = getSkillMpCost(card);
     const cooldown = finite(this.engine.skills?.cooldowns?.[skillId]);
     if (this.engine.heroMp < mpCost) {
-      this.engine.skillTargetError = `MP不足（需要 ${mpCost}）`;
+      this.engine.skillTargetError = `MP不足(需要 ${mpCost})`;
       this.lastInfoKey = '';
       this.renderCardInfo(this.viewRoot);
       return;
     }
     if (cooldown > 0) {
-      this.engine.skillTargetError = `技能冷却中（${Math.ceil(cooldown)}秒）`;
+      this.engine.skillTargetError = `技能冷却中(${Math.ceil(cooldown)}秒)`;
       this.lastInfoKey = '';
       this.renderCardInfo(this.viewRoot);
       return;
@@ -313,7 +302,7 @@ export function installPvpAuthorityResourceFinal() {
     if (effect.needsTarget) {
       this.engine.skills.pendingSkillId = skillId;
       this.engine.skills.pendingEffect = effect;
-      this.engine.skillTargetError = `点击战场释放「${card.name}」（Esc 取消）`;
+      this.engine.skillTargetError = `点击战场释放「${card.name}」(Esc 取消)`;
       audio.playClickCard();
       this.lastSkillKey = '';
       this.lastInfoKey = '';

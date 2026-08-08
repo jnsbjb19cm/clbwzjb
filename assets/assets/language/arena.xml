@@ -33,7 +33,7 @@
 	<language key="arena_zaixian" value="在线" />
 	<language key="arena_zhushou" value="助手" />
 	<language key="arena_friend" value="好友" />
-	<language key="arena_dekazhu" value="{0} 的卡组（{1})张" />
+	<language key="arena_dekazhu" value="{0} 的卡组({1})张" />
 	<language key="arena_jifangfenshu" value="已方分数" />
 	<language key="arena_duishoufenshu" value="对手分数" />
 	<language key="arena_shengli" value="胜利" />

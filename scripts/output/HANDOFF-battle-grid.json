@@ -8,17 +8,17 @@
     "cardSlotRef": "D:\\clbwz\\battle\\resources\\ck\\卡槽参考.png"
   },
   "userGoals": [
-    "12×5 战斗格（5+2+5 列），仅选卡时显示格线",
-    "第 0 列左缘、第 11 列右缘贴齐左右柱台内缘（末列贴柱，右侧不留白）",
-    "横向贴台子，纵向参考 ck 黄格区或走廊（绿线 Y=87 ~ 橙线 Y=645）",
-    "左柱根与右柱底对齐（左柱 top:-25px，高度 +25px）",
+    "12×5 战斗格(5+2+5 列)，仅选卡时显示格线",
+    "第 0 列左缘、第 11 列右缘贴齐左右柱台内缘(末列贴柱，右侧不留白)",
+    "横向贴台子，纵向参考 ck 黄格区或走廊(绿线 Y=87 ~ 橙线 Y=645)",
+    "左柱根与右柱底对齐(左柱 top:-25px，高度 +25px)",
     "整体观感对标参考游戏：侧栏与棋盘同一布局坐标系，非宽屏空草地"
   ],
   "fourUnfixedProblems": [
     {
       "id": 1,
       "title": "末列贴柱",
-      "previewStatus": "脚本合成图 col0/col11 偏差≈0（见 grid-pillar-snap-proposal.json）",
+      "previewStatus": "脚本合成图 col0/col11 偏差≈0(见 grid-pillar-snap-proposal.json)",
       "runtimeStatus": "宽屏下柱子贴视口左右缘，战场在中间 scale 盒里，肉眼不贴柱",
       "rootCause": "标定在固定 1248×832 合成图完成；immersive 模式 battle-scene 全视口 + game-container 居中 scale，两套坐标系"
     },
@@ -33,7 +33,7 @@
       "id": 3,
       "title": "坐标系统一",
       "previewStatus": "预览在单张 1248×832 画布合成",
-      "runtimeStatus": "scene-hp 在 battle-scene（视口层）；柱子在 game-container；顶栏在 container 内 — 宽屏时错位",
+      "runtimeStatus": "scene-hp 在 battle-scene(视口层)；柱子在 game-container；顶栏在 container 内 — 宽屏时错位",
       "rootCause": "fitBattleScale 只缩放 game-container；HP 球、scene 草地、逻辑战场分属不同父节点"
     },
     {
@@ -46,10 +46,10 @@
   ],
   "whyPreviewVsRuntimeDiffer": {
     "preview": "在 1248×832 固定画布合成柱+草地+格线，数学贴柱正确",
-    "runtime": "body.battle-immersive → battle-game-wrap 全屏 flex 居中 → battle-scale-host → game-container transform:scale(--battle-scale)；用户宽屏（如 2559×1267）时柱贴视口边、场地在中间",
+    "runtime": "body.battle-immersive → battle-game-wrap 全屏 flex 居中 → battle-scale-host → game-container transform:scale(--battle-scale)；用户宽屏(如 2559×1267)时柱贴视口边、场地在中间",
     "twoAnchorSystems": {
-      "grassColorDetect": "ck 草地色检测 playableW=977（旧 FIELD_LEFT=135）",
-      "pillarAlphaInset": "柱图 alpha 内缘 gameX 102~1237，playableW=1135（当前 BattleConfig）"
+      "grassColorDetect": "ck 草地色检测 playableW=977(旧 FIELD_LEFT=135)",
+      "pillarAlphaInset": "柱图 alpha 内缘 gameX 102~1237，playableW=1135(当前 BattleConfig)"
     }
   },
   "currentBattleConfig": {
@@ -110,7 +110,7 @@
     "green": "Y=87 胡须底",
     "orange": "Y=645 树根顶",
     "magenta": "柱台内缘",
-    "yellow": "12×5 战斗格（选卡时）",
+    "yellow": "12×5 战斗格(选卡时)",
     "lightBlue": "5+2+5 列界"
   }
 }

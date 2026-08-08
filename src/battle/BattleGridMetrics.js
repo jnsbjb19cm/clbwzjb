@@ -16,7 +16,7 @@ import {
 } from './BattleConfig.js';
 
 /**
- * 由画布宽推导战场格线（宽屏拉长时 canvasW > 1248，格子与基地右缘同步变宽）
+ * 由画布宽推导战场格线(宽屏拉长时 canvasW > 1248，格子与基地右缘同步变宽)
  * @param {number} canvasW
  */
 export function buildBattleGridMetrics(canvasW) {

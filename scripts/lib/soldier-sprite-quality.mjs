@@ -26,7 +26,7 @@ export function isFragmentSoldier(sprites, res) {
 
 /**
  * 仅当图集完全由极扁碎块组成、且无可用主元件时才跳过动画烘焙。
- * 不再因单条补间碎块误杀整 res（如蒲公英/巨头怪/面包机/地道工兵/熊猫猎手）。
+ * 不再因单条补间碎块误杀整 res(如蒲公英/巨头怪/面包机/地道工兵/熊猫猎手)。
  */
 /** 有 DragonBones 骨骼但图集质检为 fragment 时仍强制烘焙 */
 const FORCE_ANIM_BAKE_RES = new Set([45]);

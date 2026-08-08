@@ -43,7 +43,7 @@ function applyHandAvailability(view, root) {
         const missing = [];
         if (engine.sunlight < cost.sun) missing.push(`阳光${cost.sun}`);
         if (engine.food < cost.food) missing.push(`食物${cost.food}`);
-        button.title = `${card.name}：资源不足（需要${missing.join('、')}）`;
+        button.title = `${card.name}：资源不足(需要${missing.join('、')})`;
       }
     }
   }

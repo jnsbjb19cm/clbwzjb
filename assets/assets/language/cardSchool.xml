@@ -11,8 +11,8 @@
 	<language key="cardSchool_youdian" value="优点："/>
 	<language key="cardSchool_quedian" value="缺点："/>
 	<language key="cardSchool_peihe" value="配合："/>
-	<language key="cardSchool_jichu" value="集卡（1）"/>
-	<language key="cardSchool_gaojie" value="集卡（2）"/>
+	<language key="cardSchool_jichu" value="集卡(1)"/>
+	<language key="cardSchool_gaojie" value="集卡(2)"/>
 	<language key="cardSchool_shizhan" value="组牌教学"/>
 	<language key="cardSchool_jikajiangli" value="集卡奖励"/>
 	<language key="cardSchool_linqujiangli" value="领取奖励"/>

@@ -5,7 +5,7 @@
 var SecurityUtil = {
     /**
      * aes加密算法
-     * @param data 原始加密数据（obj或者string格式）
+     * @param data 原始加密数据(obj或者string格式)
      * @param key 加密的key 16位的数字和字符
      * @returns 加密的结果(base64)
      */

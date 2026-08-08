@@ -234,11 +234,20 @@ function playVisualSkillEvent(view, event) {
   const skillId = Number(event.skillId);
   const effect = getSkillEffect(skillId);
   if (!effect || !view.engine?.skills) return;
+  const age = Math.max(0, finite(view.engine.time) - finite(event.startedAt, view.engine.time));
+  const eventDuration = Math.max(0, finite(event.duration));
+  if (eventDuration > 0 && age >= eventDuration) return;
   const target = event.target
     ? { lane: finite(event.target.lane), col: localCol(view, event.target.col) }
     : null;
   view.engine.skills.showEffect(skillId, effect, target);
   tagLatestSkillFx(view, event);
+  const effects = view.engine.skillFx ?? view.engine.skillEffects ?? [];
+  const latest = effects.at(-1);
+  if (latest && Number(latest.skillId) === skillId) {
+    latest.t = Math.max(finite(latest.t), age);
+    if (eventDuration > 0) latest.duration = Math.min(finite(latest.duration, eventDuration), eventDuration);
+  }
 }
 
 function consumeSnapshotSkillEvents(view, events) {
@@ -295,17 +304,10 @@ export function installPvpCombatPolishFinal() {
     const card = this.deck?.[handIndex]?.card;
     if (!card) return false;
     const movable = Number(card.moveSpeed) > 0;
-    const occupants = this.getUnitsAt(lane, col).filter((unit) => unit.alive);
-    if (occupants.some((unit) => unit.pvpNeutral || unit.team === 'neutral' || unit.team !== 'player')) {
-      if (!options.silent) this.lastDeployError = '该格被中立障碍或敌方单位占用';
-      return false;
-    }
-    if (movable && occupants.some((unit) => unit.isMovable?.())) {
-      if (!options.silent) this.lastDeployError = '该格已有可移动单位';
-      return false;
-    }
-    if (!movable && occupants.length > 0) {
-      if (!options.silent) this.lastDeployError = '该格已有单位，不可移动卡牌不能叠放';
+    const ownFixed = this.getUnitsAt(lane, col).some((unit) =>
+      unit.alive && unit.team === 'player' && !unit.isMovable?.());
+    if (!movable && ownFixed) {
+      if (!options.silent) this.lastDeployError = '该格已有己方不可移动单位';
       return false;
     }
     return true;

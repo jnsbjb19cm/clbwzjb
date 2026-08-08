@@ -84,7 +84,7 @@ export class WaveManager {
     const newWaves = [];
 
     // Replant defensive cards every cycle so the enemy maintains a formation.
-    // 每轮补充多个防御类型；第 1 个固定为前排肉盾（defenses[0]，如核桃卫兵），
+    // 每轮补充多个防御类型；第 1 个固定为前排肉盾(defenses[0]，如核桃卫兵)，
     // 其余轮流补充，确保被消灭的不可移动卡能重新摆上。
     const defenseCount = Math.min(3, this.defenses.length);
     for (let d = 0; d < defenseCount; d++) {

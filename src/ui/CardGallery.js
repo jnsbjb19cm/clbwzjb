@@ -86,7 +86,7 @@ export class CardGallery {
       </button>`;
     }).join('') : '<p class="gallery-empty">没有匹配的卡牌</p>';
 
-    root.querySelector('#page-info').textContent = `第 ${this.page + 1} / ${totalPages} 页（共 ${total} 张）`;
+    root.querySelector('#page-info').textContent = `第 ${this.page + 1} / ${totalPages} 页(共 ${total} 张)`;
     root.querySelector('#page-prev').disabled = this.page <= 0;
     root.querySelector('#page-next').disabled = this.page >= totalPages - 1;
   }
@@ -116,7 +116,7 @@ export class CardGallery {
       </dl>
       <p class="desc">${card.desc || '无描述'}</p>
       <section class="sub-panel"><h3>进化经验</h3><p>每张卡提供 <b>${evo0}</b> 经验</p></section>
-      <section class="sub-panel"><h3>合成规则（${card.qualityInfo.name}）</h3><ul>${combineOpts.map((o) => `<li>${o.num} 张材料 → 成功率 ${o.rate}% · 银币 ${o.consume_silver}</li>`).join('')}</ul></section>`;
+      <section class="sub-panel"><h3>合成规则(${card.qualityInfo.name})</h3><ul>${combineOpts.map((o) => `<li>${o.num} 张材料 → 成功率 ${o.rate}% · 银币 ${o.consume_silver}</li>`).join('')}</ul></section>`;
   }
 
   bindEvents(root) {

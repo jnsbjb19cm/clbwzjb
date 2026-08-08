@@ -326,7 +326,7 @@ body.battle-immersive #hand.video-battle-hand .battle-slot-lock::after {
   }
 }
 
-/* 手牌卡牌闪烁（card-flicker）：可出牌时覆盖在卡面上的 16 帧动画层。
+/* 手牌卡牌闪烁(card-flicker)：可出牌时覆盖在卡面上的 16 帧动画层。
    帧图由 BattleView 的 rAF 循环按 12fps 切换 background-position。 */
 body.battle-immersive #hand.video-battle-hand .slot-flicker {
   position: absolute;

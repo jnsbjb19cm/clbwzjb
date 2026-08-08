@@ -118,11 +118,18 @@ function setImportantPx(element, property, value) {
 }
 
 function desiredReferenceRect() {
+  const maxWidth = window.innerWidth * REFERENCE_RECT.width;
+  const maxHeight = window.innerHeight * REFERENCE_RECT.height;
+  const cellSize = Math.min(maxWidth / COLS, maxHeight / LANES);
+  const width = cellSize * COLS;
+  const height = cellSize * LANES;
+  const centerX = window.innerWidth * (REFERENCE_RECT.left + REFERENCE_RECT.width / 2);
+  const centerY = window.innerHeight * (REFERENCE_RECT.top + REFERENCE_RECT.height / 2);
   return {
-    left: window.innerWidth * REFERENCE_RECT.left,
-    top: window.innerHeight * REFERENCE_RECT.top,
-    width: window.innerWidth * REFERENCE_RECT.width,
-    height: window.innerHeight * REFERENCE_RECT.height,
+    left: centerX - width / 2,
+    top: centerY - height / 2,
+    width,
+    height,
   };
 }
 
@@ -210,6 +217,13 @@ function fitReferenceBattlefield(view, root) {
 
   if (canvas.width !== FIELD_W) canvas.width = FIELD_W;
   if (canvas.height !== FIELD_H) canvas.height = FIELD_H;
+  canvas.style.setProperty('position', 'absolute', 'important');
+  canvas.style.setProperty('left', '0px', 'important');
+  canvas.style.setProperty('top', '0px', 'important');
+  canvas.style.setProperty('right', 'auto', 'important');
+  canvas.style.setProperty('bottom', 'auto', 'important');
+  canvas.style.setProperty('width', '100%', 'important');
+  canvas.style.setProperty('height', '100%', 'important');
   if (view.renderer) {
     view.renderer.fieldScale = 1;
     view.renderer.fieldOffsetX = 0;

@@ -247,17 +247,16 @@ export class CoopBossBattle {
       throw new Error(movable ? '可移动卡牌只能放在己方靠基地3列' : '不可移动卡牌只能放在己方5列');
     }
 
-    const occupants = this.engine.getUnitsAt(lane, col).filter((unit) => unit.alive);
-    if (occupants.some((unit) => unit.team !== 'player')) throw new Error('该格被敌方单位占用');
-    if (movable && occupants.some((unit) => unit.isMovable?.())) throw new Error('该格已有可移动单位');
-    if (!movable && occupants.length > 0) throw new Error('该格已有单位，不可移动卡牌不能叠放');
+    const ownFixed = this.engine.getUnitsAt(lane, col).some((unit) =>
+      unit.alive && unit.team === 'player' && !unit.isMovable?.());
+    if (!movable && ownFixed) throw new Error('该格已有己方不可移动单位');
 
     const resource = this.resourcesOf(userId);
     const cost = this.deployCost(card);
     if (resource.sun < cost.sun || resource.food < cost.food) {
       const name = cost.food > 0 ? '食物' : '阳光';
       const amount = cost.food > 0 ? cost.food : cost.sun;
-      throw new Error(`${name}不足（需要 ${amount}）`);
+      throw new Error(`${name}不足(需要 ${amount})`);
     }
     resource.sun -= cost.sun;
     resource.food -= cost.food;
@@ -282,9 +281,9 @@ export class CoopBossBattle {
     if (!card || !isActiveSkillCard(card) || !effect) throw new Error('技能无效');
     const target = normalizeTarget(effect, payload.target);
     const mpCost = getSkillMpCost(card);
-    if (state.mp < mpCost) throw new Error(`MP不足（需要 ${mpCost}）`);
+    if (state.mp < mpCost) throw new Error(`MP不足(需要 ${mpCost})`);
     const cooldown = Number(state.cooldowns[skillId]) || 0;
-    if (cooldown > 0) throw new Error(`技能冷却中（${Math.ceil(cooldown)}秒）`);
+    if (cooldown > 0) throw new Error(`技能冷却中(${Math.ceil(cooldown)}秒)`);
 
     state.mp -= mpCost;
     state.cooldowns[skillId] = getSkillCooldownSec(card);

@@ -197,11 +197,8 @@ export function installBattlefieldGridRebuild() {
     if (movable && col > PLAYER_MOVABLE_MAX_COL) return 'place-forbidden';
 
     const units = getLivingPlayerUnits(this.engine, lane, col);
-    const hasMovable = units.some((unit) => unit.isMovable?.());
     const hasFixed = units.some((unit) => !unit.isMovable?.());
 
-    /* 移动单位可叠放在己方固定单位所在格，但不能叠到移动单位上。 */
-    if (hasMovable) return 'place-occupied';
     if (!movable && hasFixed) return 'place-occupied';
 
     try {
@@ -211,8 +208,6 @@ export function installBattlefieldGridRebuild() {
     } catch {
       // 视觉层继续按明确的空间规则显示，最终落点仍由 engine.deploy 二次校验。
     }
-
-    if (movable && hasFixed) return 'place-ok';
 
     /*
      * 卡牌已能进入选卡状态，资源与冷却在 canDragCard 中已校验。

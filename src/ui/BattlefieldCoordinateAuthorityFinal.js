@@ -144,10 +144,23 @@ function projectileVisualPoint(renderer, engine, projectile) {
     ? muzzleForLayout(sourceUnit, sourceLayout)
     : gridFieldPoint(renderer, projectile.sourceCol ?? projectile.startCol, projectile.sourceLane ?? projectile.lane);
   const target = gridFieldPoint(renderer, projectile.hitCol, projectile.hitLane ?? projectile.lane);
-  const progress = clamp(finite(projectile.progress), 0, 1);
+  const startCol = finite(projectile.startCol);
+  const startLane = finite(projectile.lane);
+  const hitCol = finite(projectile.hitCol, startCol);
+  const hitLane = finite(projectile.hitLane, startLane);
+  const currentCol = finite(projectile.x, lerp(startCol, hitCol, finite(projectile.progress)));
+  const currentLane = finite(projectile.y, lerp(startLane, hitLane, finite(projectile.progress)));
+  const deltaCol = hitCol - startCol;
+  const deltaLane = hitLane - startLane;
+  const distanceSquared = deltaCol * deltaCol + deltaLane * deltaLane;
+  const progress = distanceSquared > 0.000001
+    ? clamp(((currentCol - startCol) * deltaCol + (currentLane - startLane) * deltaLane) / distanceSquared, 0, 1)
+    : clamp(finite(projectile.progress), 0, 1);
+  const gridPoint = gridFieldPoint(renderer, currentCol, currentLane);
+  const startGrid = gridFieldPoint(renderer, startCol, startLane);
   const point = {
-    x: lerp(source.x, target.x, progress),
-    y: lerp(source.y, target.y, progress),
+    x: gridPoint.x + (source.x - startGrid.x) * (1 - progress),
+    y: gridPoint.y + (source.y - startGrid.y) * (1 - progress),
   };
   if (projectile.trajectory === 'parabola') {
     const cell = gridFieldBounds(renderer, Math.floor(projectile.hitCol ?? 0), projectile.hitLane ?? projectile.lane);

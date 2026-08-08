@@ -10,8 +10,8 @@
 	
 	<language key="liveness_zhiduohuode" value="每天至多获得"/>
 	<language key="liveness_zhiduoshuliang" value="600"/>
-	<language key="liveness_yihuode" value="（已获得"/>
-	<language key="liveness_dianhuoyue" value="）点活跃值"/>
+	<language key="liveness_yihuode" value="(已获得"/>
+	<language key="liveness_dianhuoyue" value=")点活跃值"/>
 	
 	<language key="liveness_huoqutujing" value="您可以通过以下途径获得活跃值："/>
 	

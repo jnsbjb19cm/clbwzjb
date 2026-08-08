@@ -709,14 +709,14 @@ async function main() {
     lineLegend: {
       green: '绿线 field Y=87 — 胡须底',
       orange: '橙线 field Y=645 — 树根顶',
-      cyan: '青框 — 格网标定外框（贴台横向）',
+      cyan: '青框 — 格网标定外框(贴台横向)',
       magentaThick: '紫粗线 — 格网左/右缘，与台子内缘重合',
-      redDashed: '红虚线 — ck.png 原稿红线（仅对照）',
+      redDashed: '红虚线 — ck.png 原稿红线(仅对照)',
       yellow: '黄线 — 12×5 战斗单元格',
       lightBlue: '浅蓝竖线 — 5+2+5 列分界',
     },
     variants: outputs,
-    nextStep: '请对比 4 张预览，回复选哪张（黄格/走廊 + 铺满/近似正方）',
+    nextStep: '请对比 4 张预览，回复选哪张(黄格/走廊 + 铺满/近似正方)',
   };
 
   fs.writeFileSync(OUT_JSON, JSON.stringify(calibration, null, 2));

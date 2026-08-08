@@ -1,6 +1,8 @@
 import { BattleView } from './BattleView.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldFullscreenFinal');
+let activeBattleView = null;
+let activeBattleRoot = null;
 
 function classifyViewport(root) {
   const viewport = root?.querySelector?.('.battle-game-wrap');
@@ -25,13 +27,24 @@ function classifyViewport(root) {
 
 function installViewportObserver(view, root) {
   view.__fullscreenFinalObserver?.disconnect?.();
+  view.__fullscreenVisualCleanup?.();
   const viewport = root?.querySelector?.('.battle-game-wrap');
   if (!(viewport instanceof HTMLElement)) return;
 
-  const observer = new ResizeObserver(() => classifyViewport(root));
+  const refit = () => {
+    cancelAnimationFrame(view.__fullscreenFinalRaf || 0);
+    view.__fullscreenFinalRaf = requestAnimationFrame(() => {
+      classifyViewport(root);
+      view.fitBattleScale(root);
+    });
+  };
+  const observer = new ResizeObserver(refit);
   observer.observe(viewport);
   view.__fullscreenFinalObserver = observer;
+  window.visualViewport?.addEventListener('resize', refit);
+  view.__fullscreenVisualCleanup = () => window.visualViewport?.removeEventListener('resize', refit);
   classifyViewport(root);
+  refit();
 }
 
 export function installBattlefieldFullscreenFinal() {
@@ -48,17 +61,31 @@ export function installBattlefieldFullscreenFinal() {
   const originalRenderBattle = BattleView.prototype.renderBattle;
   BattleView.prototype.renderBattle = async function renderBattleWithFinalViewport(root) {
     const result = await originalRenderBattle.call(this, root);
+    activeBattleView = this;
+    activeBattleRoot = root;
     installViewportObserver(this, root);
-    requestAnimationFrame(() => classifyViewport(root));
     return result;
   };
 
+  const originalDestroy = BattleView.prototype.destroy;
+  BattleView.prototype.destroy = function destroyWithFullscreenCleanup(...args) {
+    this.__fullscreenFinalObserver?.disconnect?.();
+    this.__fullscreenVisualCleanup?.();
+    cancelAnimationFrame(this.__fullscreenFinalRaf || 0);
+    if (activeBattleView === this) {
+      activeBattleView = null;
+      activeBattleRoot = null;
+    }
+    return originalDestroy?.apply(this, args);
+  };
+
   const refreshActiveBattle = () => {
-    const page = document.querySelector('.battle-immersive-page');
-    const root = page?.parentElement;
-    if (!root) return;
-    classifyViewport(root);
-    window.dispatchEvent(new Event('resize'));
+    if (!activeBattleView || !activeBattleRoot) return;
+    classifyViewport(activeBattleRoot);
+    requestAnimationFrame(() => {
+      activeBattleView?.fitBattleScale(activeBattleRoot);
+      requestAnimationFrame(() => activeBattleView?.fitBattleScale(activeBattleRoot));
+    });
   };
 
   document.addEventListener('fullscreenchange', refreshActiveBattle);

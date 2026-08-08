@@ -8,7 +8,7 @@
     "legacyFieldW": 978
   },
   "compositeFillMode": {
-    "note": "预览脚本把左柱拉满 GAME_W 的测量（旧）",
+    "note": "预览脚本把左柱拉满 GAME_W 的测量(旧)",
     "left": {
       "gameX": 99,
       "fieldX": -36,

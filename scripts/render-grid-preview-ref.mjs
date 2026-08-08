@@ -72,7 +72,7 @@ function px(data, w, ch, gx, gy) {
   return [data[i], data[i + 1], data[i + 2]];
 }
 
-/** 扫描合成背景，标定左右台子内缘（field 坐标） */
+/** 扫描合成背景，标定左右台子内缘(field 坐标) */
 function detectPlayableEdges(data, w, ch) {
   const sampleYs = [150, 250, 350, 450, 550];
   const leftSamples = [];
@@ -474,9 +474,9 @@ async function main() {
     lineLegend: {
       green: '绿线 field Y=87 — 古树胡须最低垂点，格子上边界参考',
       orange: '橙线 field Y=645 — 草地树根上沿，格子下边界参考',
-      cyan: '青框 — 胡须到树根的草地走廊外框（紫线之间）',
+      cyan: '青框 — 胡须到树根的草地走廊外框(紫线之间)',
       magenta: '紫线 — 左右柱台子内缘，格子横向应贴齐此处',
-      yellow: '黄线 — 5×12 战斗单元格（选卡时出现）',
+      yellow: '黄线 — 5×12 战斗单元格(选卡时出现)',
       lightBlue: '浅蓝竖线 — 列区分界：左5列我方 / 中2列缓冲 / 右5列敌方',
       zoneTint: '半透明色块 — 绿=可放我方 / 褐=缓冲 / 橙=敌方区域',
     },

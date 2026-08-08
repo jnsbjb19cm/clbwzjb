@@ -91,8 +91,8 @@ function starsMarkup(stars) {
 }
 
 function cardVisual(view, meta, { compact = false } = {}) {
-  // AS 原版底座按 card_quality（1~6）取 card_bg_X；meta.level 来自 quality（被压缩到 1~5），
-  // 会丢掉 6 级（如死神）的底座，故优先用原始 card_quality。
+  // AS 原版底座按 card_quality(1~6)取 card_bg_X；meta.level 来自 quality(被压缩到 1~5)，
+  // 会丢掉 6 级(如死神)的底座，故优先用原始 card_quality。
   const bgQuality = Math.max(1, Math.min(6, Number(meta.card?.card_quality ?? meta.level) || 1));
   const bgStyle = atlasStyle(view, `card_bg_${bgQuality}`);
   const typeStyle = atlasStyle(view, `cardType_${Math.max(1, Math.min(7, Number(meta.card.type) || 1))}`);

@@ -7,7 +7,7 @@ var LocalStore = Backbone.Model.extend({
         ver: "",        //存储数据的版本
         data: "",       //存储的数据
         updateCycle: 0,     //数据更新的周期，单位：秒，表示最后一次更新后，间隔多少秒需要更新
-        lastUpdate: null    //最后一次更新的时间戳(使用1970年1月1日至今的毫秒数表示）, null表示没有更新
+        lastUpdate: null    //最后一次更新的时间戳(使用1970年1月1日至今的毫秒数表示), null表示没有更新
     },
     parse: function(str) {
         if (str) {

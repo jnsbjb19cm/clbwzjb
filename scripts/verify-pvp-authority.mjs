@@ -66,6 +66,13 @@ assert.equal(
 );
 
 // 蓝方装备并释放基地治疗：技能、MP和冷却均由服务端结算。
+battle.engine.projectiles.length = 0;
+for (const unit of battle.engine.units) {
+  unit.atk = 0;
+  unit.atkSpeed = 0;
+  unit.atkTimer = 999;
+}
+
 battle.setSkillLoadout(1, [504, 503, 505, null, null, null], 120);
 battle.engine.heroHp = 2700;
 const blueHealCast = battle.castSkill(1, { skillId: 504 });

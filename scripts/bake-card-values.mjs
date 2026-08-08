@@ -1,11 +1,11 @@
 /**
  * P0.5 数值烘焙：让 card.json 成为唯一数据源。
  *
- * 规则（用户确认）：
- * 1. 95 张卡（原 cardBalanceOverrides.js，来自 battle-values.txt）的
+ * 规则(用户确认)：
+ * 1. 95 张卡(原 cardBalanceOverrides.js，来自 battle-values.txt)的
  *    card_atk / card_hp / cost_a / atk_speed / move_speed 以 battle-values 为准；
- * 2. 全部 175 张卡的 card_cd = max(6, ceil(原cd / 2))（冷却砍半，向上取整，下限 6s）；
- * 3. 其余卡（不在覆盖表内）保留 card.json 原有数值，仅 cd 砍半。
+ * 2. 全部 175 张卡的 card_cd = max(6, ceil(原cd / 2))(冷却砍半，向上取整，下限 6s)；
+ * 3. 其余卡(不在覆盖表内)保留 card.json 原有数值，仅 cd 砍半。
  *
  * 执行后删除 cardBalanceOverrides.js 并移除 CardDatabase.js 的覆盖应用。
  */
@@ -76,6 +76,6 @@ fs.writeFileSync(CARD_JSON, out + (rawText.endsWith('\n') ? '\n' : ''), 'utf8');
 
 console.log(`烘焙完成：共 ${cards.length} 张卡`);
 console.log(`- battle-values 数值覆盖：${applied} 张`);
-console.log(`- cd 砍半（值有变化）：${halved} 张`);
+console.log(`- cd 砍半(值有变化)：${halved} 张`);
 console.log('样例：');
 for (const s of samples) console.log(`  #${s.id} ${s.name}: atk=${s.atk} hp=${s.hp} cd=${s.cd} cost=${s.cost}`);

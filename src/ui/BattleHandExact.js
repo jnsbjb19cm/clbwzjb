@@ -13,9 +13,9 @@ import {
 
 const PATCH_FLAG = Symbol.for('clbwzzz.exactBattleHandInstalled');
 
-/* ---- 手牌卡牌闪烁（card-flicker，对应 AS BattleCard.updateFlicker）----
- * AS 原版：卡牌可出（不在 CD、可部署）时在卡面上循环播放 card1 图集
- * card-flicker0001~0060 共 16 帧（12fps）；不可出时移除覆盖层。
+/* ---- 手牌卡牌闪烁(card-flicker，对应 AS BattleCard.updateFlicker)----
+ * AS 原版：卡牌可出(不在 CD、可部署)时在卡面上循环播放 card1 图集
+ * card-flicker0001~0060 共 16 帧(12fps)；不可出时移除覆盖层。
  * 这里用 .slot-flicker 覆盖层 + rAF 按帧切换 background-position 复刻。 */
 const FLICKER_URL = '/atlas/card1.png';
 const FLICKER_FPS = 12;
@@ -94,8 +94,8 @@ function renderCardSlot(view, entry, handIndex) {
   const craftQuality = resolveCraftQuality(craftQualityId);
   const label = formatCraftCardName(craftQualityId, card.name);
   const cardGrade = Math.min(6, Math.max(1, Number(card.quality) || 1));
-  // AS 原版底座按 card_quality（1~6）取 card_bg_X；card.quality 被压缩到 1~5，
-  // 会丢掉 6 级（如死神）的底座，故优先用原始 card_quality。
+  // AS 原版底座按 card_quality(1~6)取 card_bg_X；card.quality 被压缩到 1~5，
+  // 会丢掉 6 级(如死神)的底座，故优先用原始 card_quality。
   const qualityBg = getCardQualityBgPart(card.card_quality ?? card.quality);
   const starPart = getStrengthStarPart(stars);
   const costIcon = usesFoodCost(card) ? JUNGLE_ASSETS.resFood : JUNGLE_ASSETS.resSun;
@@ -107,7 +107,7 @@ function renderCardSlot(view, entry, handIndex) {
       data-hand-idx="${handIndex}"
       draggable="${canDrag}"
       style="--quality:${craftQuality.color}"
-      title="${escapeAttr(label)}（拖拽到战场放置）">
+      title="${escapeAttr(label)}(拖拽到战场放置)">
       <span class="slot-face">
         <img class="slot-bg" src="/sprites/parts/${qualityBg}.png" alt="" draggable="false" />
         <img class="slot-portrait" src="/sprites/cards/${card.spriteRes}.png" alt="${escapeAttr(label)}" draggable="false" />

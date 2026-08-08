@@ -103,7 +103,7 @@ export class SocketClient {
     return this.emitAck('room:start').then((r) => r.room);
   }
 
-  // ---------- 服务端权威战斗（PVP / 多人 BOSS） ----------
+  // ---------- 服务端权威战斗(PVP / 多人 BOSS) ----------
   pvpDeploy(cardId, lane, col) {
     return this.emitAck('pvp:deploy', { cardId, lane, col }).then((r) => r.result);
   }

@@ -1,5 +1,5 @@
 /**
- * 输出格子布局概念图（结构示意，非游戏截图）。
+ * 输出格子布局概念图(结构示意，非游戏截图)。
  * 用法: node scripts/render-grid-concept.mjs
  */
 import fs from 'fs';
@@ -128,21 +128,21 @@ const svg = `<?xml version="1.0" encoding="UTF-8"?>
 
   <!-- 公式区 -->
   <rect x="${pad}" y="${H - 200}" width="${W - pad * 2}" height="170" rx="10" fill="rgba(15,23,42,0.85)" stroke="#334155"/>
-  <text x="${pad + 16}" y="${H - 172}" fill="#e2e8f0" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">BattleConfig 公式（顶对齐版）</text>
+  <text x="${pad + 16}" y="${H - 172}" fill="#e2e8f0" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">BattleConfig 公式(顶对齐版)</text>
   <text x="${pad + 16}" y="${H - 148}" fill="#cbd5e1" font-size="12" font-family="Consolas, monospace">GRID_ORIGIN_X=0  GRID_ORIGIN_Y=81  GRID_V_PAD=0</text>
   <text x="${pad + 16}" y="${H - 126}" fill="#cbd5e1" font-size="12" font-family="Consolas, monospace">CELL = min((978-33)/12, (574-12)/5) = ${spec.cell}px 正方形</text>
   <text x="${pad + 16}" y="${H - 104}" fill="#cbd5e1" font-size="12" font-family="Consolas, monospace">cellX(c)=0+c*(CELL+3)   cellY(l)=81+l*(CELL+3)</text>
   <text x="${pad + 16}" y="${H - 82}" fill="#cbd5e1" font-size="12" font-family="Consolas, monospace">列区: 0-4我方 | 5-6缓冲 | 7-11敌方</text>
-  <text x="${pad + 16}" y="${H - 60}" fill="#94a3b8" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">蓝框高于 5 行格体时：格体贴顶排列，蓝框下方至橙线仍为草地（非格子）</text>
+  <text x="${pad + 16}" y="${H - 60}" fill="#94a3b8" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">蓝框高于 5 行格体时：格体贴顶排列，蓝框下方至橙线仍为草地(非格子)</text>
   <text x="${pad + 16}" y="${H - 40}" fill="#94a3b8" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">选卡 overlay：仅黄角+红压，无区域贴图</text>
 
   <!-- 图例 -->
   <rect x="${W - pad - 200}" y="${oy}" width="190" height="130" rx="8" fill="rgba(0,0,0,0.35)" stroke="#475569"/>
   <text x="${W - pad - 190}" y="${oy + 22}" fill="#fff" font-size="12" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">图例</text>
-  <line x1="${W - pad - 190}" y1="${oy + 38}" x2="${W - pad - 150}" y2="${oy + 38}" stroke="#22d3ee" stroke-width="3"/><text x="${W - pad - 140}" y="${oy + 42}" fill="#ccc" font-size="11">蓝框（用户指定区域）</text>
-  <line x1="${W - pad - 190}" y1="${oy + 58}" x2="${W - pad - 150}" y2="${oy + 58}" stroke="#fde047" stroke-width="2"/><text x="${W - pad - 140}" y="${oy + 62}" fill="#ccc" font-size="11">黄格（12×5 单元）</text>
-  <line x1="${W - pad - 190}" y1="${oy + 78}" x2="${W - pad - 150}" y2="${oy + 78}" stroke="#4ade80" stroke-width="2" stroke-dasharray="5 3"/><text x="${W - pad - 140}" y="${oy + 82}" fill="#ccc" font-size="11">绿线（走廊上沿）</text>
-  <line x1="${W - pad - 190}" y1="${oy + 98}" x2="${W - pad - 150}" y2="${oy + 98}" stroke="#fb923c" stroke-width="2" stroke-dasharray="5 3"/><text x="${W - pad - 140}" y="${oy + 102}" fill="#ccc" font-size="11">橙线（走廊下沿）</text>
+  <line x1="${W - pad - 190}" y1="${oy + 38}" x2="${W - pad - 150}" y2="${oy + 38}" stroke="#22d3ee" stroke-width="3"/><text x="${W - pad - 140}" y="${oy + 42}" fill="#ccc" font-size="11">蓝框(用户指定区域)</text>
+  <line x1="${W - pad - 190}" y1="${oy + 58}" x2="${W - pad - 150}" y2="${oy + 58}" stroke="#fde047" stroke-width="2"/><text x="${W - pad - 140}" y="${oy + 62}" fill="#ccc" font-size="11">黄格(12×5 单元)</text>
+  <line x1="${W - pad - 190}" y1="${oy + 78}" x2="${W - pad - 150}" y2="${oy + 78}" stroke="#4ade80" stroke-width="2" stroke-dasharray="5 3"/><text x="${W - pad - 140}" y="${oy + 82}" fill="#ccc" font-size="11">绿线(走廊上沿)</text>
+  <line x1="${W - pad - 190}" y1="${oy + 98}" x2="${W - pad - 150}" y2="${oy + 98}" stroke="#fb923c" stroke-width="2" stroke-dasharray="5 3"/><text x="${W - pad - 140}" y="${oy + 102}" fill="#ccc" font-size="11">橙线(走廊下沿)</text>
   <rect x="${W - pad - 190}" y="${oy + 110}" width="30" height="12" fill="#166534" fill-opacity="0.5" stroke="#4ade80"/><text x="${W - pad - 140}" y="${oy + 120}" fill="#ccc" font-size="11">5+2+5 分区</text>
 </svg>`;
 

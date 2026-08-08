@@ -97,8 +97,8 @@ export function buildEnemyStageRoster(stage, db, { randomMode = false } = {}) {
     const card = db.getById(id);
     if (!card) continue;
     seen.add(id);
-    // 纯防御高血卡（核桃卫兵/巨盾核桃卫兵这类 atkStyle=1 肉盾）必须放敌方最前排
-    // （敌方视角第五列 = 网格第 7 列 = 靠近中心柱子的第一列），挡在进攻单位前面。
+    // 纯防御高血卡(核桃卫兵/巨盾核桃卫兵这类 atkStyle=1 肉盾)必须放敌方最前排
+    // (敌方视角第五列 = 网格第 7 列 = 靠近中心柱子的第一列)，挡在进攻单位前面。
     const isPureDefense = card.atkStyle === 1 && (card.type === 2 || !(card.moveSpeed > 0));
     entries.push({
       card,

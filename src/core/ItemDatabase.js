@@ -1,5 +1,4 @@
 import itemsJson from '../data/item.json';
-import functionalItemsJson from '../data/functionalItems.json';
 import expandBagJson from '../data/expandBag.json';
 import { BAG_MAX_STACK, TRIAL_ITEM_SLOT_COUNT } from './constants.js';
 import { Item } from './Item.js';
@@ -8,10 +7,37 @@ import { CraftMaterialRegistry } from './CraftMaterialRegistry.js';
 const DEFAULT_SLOT_COUNT = TRIAL_ITEM_SLOT_COUNT;
 export const ITEM_INVENTORY_STORAGE_KEY = 'clbwz_inventory_v1';
 const STORAGE_KEY = ITEM_INVENTORY_STORAGE_KEY;
+/** 试玩材料包版本：旧存档低于此版本会自动补发材料 */
 const STARTER_PACK_VERSION = 6;
 
 const craftRegistry = new CraftMaterialRegistry();
 
+export const FUNCTIONAL_ITEM_DEFS = Object.freeze([
+  [80, '\u6d17\u7ec3\u77f3\u00b7\u54c1\u8d28', '\u91cd\u65b0\u968f\u673a\u5361\u724c\u54c1\u8d28'],
+  [81, '\u6d17\u7ec3\u77f3\u00b7\u5c5e\u6027', '\u91cd\u65b0\u968f\u673a\u5361\u724c\u661f\u7ea7'],
+  [82, '\u54c1\u8d28\u5347\u9636\u77f3', '\u5c06\u5361\u724c\u54c1\u8d28\u63d0\u5347\u4e00\u9636'],
+  [83, '\u9006\u5929\u89c9\u9192\u7b26', '\u5c06\u5361\u724c\u89c9\u9192\u4e3a\u9006\u5929\u54c1\u8d28'],
+  [84, '\u6280\u80fd\u4e66\u00b7\u653b\u51fb', '\u4e3a\u5361\u724c\u5b66\u4e60\u653b\u51fb\u6280\u80fd'],
+  [85, '\u6280\u80fd\u4e66\u00b7\u9632\u5fa1', '\u4e3a\u5361\u724c\u5b66\u4e60\u9632\u5fa1\u6280\u80fd'],
+  [86, '\u6280\u80fd\u4e66\u00b7\u8f85\u52a9', '\u4e3a\u5361\u724c\u5b66\u4e60\u8f85\u52a9\u6280\u80fd'],
+  [87, '\u6280\u80fd\u9057\u5fd8\u5377\u8f74', '\u8ba9\u5361\u724c\u9057\u5fd8\u5df2\u5b66\u6280\u80fd'],
+  [88, '\u5361\u724c\u91cd\u7f6e\u77f3', '\u91cd\u7f6e\u5361\u724c\u661f\u7ea7\u548c\u5f3a\u5316\u7b49\u7ea7'],
+  [89, '\u7ecf\u9a8c\u8f6c\u79fb\u7b26', '\u5c06\u7b2c\u4e00\u5f20\u5361\u7684\u5f3a\u5316\u7ecf\u9a8c\u8f6c\u7ed9\u7b2c\u4e8c\u5f20'],
+  [90, '\u661f\u8fb0\u547d\u540d\u7b14', '\u91cd\u65b0\u547d\u540d\u4e00\u5f20\u5361\u724c'],
+  [91, '\u89c9\u9192\u77f3', '\u89e3\u9501\u5361\u724c\u89c9\u9192\u72b6\u6001'],
+  [92, '\u80cc\u5305\u6269\u5bb9\u7b26', '\u589e\u52a0 10 \u4e2a\u9053\u5177\u80cc\u5305\u683c'],
+].map(([item_id, item_name, desc]) => ({
+  item_id,
+  item_name,
+  item_img: 19,
+  desc,
+  function: 99,
+  item_type: 1,
+  show_type: '\u529f\u80fd\u9053\u5177',
+  quality: item_id === 83 ? 6 : 4,
+})));
+
+/** 试玩强化粉(1~5 级，含高品质卡后期强化所需 4/5 级粉) */
 export const STRENGTHEN_POWDER_STARTER = [
   { itemId: 10001, count: 200 },
   { itemId: 10002, count: 150 },
@@ -20,8 +46,10 @@ export const STRENGTHEN_POWDER_STARTER = [
   { itemId: 10005, count: 50 },
 ];
 
+/** 仅制作材料(补发按钮优先发这些) */
 export const CRAFT_MATERIAL_STARTER = craftRegistry.getStarterItems();
 
+/** 试玩用初始物品 */
 const STARTER_ITEMS = [
   { itemId: 1, count: 20 },
   { itemId: 2, count: 10 },
@@ -34,8 +62,13 @@ const STARTER_ITEMS = [
 export class ItemDatabase {
   constructor() {
     this.craftRegistry = craftRegistry;
-    const merged = [...itemsJson, ...functionalItemsJson];
-    this.items = merged.map((raw) => new Item(raw));
+    this.items = itemsJson.map((raw) => new Item(raw));
+    for (const raw of FUNCTIONAL_ITEM_DEFS) {
+      const index = this.items.findIndex((item) => item.id === raw.item_id);
+      const item = new Item(raw);
+      if (index >= 0) this.items[index] = item;
+      else this.items.push(item);
+    }
     for (const item of craftRegistry.itemMap.values()) {
       if (!this.items.find((i) => i.id === item.id)) this.items.push(item);
     }
@@ -84,7 +117,7 @@ export class InventoryStore {
         }
       }
     } catch {
-      /* ignore invalid local state and rebuild */
+      /* ignore */
     }
     if (!state) state = this.createDefault();
     this.state = state;
@@ -101,20 +134,23 @@ export class InventoryStore {
     this.state.slotCount = Math.max(
       20,
       Number.isInteger(savedCount) ? Math.min(savedCount, maxSlots) : 0,
-      Math.min(this.state.slots.length, maxSlots),
+      this.state.slots.length,
     );
-    this.state.slots = this.state.slots.slice(0, this.state.slotCount);
     while (this.state.slots.length < this.state.slotCount) this.state.slots.push(null);
   }
 
+  /** 试玩背包至少 60 格，避免物品种类多塞不下 */
   ensureTrialSlotCount() {
-    const min = Math.min(DEFAULT_SLOT_COUNT, this.itemDb.getMaxSlots());
+    const min = DEFAULT_SLOT_COUNT;
     if (this.state.slotCount >= min) return;
     this.state.slotCount = min;
-    while (this.state.slots.length < min) this.state.slots.push(null);
+    while (this.state.slots.length < min) {
+      this.state.slots.push(null);
+    }
     this.save();
   }
 
+  /** 合并同 ID 多格堆叠，充分利用 9999 上限 */
   consolidateSlots() {
     const totals = new Map();
     for (const s of this.state.slots) {
@@ -122,11 +158,16 @@ export class InventoryStore {
       totals.set(s.itemId, (totals.get(s.itemId) ?? 0) + s.count);
     }
     if (totals.size === 0) return;
-    for (let i = 0; i < this.state.slots.length; i++) this.state.slots[i] = null;
-    for (const [itemId, count] of totals) this.placeInSlots(this.state.slots, itemId, count);
+    for (let i = 0; i < this.state.slots.length; i++) {
+      this.state.slots[i] = null;
+    }
+    for (const [itemId, count] of totals) {
+      this.placeInSlots(this.state.slots, itemId, count);
+    }
     this.save();
   }
 
+  /** 旧存档或材料用完后，补至试玩最低数量 */
   ensureStarterPack() {
     let changed = false;
     this.consolidateSlots();
@@ -134,10 +175,10 @@ export class InventoryStore {
     for (const { itemId, count } of STARTER_ITEMS) {
       const have = this.countItem(itemId);
       if (have < count) {
-        let left = this.placeInSlots(this.state.slots, itemId, count - have);
+        const left = this.placeInSlots(this.state.slots, itemId, count - have);
         if (left > 0) {
           this.autoExpandForGrant([{ itemId, count: left }]);
-          left = this.placeInSlots(this.state.slots, itemId, left);
+          this.placeInSlots(this.state.slots, itemId, left);
         }
         changed = true;
       }
@@ -149,10 +190,12 @@ export class InventoryStore {
     if (changed) this.save();
   }
 
+  /** 手动补发试玩材料(在现有数量上叠加一份完整试玩包) */
   grantStarterMaterials() {
     return this.grantItems(CRAFT_MATERIAL_STARTER, '制作材料');
   }
 
+  /** 仅补发 1~5 级强化粉(叠加，不覆盖其它材料) */
   grantStrengthenPowders() {
     return this.grantItems(STRENGTHEN_POWDER_STARTER, '强化粉');
   }
@@ -176,12 +219,13 @@ export class InventoryStore {
     return { ok: failed.length === 0, failed, label };
   }
 
+  /** 发放前自动扩容(试玩免费，直到能放下或达上限) */
   autoExpandForGrant(entries) {
     const needTypes = new Set(entries.map((e) => e.itemId));
     for (const id of needTypes) {
       if (this.countItem(id) > 0) needTypes.delete(id);
     }
-    const needEmpty = needTypes.size;
+    let needEmpty = needTypes.size;
     const max = this.itemDb.getMaxSlots();
     while (this.getFreeSlots() < needEmpty && this.state.slotCount < max) {
       this.state.slotCount += 1;
@@ -190,9 +234,11 @@ export class InventoryStore {
   }
 
   createDefault() {
-    const slotCount = Math.min(DEFAULT_SLOT_COUNT, this.itemDb.getMaxSlots());
+    const slotCount = DEFAULT_SLOT_COUNT;
     const slots = Array.from({ length: slotCount }, () => null);
-    for (const { itemId, count } of STARTER_ITEMS) this.placeInSlots(slots, itemId, count);
+    for (const { itemId, count } of STARTER_ITEMS) {
+      this.placeInSlots(slots, itemId, count);
+    }
     return { slotCount, slots, starterPackVersion: STARTER_PACK_VERSION };
   }
 
@@ -205,10 +251,19 @@ export class InventoryStore {
     this.save();
   }
 
-  getSlotCount() { return this.state.slotCount; }
-  getSlots() { return this.state.slots; }
-  getUsedCount() { return this.state.slots.filter(Boolean).length; }
+  getSlotCount() {
+    return this.state.slotCount;
+  }
 
+  getSlots() {
+    return this.state.slots;
+  }
+
+  getUsedCount() {
+    return this.state.slots.filter(Boolean).length;
+  }
+
+  /** @returns {number} 未能放入的数量 */
   placeInSlots(slots, itemId, count) {
     const item = this.itemDb.getById(itemId);
     if (!item || count <= 0) return count;
@@ -236,18 +291,14 @@ export class InventoryStore {
 
   addItem(itemId, count = 1) {
     if (!Number.isInteger(count) || count <= 0) return false;
-    if (!this.itemDb.getById(itemId)) return false;
-    const snapshot = this.state.slots.map((slot) => slot ? { ...slot } : null);
     const left = this.placeInSlots(this.state.slots, itemId, count);
-    if (left > 0) {
-      this.state.slots = snapshot;
-      return false;
-    }
     this.save();
-    return true;
+    return left === 0;
   }
 
-  getFreeSlots() { return this.state.slots.filter((s) => !s).length; }
+  getFreeSlots() {
+    return this.state.slots.filter((s) => !s).length;
+  }
 
   removeAt(index, count = 1) {
     if (!Number.isInteger(index) || !Number.isInteger(count) || count <= 0) return false;
@@ -262,11 +313,15 @@ export class InventoryStore {
   countItem(itemId) {
     const id = Number(itemId);
     let total = 0;
-    for (const s of this.state.slots) if (s?.itemId === id) total += s.count;
+    for (const s of this.state.slots) {
+      if (s?.itemId === id) total += s.count;
+    }
     return total;
   }
 
-  consumeAt(index, count = 1) { return this.removeAt(index, count); }
+  consumeAt(index, count = 1) {
+    return this.removeAt(index, count);
+  }
 
   consumeItem(itemId, count) {
     if (!Number.isInteger(count) || count <= 0) return false;
@@ -285,7 +340,9 @@ export class InventoryStore {
     return true;
   }
 
-  canExpand() { return this.state.slotCount < this.itemDb.getMaxSlots(); }
+  canExpand() {
+    return !!this.itemDb.getExpandCost(this.state.slotCount);
+  }
 
   getExpandInfo() {
     const next = this.itemDb.getExpandCost(this.state.slotCount);
@@ -297,23 +354,24 @@ export class InventoryStore {
     const info = this.getExpandInfo();
     if (!info) return { ok: false, error: '已达上限' };
     this.state.slotCount = info.nextSlots;
-    while (this.state.slots.length < info.nextSlots) this.state.slots.push(null);
+    while (this.state.slots.length < info.nextSlots) {
+      this.state.slots.push(null);
+    }
     this.save();
     return { ok: true, gemCost: info.gemCost, slotCount: info.nextSlots };
   }
 
-  expandBySlots(amount) {
+  expandBy(amount = 10) {
     const add = Math.max(0, Math.floor(Number(amount) || 0));
-    if (add <= 0) return { ok: false, error: '扩容数量无效' };
-    const max = this.itemDb.getMaxSlots();
-    if (this.state.slotCount >= max) return { ok: false, error: '背包已达上限' };
-    const next = Math.min(max, this.state.slotCount + add);
-    while (this.state.slots.length < next) this.state.slots.push(null);
-    this.state.slotCount = next;
+    const target = Math.min(this.itemDb.getMaxSlots(), this.state.slotCount + add);
+    if (target <= this.state.slotCount) return { ok: false, error: '已达上限' };
+    this.state.slotCount = target;
+    while (this.state.slots.length < target) this.state.slots.push(null);
     this.save();
-    return { ok: true, added: next - (next - Math.min(add, next)), slotCount: next };
+    return { ok: true, slotCount: target };
   }
 
+  /** 整理：合并堆叠 + 按类型/ID 排序，空格子靠后 */
   organize() {
     this.consolidateSlots();
     const filled = this.state.slots.filter(Boolean);

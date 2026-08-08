@@ -49,6 +49,10 @@ import { resolveBattleBackground, COLUMN_RIGHT_W } from '../battle/BattleBackgro
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { skillAnimPlayer } from '../battle/SkillAnimPlayer.js';
 import {
+  guardBattlePromise,
+  guardBattleRuntime,
+} from '../battle/BattleRuntimeDiagnostics.js';
+import {
   formatCraftCardName,
   getCardQualityBgPart,
   getInstanceStatMultiplier,
@@ -67,6 +71,32 @@ import { SocketClient } from '../network/SocketClient.js';
 import { authStore } from '../core/AuthStore.js';
 
 const SKILL_HOTKEY_INDEX = { q: 0, w: 1, e: 2, r: 3, t: 4, y: 5 };
+const MAX_SIMULATION_CATCHUP_SECONDS = 2;
+const CATCHUP_STEP_SECONDS = 0.05;
+
+function advanceCooldownMap(cooldowns, elapsed) {
+  if (!cooldowns || elapsed <= 0) return;
+  for (const key of Object.keys(cooldowns)) {
+    cooldowns[key] = Math.max(0, (Number(cooldowns[key]) || 0) - elapsed);
+  }
+}
+
+function advanceBattleByWallTime(engine, elapsedSeconds) {
+  const elapsed = Math.max(0, Number(elapsedSeconds) || 0);
+  let simulated = Math.min(elapsed, MAX_SIMULATION_CATCHUP_SECONDS);
+  while (simulated > 0.000001) {
+    const step = Math.min(CATCHUP_STEP_SECONDS, simulated);
+    engine.tick(step);
+    simulated -= step;
+  }
+
+  const passive = Math.max(0, elapsed - MAX_SIMULATION_CATCHUP_SECONDS);
+  if (passive <= 0) return;
+  engine.cooldowns = (engine.cooldowns ?? []).map((cooldown) =>
+    Math.max(0, (Number(cooldown) || 0) - passive));
+  advanceCooldownMap(engine.skills?.cooldowns, passive);
+  engine.updateFx?.(passive);
+}
 
 function resolveHandIndexFromTransfer(dataTransfer, fallback) {
   const raw =
@@ -118,7 +148,7 @@ export class BattleView {
       return;
     }
     if (this.pvp) {
-      // PVP：房间容器内渲染野外战斗（本地引擎 + 部署转发，不出怪）
+      // PVP：房间容器内渲染野外战斗(本地引擎 + 部署转发，不出怪)
       this.deckSlots = DeckSelectView.loadSavedDeck(this.cardInventory, this.db) ?? DeckSelectView.defaultDeckSlots(this.cardInventory, this.db);
       this.enterBattle(this.deckSlots, 1, {});
       return;
@@ -158,7 +188,7 @@ export class BattleView {
     await this.renderBattle(this.viewRoot);
   }
 
-  /** PVP：连接房间 socket，订阅对手部署（本地引擎敌方半场镜像生成） */
+  /** PVP：连接房间 socket，订阅对手部署(本地引擎敌方半场镜像生成) */
   initPvpSocket() {
     if (!this.pvp || this.pvpSocket) return;
     this.pvpSocket = new SocketClient({ getToken: () => authStore.token });
@@ -231,7 +261,7 @@ export class BattleView {
           <button id="restart-btn" class="btn-sm" type="button">重新开始</button>
         </div>
         <div class="battle-game-wrap battle-scene" style="${bgStyle}">
-          <!-- 左右柱：锚定在战斗容器边缘（wrap 层），不随战场缩放 -->
+          <!-- 左右柱：锚定在战斗容器边缘(wrap 层)，不随战场缩放 -->
           <div class="bg-layer bg-layer-left-column" aria-hidden="true"></div>
           ${bg.showRightColumn ? '<div class="bg-layer bg-layer-right-column" aria-hidden="true"></div>' : ''}
           <div class="game-container">
@@ -399,7 +429,7 @@ export class BattleView {
     if (this.engine.skillTargetError) return this.engine.skillTargetError;
     if (this.isSkillTargeting()) {
       const card = this.engine.skills.getSkillCard(this.engine.skills.pendingSkillId);
-      return card ? `点击战场释放「${card.name}」（Esc 取消）` : '点击战场释放技能';
+      return card ? `点击战场释放「${card.name}」(Esc 取消)` : '点击战场释放技能';
     }
     return this.engine.lastDeployError || '';
   }
@@ -425,7 +455,7 @@ export class BattleView {
         audio.playClickCard();
       }
       this.engine.skillTargetError = result.needsTarget
-        ? `点击战场释放「${result.card.name}」（Esc 取消）`
+        ? `点击战场释放「${result.card.name}」(Esc 取消)`
         : '';
       this.engine.cancelPlacing();
       this.renderer?.setHover(-1, -1);
@@ -511,7 +541,7 @@ export class BattleView {
           <button type="button" class="deck-slot ${selected ? 'selected' : ''} ${canDrag ? '' : 'unavailable'}"
             data-hand-idx="${handIndex}" draggable="${canDrag}"
             style="--quality:${cq.color}"
-            title="${label}（可拖拽到战场）">
+            title="${label}(可拖拽到战场)">
             <span class="slot-face">
               <img class="slot-bg" src="/sprites/parts/${bgPart}.png" alt="" draggable="false" />
               <img class="slot-portrait" src="/sprites/cards/${card.spriteRes}.png" alt="${label}" draggable="false" />
@@ -645,7 +675,7 @@ export class BattleView {
     root.querySelector('#result-desc').textContent = win
       ? `成功通关 ${this.engine.stage.stage_name}`
       : '己方基地被攻破，请调整阵容再试';
-    // 胜利/失败图标：使用 battle.png 图集的 win_icon / lose_icon（原版 UI 资源）
+    // 胜利/失败图标：使用 battle.png 图集的 win_icon / lose_icon(原版 UI 资源)
     this.drawResultIcon(root, win);
     const nextBtn = root.querySelector('#result-next');
     const hasNext = this.db.stages.some(
@@ -654,7 +684,7 @@ export class BattleView {
     nextBtn.classList.toggle('hidden', !win || !hasNext);
   }
 
-  /** 从 battle.png 图集绘制 win_icon / lose_icon（替代 debug 文字标题） */
+  /** 从 battle.png 图集绘制 win_icon / lose_icon(替代 debug 文字标题) */
   drawResultIcon(root, win) {
     const iconCanvas = root.querySelector('#result-icon');
     if (!iconCanvas) return;
@@ -996,7 +1026,7 @@ export class BattleView {
       e.dataTransfer.setData('text/hand-idx', String(handIndex));
       e.dataTransfer.setData('text/plain', String(handIndex));
       e.dataTransfer.effectAllowed = 'copy';
-      // 用同步可用的 1×1 透明 canvas 替换浏览器默认拖拽图标（虚线框/加号）。
+      // 用同步可用的 1×1 透明 canvas 替换浏览器默认拖拽图标(虚线框/加号)。
       // 之前用 new Image() 加载 data URI 是异步的，调用 setDragImage 时未就绪 → 浏览器显示默认拖拽 UI。
       const transparentDragImage = document.createElement('canvas');
       transparentDragImage.width = 1;
@@ -1033,7 +1063,7 @@ export class BattleView {
       const overlay = root.querySelector('#place-grid-overlay');
       const target = overlay && !overlay.classList.contains('hidden') ? overlay : root.querySelector('#battle-canvas');
       if (target && hoverLane >= 0 && hoverCol >= 0) {
-        // 按网格 overlay 实际显示矩形映射格位（与 grid-v2 pointerToCell 一致），
+        // 按网格 overlay 实际显示矩形映射格位(与 grid-v2 pointerToCell 一致)，
         // 卡牌幽灵跟随目标格中心，不再错位
         const tr = target.getBoundingClientRect();
         ghost.style.left = `${tr.left + ((hoverCol + 0.5) / COLS) * tr.width}px`;
@@ -1185,6 +1215,7 @@ export class BattleView {
       heroMpMax: this.heroSkills?.getMpMax() ?? 100,
       trainingMode: this.trainingMode,
       boss: this.boss,
+      pvp: Boolean(this.pvp),
     });
     this.buildPlaceGridOverlay(this.viewRoot);
     void this.renderer.preloadForEngine(this.engine);
@@ -1197,6 +1228,16 @@ export class BattleView {
     if (nameEl) nameEl.textContent = this.engine.stage.enemy_name ?? '敌方';
     const picker = this.viewRoot.querySelector('#stage-picker');
     if (picker) picker.value = stageId;
+    // 换场地：刷新战斗背景(grass/map/base)
+    try {
+      const bg = resolveBattleBackground(this.engine.stage, { trainingMode: this.trainingMode });
+      const scene = this.viewRoot.querySelector('.battle-game-wrap.battle-scene');
+      if (scene) {
+        scene.style.setProperty('--bg-grass', `url('${bg.baseUrl}')`);
+        scene.style.setProperty('--bg-map', `url('${bg.mapUrl}')`);
+        scene.style.setProperty('--bg-base', `url('${bg.baseUrl}')`);
+      }
+    } catch (e) { /* 背景解析失败忽略 */ }
     const waveTotal = this.viewRoot.querySelector('#wave-total');
     if (waveTotal) waveTotal.textContent = this.engine.totalWaves;
     this.viewRoot.querySelector('#result-overlay')?.classList.add('hidden');
@@ -1205,12 +1246,27 @@ export class BattleView {
 
   startLoop() {
     this.lastTs = performance.now();
-    void this.renderer.preloadForEngine(this.engine);
+    this.lastWallClockMs = Date.now();
+    void guardBattlePromise('pve.preload', {
+      battleTime: this.engine?.time,
+      tick: this.engine?.battleTick,
+    }, this.renderer.preloadForEngine(this.engine));
     const tick = (ts) => {
-      const dt = Math.min(0.1, (ts - this.lastTs) / 1000);
+      const wallClockMs = Date.now();
+      const dt = Math.max(0, (wallClockMs - this.lastWallClockMs) / 1000);
+      this.lastWallClockMs = wallClockMs;
       this.lastTs = ts;
-      this.engine.tick(dt);
-      this.renderer.draw(this.engine);
+      const runtimeContext = {
+        battleTime: this.engine?.time,
+        tick: this.engine?.battleTick,
+        elapsed: dt,
+      };
+      guardBattleRuntime('pve.simulation', runtimeContext, () => {
+        advanceBattleByWallTime(this.engine, dt);
+      });
+      guardBattleRuntime('pve.render', runtimeContext, () => {
+        this.renderer.draw(this.engine);
+      });
 
       // boss 战音乐：场上存在存活 boss → fireBoss.mp3，否则战斗 BGM
       if (this.engine.status === 'playing') {
@@ -1223,8 +1279,8 @@ export class BattleView {
 
       if (this.engine.status !== this.lastStatus) {
         if (this.engine.status === 'win' || this.engine.status === 'lose') {
-          // PVE 战斗结束：先停止战斗循环与战斗音效，再播胜利/失败音（顺序不能反，
-          // 否则 stopAll 会把刚播的结果音一起掐断——之前 debug 时静音的根因）
+          // PVE 战斗结束：先停止战斗循环与战斗音效，再播胜利/失败音(顺序不能反，
+          // 否则 stopAll 会把刚播的结果音一起掐断——之前 debug 时静音的根因)
           this.stopLoop();
           audio.stopAll();
           audio.playBattleResult(this.engine.status === 'win');
@@ -1232,13 +1288,19 @@ export class BattleView {
         this.lastStatus = this.engine.status;
       }
 
-      if (this.viewRoot) {
-        this.renderHand(this.viewRoot);
-        this.syncCooldownOverlay(this.viewRoot);
-        this.renderCardInfo(this.viewRoot);
-        this.syncHud(this.viewRoot);
-        this.syncPlaceGridOverlay(this.viewRoot);
-        // 基地数字已统一用 canvas 数字精灵绘制（与卡牌同字体），不再用 DOM 版本
+      if (this.viewRoot) guardBattleRuntime('pve.ui-sync', runtimeContext, () => {
+        if (!this.__lastFastUiTs || ts - this.__lastFastUiTs >= 33) {
+          this.__lastFastUiTs = ts;
+          this.syncCooldownOverlay(this.viewRoot);
+          this.syncPlaceGridOverlay(this.viewRoot);
+        }
+        if (!this.__lastSlowUiTs || ts - this.__lastSlowUiTs >= 100) {
+          this.__lastSlowUiTs = ts;
+          this.renderHand(this.viewRoot);
+          this.renderCardInfo(this.viewRoot);
+          this.syncHud(this.viewRoot);
+        }
+        // 基地数字已统一用 canvas 数字精灵绘制(与卡牌同字体)，不再用 DOM 版本
         void 0;
         const canvas = this.viewRoot.querySelector('#battle-canvas');
         if (canvas) {
@@ -1248,8 +1310,8 @@ export class BattleView {
           canvas.classList.toggle('placing', active);
           canvas.classList.toggle('skill-targeting', this.isSkillTargeting());
         }
-      }
-      // 战斗结束后不再续帧（stopLoop 由状态分支触发，这里兜底）
+      });
+      // 战斗结束后不再续帧(stopLoop 由状态分支触发，这里兜底)
       if (this.engine.status === 'playing') {
         this.raf = requestAnimationFrame(tick);
       } else {
@@ -1302,10 +1364,10 @@ export class BattleView {
     const gc = root.querySelector('.game-container');
     const dock = root.querySelector('.battle-immersive-dock');
     if (!wrap || !gc) return;
-    // game-container 不再额外缩放（战场内部等比处理，避免双重缩放）
+    // game-container 不再额外缩放(战场内部等比处理，避免双重缩放)
     gc.style.setProperty('--battle-scale', '1');
-    // canvas 属性 = 战场显示尺寸（1:1 无拉伸），渲染器按 fieldScale 等比放大战场：
-    // 网格（place-grid-overlay）同 scale → 战场与格子像素对齐，无压缩、无坐标位移
+    // canvas 属性 = 战场显示尺寸(1:1 无拉伸)，渲染器按 fieldScale 等比放大战场：
+    // 网格(place-grid-overlay)同 scale → 战场与格子像素对齐，无压缩、无坐标位移
     const stage = root.querySelector('.battlefield-wrap');
     const canvas = root.querySelector('#battle-canvas');
     const grid = root.querySelector('#place-grid-overlay');

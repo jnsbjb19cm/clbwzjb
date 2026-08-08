@@ -512,12 +512,7 @@ export function installPvpWildernessRoomFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  const originalRenderRoomInside = RoomView.prototype.renderRoomInside;
-  RoomView.prototype.renderRoomInside = function renderRoomInsideWithWildernessPvp() {
-    if (this.room?.mode !== 'pvp') return originalRenderRoomInside.call(this);
-    return renderPvpRoom(this);
-  };
-
+  // 房间界面保持原始实现(DeckSelectView 准备房间)，本补丁只接管 PVP 战斗场地
   const originalEnterBattle = RoomView.prototype.enterBattle;
   RoomView.prototype.enterBattle = function enterBattleWithWildernessPvp() {
     if (this.room?.mode !== 'pvp') return originalEnterBattle.call(this);

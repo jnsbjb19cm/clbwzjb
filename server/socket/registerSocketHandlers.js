@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { Card } = await import('../../src/core/Card.js');
 const cardJson = require('../../src/data/card.json');
 
-// 服务端 PVP 卡牌库（仅 getById + stages，无渲染依赖）
+// 服务端 PVP 卡牌库(仅 getById + stages，无渲染依赖)
 let pvpCardDb = null;
 function getPvpCardDb() {
   if (!pvpCardDb) {
@@ -42,12 +42,12 @@ function loadSocketUser(userId) {
   `).get(userId);
 }
 
-/** 启动服务端权威 PVP 对战（每 100ms tick + 广播快照） */
+/** 启动服务端权威 PVP 对战(每 100ms tick + 广播快照) */
 function startPvpBattle(roomId, io) {
   const teams = roomManager.getTeams(roomId);
   if (!teams) return;
   const { room } = teams;
-  // PVP 采用「本地引擎 + 部署转发」：双方客户端各自在房间容器内运行野外战斗（BattleView 完整实现），
+  // PVP 采用「本地引擎 + 部署转发」：双方客户端各自在房间容器内运行野外战斗(BattleView 完整实现)，
   // 服务端只校验并转发部署事件，不再跑权威快照。
   room.status = 'battling';
 }
@@ -204,8 +204,8 @@ export function registerSocketHandlers(io) {
         });
         io.emit('rooms:list', roomManager.listRooms());
         ackOk(ack, { room });
-        // PVP 房间：启动服务端权威对战（快照广播 + 部署/结束事件）
-        // PVP 房间启动服务端权威对战；PVE（冒险）房间由客户端进入单机战斗
+        // PVP 房间：启动服务端权威对战(快照广播 + 部署/结束事件)
+        // PVP 房间启动服务端权威对战；PVE(冒险)房间由客户端进入单机战斗
         if (room.mode === 'pvp') startPvpBattle(room.id, io);
       } catch (error) { ackError(ack, error); }
     });
@@ -218,7 +218,7 @@ export function registerSocketHandlers(io) {
         if (room.status !== 'battling') throw new Error('对战未开始');
         const member = room.members.get(Number(userId));
         if (!member) throw new Error('你不在房间中');
-        // 转发部署给房间其他成员（各自本地引擎渲染，col 由接收方按视角镜像）
+        // 转发部署给房间其他成员(各自本地引擎渲染，col 由接收方按视角镜像)
         socket.to(`room:${room.id}`).emit('pvp:deploy', {
           cardId: payload.cardId,
           lane: payload.lane,

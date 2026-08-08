@@ -304,7 +304,7 @@ async function normalizeBattleCardMask(filePath) {
     .toFile(filePath);
 }
 
-/** 仅从四边泛洪去除背景，保留内部黑色（眼睛、嘴线） */
+/** 仅从四边泛洪去除背景，保留内部黑色(眼睛、嘴线) */
 async function chromaKeyBlackFromEdges(filePath, {
   threshold = 24,
   defringe = true,
@@ -410,12 +410,12 @@ async function main() {
   const partsImg = imagePath('cardParts');
   const battleImg = imagePath('battle');
   if (!cardImg || !soldierImg || !partsImg) {
-    console.error('缺少 card1 / soldier / cardParts PNG 图集，请先 npm run sync:atlas（resources/img）');
+    console.error('缺少 card1 / soldier / cardParts PNG 图集，请先 npm run sync:atlas(resources/img)');
     process.exit(1);
   }
   const usePngAtlas = isPngAtlas(cardImg);
   if (usePngAtlas) {
-    console.log('  图集源: PNG（resources/img，保留 alpha 通道）');
+    console.log('  图集源: PNG(resources/img，保留 alpha 通道)');
   }
   const portraitChroma = (res) => {
     if (!usePngAtlas) {

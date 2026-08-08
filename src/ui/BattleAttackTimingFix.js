@@ -9,7 +9,6 @@ import { getCardTraits, isSuicideCard } from '../core/CardTraitRegistry.js';
 import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
-const ATTACK_RECOVERY = 0.18;
 
 function queueAttackRelease(engine, action) {
   engine._pendingAttackReleases ??= [];
@@ -23,6 +22,7 @@ function resolveReleasedAttack(engine, action) {
   const unit = engine.units.find((candidate) => candidate.uid === action.sourceUid && candidate.alive);
   if (!unit) return;
 
+  // 直接作用类攻击：出手音已由 tryAttack 播(蘑菇仙人 58.mp3)，此处只播命中音(b58.mp3)
   if (action.directStrike === 'all') {
     audio.playSfx('sound/effect/fire/b58.mp3', { tier: 'combat' });
     const victims = engine.units.filter((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.());
@@ -33,7 +33,6 @@ function resolveReleasedAttack(engine, action) {
     engine.pushLog(`【${unit.name}】召唤小蘑菇，全屏造成 ${action.damage} 伤害`);
     return;
   }
-
   if (action.directStrike === 'farthest') {
     audio.playAttack(unit.cardId, unit);
     const enemies = engine.getEnemiesInLane(unit, unit.lane);
@@ -70,7 +69,9 @@ function resolveReleasedAttack(engine, action) {
 
     if (engine.hasBaseLaneBlocker(unit)) return;
     const applied = engine.damageBase(action.targetBase, action.damage);
-    if (applied > 0) engine.spawnFloat(action.lane, unit.getBaseFracCol(), -applied);
+    if (applied > 0) {
+      engine.spawnFloat(action.lane, unit.getBaseFracCol(), -applied);
+    }
     return;
   }
 
@@ -93,24 +94,19 @@ function resolveReleasedAttack(engine, action) {
       hitCol: action.hitCol,
       resolveCol: action.hitCol,
     });
+    // 小麦/超级小麦：连续吐出2个(仅首发触发，第二发不再触发)
     if ((getCardTraits(unit.cardId) || {}).shots === 2 && !action._isSecondShot) {
       queueAttackRelease(engine, { ...action, _isSecondShot: true, at: action.at + 0.22 });
     }
     return;
   }
 
-  // 近战命中资格在起手时已经由 chooseTarget/range 判定。
-  // 出手帧到来时不能再次用“当前位置距离”取消攻击，否则移动目标会在动画期间
-  // 走出 1.28 格，造成西瓜太郎等近战只播动作却永远不结算伤害。
-  if (!target) return;
+  if (!target || target.lane !== unit.lane) return;
+  if (Math.abs(target.col - unit.col) > 1.28) return;
+
+  // 统一近战结算(溅射形状、特性、死亡链路)——原 BattleEngine.resolveMeleeImpact
   engine.resolveMeleeImpact(unit, target, action.damage);
   if (!target.alive) engine.pushLog(`${unit.name} 击败 ${target.name}`);
-}
-
-function attackInterval(unit, engine) {
-  const animationDuration = Math.max(0, unitAnimPlayer.resolveAttackDuration(unit));
-  const gameplayCooldown = getAttackCooldown(unit.atkSpeed) * engine.getAtkSpeedMult(unit);
-  return Math.max(gameplayCooldown, animationDuration + ATTACK_RECOVERY);
 }
 
 export function installBattleAttackTimingFix() {
@@ -128,11 +124,11 @@ export function installBattleAttackTimingFix() {
 
   const originalTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackAtAnimationRelease(unit) {
-    // atk_rate=0 表示该卡没有普通攻击。治疗/光环类不能被 Math.max(1, atk) 强行变成1伤害。
-    if (Number(unit.atkRate) <= 0) return false;
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
+    if (unit.cardId === 58) return originalTryAttack.call(this, unit);
 
+    /* 三路/多段攻击继续走已有专用实现，避免改变其子弹数量。 */
     if (unit.atkRate === 3 || unit.cardId === 25) {
       return originalTryAttack.call(this, unit);
     }
@@ -140,20 +136,18 @@ export function installBattleAttackTimingFix() {
     unit.atkTimer -= TICK_INTERVAL;
     if (unit.atkTimer > 0) return false;
 
-    if (unit.cardId === 58 || unit.cardId === 46) {
-      const hasEnemy = unit.cardId === 58
-        ? this.units.some((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.())
-        : this.getEnemiesInLane(unit, unit.lane).length > 0;
+    // 蘑菇仙人(全屏)/ 黑暗精灵(同行最远雷击)：直接作用敌方，无弹道
+    if (unit.cardId === 46) {
+      const hasEnemy = this.getEnemiesInLane(unit, unit.lane).length > 0;
       if (!hasEnemy) return false;
-
-      unit.atkTimer = attackInterval(unit, this);
+      unit.atkTimer = Math.max(
+        getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+        unitAnimPlayer.resolveAttackDuration(unit),
+      );
       const damage = roundBattleAmount(
         Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
       );
       unitAnimPlayer.triggerAttack(unit, this);
-      if (unit.cardId === 58) {
-        audio.playSfx('sound/effect/fire/58.mp3', { tier: 'combat' });
-      }
       const releaseDelay = Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
       queueAttackRelease(this, {
         at: this.time + releaseDelay,
@@ -161,7 +155,7 @@ export function installBattleAttackTimingFix() {
         lane: unit.lane,
         damage,
         ranged: false,
-        directStrike: unit.cardId === 58 ? 'all' : 'farthest',
+        directStrike: 'farthest',
         targetLane: unit.lane,
         targetCol: unit.col,
       });
@@ -171,7 +165,12 @@ export function installBattleAttackTimingFix() {
     const target = this.chooseTarget(unit);
     if (!target) return false;
 
-    unit.atkTimer = attackInterval(unit, this);
+    unit.atkTimer = Math.max(
+      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+      // 动画长于攻速间隔时(如蘑菇仙人 80帧/8.33s)，间隔取动画完整时长，
+      // 否则动画每次攻击被重置，永远播不完("攻击动画不完全")。
+      unitAnimPlayer.resolveAttackDuration(unit),
+    );
     const damage = roundBattleAmount(
       Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
     );
@@ -179,9 +178,12 @@ export function installBattleAttackTimingFix() {
     const trajectory = ranged && unit.isParabola?.() ? 'parabola' : 'straight';
 
     unitAnimPlayer.triggerAttack(unit, this);
-    const releaseDelay = Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
+    const releaseDelay = Math.max(
+      0.035,
+      unitAnimPlayer.resolveAttackReleaseDelay(unit),
+    );
 
-    queueAttackRelease(this, {
+    const action = {
       at: this.time + releaseDelay,
       sourceUid: unit.uid,
       lane: unit.lane,
@@ -197,7 +199,8 @@ export function installBattleAttackTimingFix() {
       hitCol: target._isBase
         ? target.col
         : (unit.team === 'player' ? target.col - 0.42 : target.col + 0.42),
-    });
+    };
+    queueAttackRelease(this, action);
     return true;
   };
 

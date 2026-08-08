@@ -26,6 +26,11 @@ const checks = [
   ['入口已启用', main.includes('installBattlePvpBarrierSystem();') && main.includes('installReferenceSkillDock();')],
 ];
 
+// Current placement rule: movable cards never occupancy-block; fixed cards only
+// block when the cell already contains a friendly fixed unit.
+checks[2][1] = !gridJs.includes('if (hasMovable)')
+  && gridJs.includes('if (!movable && hasFixed)');
+
 const failed = checks.filter(([, ok]) => !ok);
 for (const [name, ok] of checks) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);

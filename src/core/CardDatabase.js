@@ -77,7 +77,7 @@ export class CardDatabase {
     );
   }
 
-  /** 碎片兑换 */
+  /** 兑换 */
   getPieceReward(itemId) {
     return this.pieceTable.find((p) => p.item_id === itemId);
   }

@@ -2,7 +2,7 @@
  * 从 卡槽参考.png 裁切：
  * - card_slot_frame.png   单槽银框
  * - slot_lock.png         锁头
- * - top_bar_strip.png     整条顶栏（抹除卡槽区，保留银框+天空+左侧藤蔓）
+ * - top_bar_strip.png     整条顶栏(抹除卡槽区，保留银框+天空+左侧藤蔓)
  */
 import fs from 'fs';
 import path from 'path';

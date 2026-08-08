@@ -1,7 +1,7 @@
 const cache = new Map();
 const SPRITE_CACHE_BUST = '20260625f';
 
-/** 卡牌立绘（UI 用） */
+/** 卡牌立绘(UI 用) */
 export function cardSpriteUrl(res) {
   return `/sprites/cards/${String(res)}.png?v=${SPRITE_CACHE_BUST}`;
 }
@@ -11,12 +11,12 @@ export function unitSpriteUrl(res) {
   return `/sprites/units/${String(res)}.png?v=${SPRITE_CACHE_BUST}`;
 }
 
-/** 子弹精灵（按 res 裁切） */
+/** 子弹精灵(按 res 裁切) */
 export function bulletSpriteUrl(res) {
   return `/sprites/bullets/${String(res)}.png`;
 }
 
-/** 卡牌部件（底座、槽位背景等） */
+/** 卡牌部件(底座、槽位背景等) */
 export function partSpriteUrl(name) {
   return `/sprites/parts/${name}.png`;
 }
@@ -45,7 +45,7 @@ function isDisplayQuality(img) {
 const fillRatioCache = new WeakMap();
 const opaqueBoundsCache = new WeakMap();
 
-/** 立绘非透明像素外接框（图像坐标） */
+/** 立绘非透明像素外接框(图像坐标) */
 export function getOpaqueBounds(img) {
   if (!img) return null;
   if (opaqueBoundsCache.has(img)) return opaqueBoundsCache.get(img);
@@ -177,10 +177,10 @@ function pickBattleSprite(unitImg, cardImg) {
 }
 
 /**
- * 战场 Canvas：优先完整士兵帧；残缺/稀疏帧回退卡牌立绘（与图鉴一致）
+ * 战场 Canvas：优先完整士兵帧；残缺/稀疏帧回退卡牌立绘(与图鉴一致)
  */
 export class SpriteAtlas {
-  /** 卡牌立绘 PNG（resources/img 裁切，战场/UI 统一路径） */
+  /** 卡牌立绘 PNG(resources/img 裁切，战场/UI 统一路径) */
   static async loadCard(res) {
     const key = `card:${String(res)}`;
     if (cache.has(key)) return cache.get(key);
@@ -190,7 +190,7 @@ export class SpriteAtlas {
     return promise;
   }
 
-  /** 战场单位帧（不混卡牌立绘，避免与烘焙动画叠成静态重影） */
+  /** 战场单位帧(不混卡牌立绘，避免与烘焙动画叠成静态重影) */
   static async loadUnit(res) {
     const key = `unit:${String(res)}`;
     if (cache.has(key)) return cache.get(key);

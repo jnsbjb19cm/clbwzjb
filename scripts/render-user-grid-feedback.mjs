@@ -22,7 +22,7 @@ const GAP = 3;
 const PLAYER_COLS = 5;
 const BUFFER_COLS = 2;
 
-/** 检测失败时的回退值（由 diff 更改意见 vs current 得出） */
+/** 检测失败时的回退值(由 diff 更改意见 vs current 得出) */
 const FALLBACK_USER_BOX = {
   originX: 0,
   originY: 81,
@@ -87,7 +87,7 @@ async function detectUserBlueBox() {
   }
 }
 
-/** 蓝框内：12 列均分 + 5 行均分，格为正方形（取宽/高较小者） */
+/** 蓝框内：12 列均分 + 5 行均分，格为正方形(取宽/高较小者) */
 function buildUserGrid(box, align = 'center') {
   const { originX, originY, innerW, innerH } = box;
   const cellSize = Math.min(
@@ -210,7 +210,7 @@ function legendSvg(w, h, box, layout, current) {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const lines = [
     '【你的更改意见】蓝框面积 → 均分 12列(5+2+5) × 5行，每格正方形',
-    `蓝框 field: X=${box.originX} Y=${box.originY.toFixed(0)} W=${box.innerW.toFixed(0)} H=${box.innerH.toFixed(0)}（从更改意见.png 提取）`,
+    `蓝框 field: X=${box.originX} Y=${box.originY.toFixed(0)} W=${box.innerW.toFixed(0)} H=${box.innerH.toFixed(0)}(从更改意见.png 提取)`,
     `正方形 cell=${layout.CELL_W.toFixed(1)}px  vPad=${layout.GRID_V_PAD.toFixed(1)}  hPad=${layout.GRID_H_PAD.toFixed(1)}  首行Y=${layout.row0Y.toFixed(1)}`,
     `对比 current: cell=${current.CELL_W.toFixed(1)}  row0Y=${current.row0Y.toFixed(0)}  vPad=${current.GRID_V_PAD.toFixed(0)}`,
     '青框=你的蓝框  黄格=均分结果  浅蓝竖线=5|2|5 列分界  绿87/橙645=走廊参考',
@@ -311,7 +311,7 @@ async function renderSideBySide(layout, box, current) {
 
   const legend = Buffer.from(`<svg width="${panelW * 2}" height="64" xmlns="http://www.w3.org/2000/svg">
   <rect width="${panelW * 2}" height="64" fill="rgba(8,12,18,0.94)"/>
-  <text x="${panelW / 2}" y="22" text-anchor="middle" fill="#f87171" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">左：current（小格+大留白）</text>
+  <text x="${panelW / 2}" y="22" text-anchor="middle" fill="#f87171" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">左：current(小格+大留白)</text>
   <text x="${panelW + panelW / 2}" y="22" text-anchor="middle" fill="#22d3ee" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">右：更改意见蓝框均分</text>
   <text x="${panelW / 2}" y="46" text-anchor="middle" fill="#ccc" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">cell ${current.CELL_W.toFixed(1)}px row0Y=${current.row0Y.toFixed(0)}</text>
   <text x="${panelW + panelW / 2}" y="46" text-anchor="middle" fill="#ccc" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">cell ${layout.CELL_W.toFixed(1)}px row0Y=${layout.row0Y.toFixed(0)}  5+2+5列</text>
@@ -363,7 +363,7 @@ async function main() {
       row0Y: +layoutTop.row0Y.toFixed(2),
       row4Bottom: +layoutTop.row4Bottom.toFixed(2),
       GRID_V_PAD: 0,
-      note: '首行贴蓝框顶（对应「这里的一行也是格子」）',
+      note: '首行贴蓝框顶(对应「这里的一行也是格子」)',
     },
     current,
   };
@@ -378,9 +378,9 @@ async function main() {
 
   console.log(JSON.stringify(summary, null, 2));
   console.log('\n输出:');
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-feedback.png')}  （蓝框内居中均分）`);
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-feedback-top.png')}  （首行贴蓝框顶）`);
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-vs-current.png')}  （右=顶对齐版）`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-feedback.png')}  (蓝框内居中均分)`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-feedback-top.png')}  (首行贴蓝框顶)`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-vs-current.png')}  (右=顶对齐版)`);
   console.log(`  ${path.join(OUT_DIR, 'grid-layout-user-feedback.json')}`);
 }
 

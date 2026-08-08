@@ -1,7 +1,7 @@
 {
   "hang_/": "/",
   "hang_maxTime": "最高累积时间：",
-  "hang_maxTimeDesc": "\\n（至少挂机10分钟之后才有收获）",
+  "hang_maxTimeDesc": "\\n(至少挂机10分钟之后才有收获)",
   "hang_power": "战斗力：",
   "hang_powerDesc1-1": "战斗力越高挂机收益越高",
   "hang_powerDesc1-2": "战斗力随拥有的卡牌品质提升",

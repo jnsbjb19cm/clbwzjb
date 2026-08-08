@@ -9,7 +9,7 @@ export function resNum(resOrUnit) {
   return Number.isFinite(n) ? n : raw;
 }
 
-/** 战场绘制倍率（与 scripts/lib/unit-display-tuning.mjs 同步） */
+/** 战场绘制倍率(与 scripts/lib/unit-display-tuning.mjs 同步) */
 export const RES_DRAW_SCALE = {
   1: 0.86,
   2: 1.14,
@@ -72,7 +72,7 @@ export const BACK_COL_DRAW_OFFSET_Y = 0;
 export const TOP_LANE_DRAW_OFFSET_Y = 0;
 export const FRONT_COL_DRAW_OFFSET_Y = 0;
 
-/** 地面单位立绘锚点：脚钉线相对 portraitH 的比例（越大越贴地） */
+/** 地面单位立绘锚点：脚钉线相对 portraitH 的比例(越大越贴地) */
 export function groundPortraitAnchorForRes(res) {
   const n = Number(res);
   if (n === 7 || n === 30) return 1.0;
@@ -81,7 +81,7 @@ export function groundPortraitAnchorForRes(res) {
 }
 
 /**
- * 飞行高度：相对行高的上移比例（越大越高空）
+ * 飞行高度：相对行高的上移比例(越大越高空)
  * 40 水蜜桃需高空；12/45 忍者中等高度
  */
 export function flyingAltitudeForRes(res) {
@@ -91,7 +91,7 @@ export function flyingAltitudeForRes(res) {
   return 0.28;
 }
 
-/** 飞行单位画框放大，避免翅膀/肢体被 bounds 裁切（与战争古树同理允许越界） */
+/** 飞行单位画框放大，避免翅膀/肢体被 bounds 裁切(与战争古树同理允许越界) */
 export function flyingBoxBoostForRes(res) {
   const n = Number(res);
   if (n === 40) return 1.18;
@@ -140,7 +140,7 @@ export function drawOffsetYForUnit(unit, boxH, { footAnchored = false, flying = 
   return boxH * (resOff + 0.02);
 }
 
-/** 卡牌立绘叠层（已禁用） */
+/** 卡牌立绘叠层(已禁用) */
 export const CARD_FACE_OVERLAY = {};
 
 export function shouldUseCardPortraitPrimary() {

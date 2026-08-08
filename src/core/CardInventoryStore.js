@@ -41,6 +41,7 @@ function normalizeSlot(slot) {
   const star = Math.max(0, Number(slot.star ?? slot.strengthLv) || 0);
   const customName = typeof slot.customName === 'string' ? slot.customName.trim().slice(0, 20) : '';
   return {
+    ...slot,
     cardId,
     star,
     strengthLv: star,

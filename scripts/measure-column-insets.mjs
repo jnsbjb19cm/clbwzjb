@@ -1,5 +1,5 @@
 /**
- * 测量左右柱图在 1248×832 运行时下视觉内缘（台子贴格锚点）
+ * 测量左右柱图在 1248×832 运行时下视觉内缘(台子贴格锚点)
  * 用法: node scripts/measure-column-insets.mjs
  */
 import fs from 'fs';
@@ -174,7 +174,7 @@ async function main() {
     generatedAt: new Date().toISOString(),
     canvas: { GAME_W, GAME_H, FIELD_TOP, legacyFieldLeft, legacyFieldW },
     compositeFillMode: {
-      note: '预览脚本把左柱拉满 GAME_W 的测量（旧）',
+      note: '预览脚本把左柱拉满 GAME_W 的测量(旧)',
       left: leftEdge,
       right: rightEdge,
       fieldLeft: leftEdge.gameX - legacyFieldLeft,

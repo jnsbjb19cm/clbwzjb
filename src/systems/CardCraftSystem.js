@@ -189,11 +189,11 @@ export class CardCraftSystem {
       craftQuality,
       craftQualityInfo: cqInfo,
       dnaRefunded,
-      message: `${outcomeLabel}：${displayName}（${cqInfo.baseLabel}底座）${dnaNote}`,
+      message: `${outcomeLabel}：${displayName}(${cqInfo.baseLabel}底座)${dnaNote}`,
     };
   }
 
-  /** 成功后底座品质概率公示（各制作等级共用；保护符提升高品质权重） */
+  /** 成功后底座品质概率公示(各制作等级共用；保护符提升高品质权重) */
   getCraftQualityPreview(useCharm = false) {
     const rows = this.getCraftQualityWeights(useCharm);
     const total = rows.reduce((s, w) => s + w.weight, 0);

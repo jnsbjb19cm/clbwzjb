@@ -1,7 +1,7 @@
 {
   "name": "clbwzjb",
   "version": "1.2.1",
-  "description": "丛林战纪（保卫战）- JavaScript 重制版",
+  "description": "丛林战纪(保卫战)- JavaScript 重制版",
   "type": "module",
   "scripts": {
     "build:data": "node scripts/build-data.mjs",

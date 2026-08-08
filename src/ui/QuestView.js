@@ -11,7 +11,7 @@ const MAX_PLAYER_LEVEL = 25;
 // 召唤森林勇士，抵御黑暗侵袭。
 // ========================================================
 
-// ---- 主线：翠庭征途（5章，每章6-8条，共34条）----
+// ---- 主线：翠庭征途(5章，每章6-8条，共34条)----
 const MAIN_QUESTS = [
   // 第一章：边境防线 (m1-m7)
   { id:'m1', name:'翠庭之召', desc:'完成1次冒险关卡。', story:'翠庭古树下，七长老燃起莹火法阵。你的丛林法典开始发光——前线告急，即刻前往边境建立据点。', goal:1, event:'adventure_complete', gold:1200, exp:240, items:[{id:10001,count:3}] },
@@ -36,7 +36,7 @@ const MAIN_QUESTS = [
   { id:'m16', name:'铁木试炼', desc:'完成16个关卡。', requires:'m15', story:'铁木将军在试炼谷中布下七重考验。这不是战力测试——是战略智慧的终极较量。', goal:16, event:'adventure_complete', gold:8500, gem:60, honor:150, cards:[104,82] },
   { id:'m17', name:'深渊先锋', desc:'击败250个敌人。', requires:'m16', story:'暗井深处涌出的怪物远比边境的更强大。它们具备基础的战术意识，会集中攻击薄弱环节。', goal:250, event:'kill_enemy', gold:9000, gem:40, honor:100, cards:[107], items:[{id:10005,count:4}] },
   { id:'m18', name:'法典共鸣', desc:'强化卡牌累计6次。', requires:'m17', story:'法典开始自主发光——每次强化都有金色符文浮现。这是「共鸣觉醒」，古老的力量正在苏醒。', goal:6, event:'card_strengthen', gold:10000, gem:70, honor:160, cards:[109,87], items:[{id:31055,count:5}] },
-  { id:'m19', name:'神木碎片', desc:'收集16张卡牌。', requires:'m18', story:'七位守护神树的力量碎片散落各地。每收集一张卡牌都可能蕴含一片碎片——重组传说中的「神木军团」。', goal:16, event:'card_collect', gem:80, honor:180, cards:[110,116] },
+  { id:'m19', name:'神木', desc:'收集16张卡牌。', requires:'m18', story:'七位守护神树的力量散落各地。每收集一张卡牌都可能蕴含一片——重组传说中的「神木军团」。', goal:16, event:'card_collect', gem:80, honor:180, cards:[110,116] },
   { id:'m20', name:'暗井封印', desc:'击败300个敌人。', requires:'m19', story:'暗井中隐约可见一座倒悬的黑塔——那是凋零之王的行宫。必须在它完全显现之前封住入口。', goal:300, event:'kill_enemy', gold:12000, gem:50, honor:130, cards:[114], items:[{id:10004,count:8}] },
   { id:'m21', name:'第三章·镇渊', desc:'完成20个关卡。', requires:'m20', story:'暗井被封锁，深渊中传来的战鼓声暂时平息。但所有人都知道，这只是暴风雨前的宁静。', goal:20, event:'adventure_complete', gold:15000, gem:80, honor:200, cards:[105], items:[{id:31055,count:6}] },
 
@@ -45,7 +45,7 @@ const MAIN_QUESTS = [
   { id:'m23', name:'圣林守护', desc:'完成22个关卡。', requires:'m22', story:'光冠神树洒下金色花粉，为你和卡牌们提供持续回复效果。但敌军数量是之前的十倍。', goal:22, event:'adventure_complete', gold:16000, gem:70, honor:170, cards:[118], items:[{id:10005,count:6}] },
   { id:'m24', name:'凋亡骑士', desc:'击败400个敌人。', requires:'m23', story:'「凋亡骑士团」现身——它们是被混沌能量腐化的远古守护者尸体。每击杀一个都是一种解脱。', goal:400, event:'kill_enemy', gold:18000, gem:55, honor:150, cards:[119] },
   { id:'m25', name:'神树共鸣', desc:'强化卡牌累计8次。', requires:'m24', story:'光冠神树与你的法典产生了共鸣。每一页都闪耀着从未见过的金色符文——这是传说淬炼的法门。', goal:8, event:'card_strengthen', gold:20000, gem:90, honor:220, cards:[56,57], items:[{id:31055,count:8}] },
-  { id:'m26', name:'全员集结', desc:'收集20张卡牌。', requires:'m25', story:'翠庭全部战力已经集结——铁木将军、三位远古守护者、神木碎片召来的传说战士。决战在即。', goal:20, event:'card_collect', gem:120, honor:300, cards:[100,92,73] },
+  { id:'m26', name:'全员集结', desc:'收集20张卡牌。', requires:'m25', story:'翠庭全部战力已经集结——铁木将军、三位远古守护者、神木召来的传说战士。决战在即。', goal:20, event:'card_collect', gem:120, honor:300, cards:[100,92,73] },
   { id:'m27', name:'第四章·圣光', desc:'完成25个关卡。', requires:'m26', story:'光冠神树发出前所未有的金色光芒——它在用最后的力量净化森林。不要辜负这份牺牲。', goal:25, event:'adventure_complete', gold:25000, gem:100, honor:350, cards:[102], items:[{id:10005,count:10}] },
 
   // 第五章：终末之战 (m28-m34)
@@ -58,7 +58,7 @@ const MAIN_QUESTS = [
   { id:'m34', name:'终章·荣光', desc:'完成30个关卡。', requires:'m33', story:'噬渊闭合了。七大守护神树同时开花——这是翠庭三千年来第一次看到这奇迹景象。你的名字将被永远刻在翠庭史诗的第一页。', goal:30, event:'adventure_complete', gold:50000, gem:250, honor:1000, cards:[120,48,30], items:[{id:31055,count:20}] },
 ];
 
-// ---- 支线任务（含前置链，共42条）----
+// ---- 支线任务(含前置链，共42条)----
 const SIDE_QUESTS = [
   // 战斗系
   { id:'s1', name:'战术演练', desc:'完成2场战斗。', story:'训练营老兵「石拳」发来切磋邀请。', goal:2, event:'battle_complete', gold:900, exp:180, items:[{id:10001,count:2}] },
@@ -136,7 +136,7 @@ const SIDE_QUESTS = [
   { id:'s58', name:'全能战士', desc:'完成以上所有支线。', requires:'s57', story:'全部支线完成——翠庭的每一笔委托、每一个挑战都有你的名字。你是真正的全能指挥官。', goal:1, event:'side_all', gold:50000, gem:250, honor:600, cards:[121,118,116], items:[{id:31055,count:30}] },
 ];
 
-// ---- 日常任务（15条）----
+// ---- 日常任务(15条)----
 const DAILY_QUESTS = [
   { id:'d1', name:'每日征战', desc:'完成3场战斗。', story:'保持战备状态。', goal:3, event:'battle_complete', gold:1000, exp:200, items:[{id:10001,count:3}] },
   { id:'d2', name:'清场时刻', desc:'击败20个敌人。', story:'巡逻中剿灭残余怪物。', goal:20, event:'kill_enemy', gold:1500, gem:10, exp:280 },
@@ -148,14 +148,14 @@ const DAILY_QUESTS = [
   { id:'d8', name:'金币滚滚', desc:'获得8000金币。', story:'加速经济复苏。', goal:8000, event:'gold_gain', gold:2000, gem:25, honor:15 },
   { id:'d9', name:'收藏日常', desc:'收集1张新卡牌。', story:'法典空白页等待着。', goal:1, event:'card_collect', gem:20, exp:280, items:[{id:10002,count:2}] },
   { id:'d10', name:'全能指挥官', desc:'击败30敌+获3000金。', story:'战力经济双全才是好指挥。', goal:1, event:'battle_complete', gold:2500, gem:30, honor:25, exp:500, items:[{id:10004,count:2}] },
-  { id:'d11', name:'速战速决', desc:'完成1场战斗（3分钟内）。', story:'快速解决战斗——效率就是生命。', goal:180, event:'battle_duration', gold:1800, gem:16, exp:300 },
+  { id:'d11', name:'速战速决', desc:'完成1场战斗(3分钟内)。', story:'快速解决战斗——效率就是生命。', goal:180, event:'battle_duration', gold:1800, gem:16, exp:300 },
   { id:'d12', name:'精英猎杀', desc:'击败3个精英怪物。', story:'精英怪携带着更好的战利品。', goal:3, event:'elite_kill', gold:3500, gem:28, honor:20, items:[{id:10005,count:2}] },
   { id:'d13', name:'完美者', desc:'完成1场零伤亡战斗。', story:'保护好每一位勇士。', goal:1, event:'battle_nodeath', gold:2000, gem:22, honor:30, items:[{id:31055,count:3}] },
   { id:'d14', name:'强化能手', desc:'强化卡牌1次。', story:'淬炼你的精锐。', goal:1, event:'card_strengthen', gold:1800, gem:15, exp:380000, items:[{id:10003,count:2}] },
   { id:'d15', name:'秘境探寻', desc:'使用道具3次。', story:'灵活运用道具作战。', goal:3, event:'item_use', gold:2200, gem:18, exp:380, items:[{id:30055,count:15}] },
 ];
 
-// ---- 成就（20条）----
+// ---- 成就(20条)----
 const ACHIEVEMENT_QUESTS = [
   { id:'a1', name:'初露锋芒', desc:'达到Lv.5。', story:'从菜鸟成长为值得信赖的指挥官。', goal:5, event:'level', gold:2000, gem:30, honor:60, cards:[30] },
   { id:'a2', name:'中流砥柱', desc:'达到Lv.10。', story:'翠庭最耀眼的中层新星。「星辉之盾」勋章由长老会特别铸造。', goal:10, event:'level', gold:4000, gem:60, honor:150, cards:[54,48] },
@@ -179,7 +179,7 @@ const ACHIEVEMENT_QUESTS = [
   { id:'a20', name:'完美传奇', desc:'完成全部成就。', requires:'a19', story:'全部成就解锁。翠庭历史为你重新书写。从此，这将是一个由你开创的时代。', goal:20, event:'achieve_total', gold:100000, gem:500, honor:2000, cards:[121,120,118], items:[{id:31055,count:50}] },
 ];
 
-// ---- 周常任务（12条，每周一重置）----
+// ---- 周常任务(12条，每周一重置)----
 const WEEKLY_QUESTS = [
   { id:'w1', name:'周常征战', desc:'本周完成20场战斗。', story:'持续作战是保持战力的最佳方式。铁木将军每周都会统计前线总战绩。', goal:20, event:'battle_complete', gold:5000, gem:30, honor:50, exp:800, items:[{id:10003,count:5}] },
   { id:'w2', name:'周常猎杀', desc:'本周击败200个敌人。', story:'噬渊不会因为周末而停歇。200个——这是翠庭每周最低的防御指标。', goal:200, event:'kill_enemy', gold:8000, gem:45, honor:80, cards:[62], items:[{id:10004,count:5}] },
@@ -195,7 +195,7 @@ const WEEKLY_QUESTS = [
   { id:'w12', name:'全能之星', desc:'本周完成以上任意6项。', story:'六项周常完成——你是本周翠庭最全面的指挥官。长老会决定给你特别表彰。', goal:6, event:'weekly_progress', gold:15000, gem:100, honor:200, cards:[110,114,116], items:[{id:31055,count:20}] },
 ];
 
-// ---- 挑战任务（15条，一次性高难度）----
+// ---- 挑战任务(15条，一次性高难度)----
 const CHALLENGE_QUESTS = [
   { id:'c1', name:'深渊之主', desc:'击败深渊最终BOSS「噬渊之主」。', story:'深渊最底层沉睡着被混沌扭曲的远古神兽。击败它，终结深渊的威胁。', goal:1, event:'abyss_boss', gold:30000, gem:200, honor:500, cards:[121,118] },
   { id:'c2', name:'千人斩之证', desc:'单场战斗击败50个敌人。', story:'五十连杀——你的阵线构建堪称艺术品。翠庭角斗场会播放这场战斗的录像作为教材。', goal:50, event:'battle_kill', gold:12000, gem:80, honor:200, cards:[103,112] },
@@ -204,13 +204,13 @@ const CHALLENGE_QUESTS = [
   { id:'c5', name:'极限输出', desc:'单张卡牌在一场战斗中造成10,000伤害。', story:'一万伤害——锻造古树的检测仪器超载了。焰锤大师连夜赶制新的伤害计量器。', goal:10000, event:'single_damage', gold:10000, gem:80, honor:150, cards:[96] },
   { id:'c6', name:'铁壁防线', desc:'一场战斗中所有卡牌存活且承受总伤害低于1,000。', story:'铜墙铁壁般的防线。敌军疯狂攻击，但你的阵线毫发无伤。', goal:1000, event:'low_damage_taken', gold:10000, gem:70, honor:180, cards:[101] },
   { id:'c7', name:'速杀', desc:'5秒内击败BOSS关卡。', story:'BOSS还没来得及释放技能就倒下了。铁木将军反复确认了三次时间记录。', goal:5, event:'boss_speedkill', gold:20000, gem:150, honor:350, cards:[85,86] },
-  { id:'c8', name:'穷兵黩武', desc:'消耗金币使金币归零（零花钱也算）。', story:'把钱花光也是需要勇气的——尤其是在翠庭这种金币能买一切的地方。', goal:0, event:'gold_zero', gold:5000, gem:25, honor:30, cards:[30] },
+  { id:'c8', name:'穷兵黩武', desc:'消耗金币使金币归零(零花钱也算)。', story:'把钱花光也是需要勇气的——尤其是在翠庭这种金币能买一切的地方。', goal:0, event:'gold_zero', gold:5000, gem:25, honor:30, cards:[30] },
   { id:'c9', name:'全职猎人', desc:'击杀怪物图鉴中所有类型的怪物。', story:'翠庭怪物图鉴共有二十余种。全部击杀——你将获得「全职猎人」的永久称号。', goal:25, event:'monster_encyclopedia', gold:25000, gem:180, honor:400, cards:[113,107] },
   { id:'c10', name:'隐藏王者', desc:'发现并通关5个隐藏关卡。', story:'五个秘境——每一个都藏着独一无二的传说和宝藏。你已经比任何探险家都更了解翠庭。', goal:5, event:'secret_stage', gold:20000, gem:150, honor:300, cards:[118,119] },
   { id:'c11', name:'极限强化', desc:'将一张卡牌强化到Lv.10。', story:'十级强化——这张卡牌已经超越了它的生物极限。锻造古树的火莲为此盛开了三天。', goal:10, event:'strengthen_level', gold:18000, gem:120, honor:250, cards:[56,57] },
   { id:'c12', name:'天选之人', desc:'一次十连抽中同时获得传说和逆天卡牌。', story:'这个概率——卷轴贤者说应该用数学来算一下。焰锤大师说：不用算了，这就是天意。', goal:2, event:'god_pull', gold:30000, gem:250, honor:500, cards:[121,120] },
   { id:'c13', name:'和平使者', desc:'不放置任何攻击型卡牌通关一个关卡。', story:'只用防御和辅助卡牌通关——你证明了和平主义在翠庭也能生存。铁木将军看完了全程录像，若有所思。', goal:0, event:'pacifist_clear', gold:12000, gem:100, honor:200, cards:[57] },
-  { id:'c14', name:'终末降临', desc:'击败全部主线BOSS（包括隐藏BOSS）。', story:'所有BOSS——从第一章的噬渊先锋到终章的凋零之王——全部倒在你的脚下。', goal:10, event:'all_bosses', gold:50000, gem:300, honor:800, cards:[121,120,119] },
+  { id:'c14', name:'终末降临', desc:'击败全部主线BOSS(包括隐藏BOSS)。', story:'所有BOSS——从第一章的噬渊先锋到终章的凋零之王——全部倒在你的脚下。', goal:10, event:'all_bosses', gold:50000, gem:300, honor:800, cards:[121,120,119] },
   { id:'c15', name:'翠庭传奇', desc:'完成所有挑战。', story:'全部挑战完成——翠庭的历史碑文需要重新刻。长老会一致通过：将今年定为「军团纪元·元年」。', goal:15, event:'challenge_all', gold:100000, gem:500, honor:2000, cards:[121,120,119,118,116,115], items:[{id:31055,count:50}] },
 ];
 
@@ -302,7 +302,7 @@ function progressDelta(quest,event,data){
   return 1;
 }
 
-// ============ 可见任务过滤（前置条件） ============
+// ============ 可见任务过滤(前置条件) ============
 function visibleQuests(category, claimedIds, allQuests) {
   if(category==='daily'||category==='weekly'||category==='challenge') return allQuests;
   const result=[];

@@ -29,7 +29,7 @@ const BUFFER_COLS = 2;
 const BEARD_BOTTOM_FIELD_Y = 87;
 const BOTTOM_ROOT_TOP_FIELD_Y = 645;
 
-/** 检测失败时的回退（来自像素分析） */
+/** 检测失败时的回退(来自像素分析) */
 const FALLBACK = {
   yellow_grid: {
     originX: 0,
@@ -474,7 +474,7 @@ async function main() {
       filename: '格子预览-按蓝框-我想要的.png',
       box: detected.blue,
       caption: (layout) => [
-        `按蓝外框标定：cell=${layout.CELL_W.toFixed(1)}px  框 field X=${detected.blue.originX}~${(detected.blue.originX + detected.blue.innerW).toFixed(0)} Y=${detected.blue.originY}~${detected.blue.boxBottom}（可伸入树柱区）`,
+        `按蓝外框标定：cell=${layout.CELL_W.toFixed(1)}px  框 field X=${detected.blue.originX}~${(detected.blue.originX + detected.blue.innerW).toFixed(0)} Y=${detected.blue.originY}~${detected.blue.boxBottom}(可伸入树柱区)`,
         `绿线=胡须87  橙线=树根645  青框=标定外框  紫线=台子内缘  黄线=战斗格  浅蓝=5+2+5`,
       ],
     },
@@ -518,7 +518,7 @@ async function main() {
     lineLegend: {
       green: '绿线 field Y=87 — 胡须底，走廊顶',
       orange: '橙线 field Y=645 — 树根顶，走廊底',
-      cyan: '青框 — 从用户图提取的标定外框（黄格线或蓝外框）',
+      cyan: '青框 — 从用户图提取的标定外框(黄格线或蓝外框)',
       magenta: '紫线 — 左右台子内缘',
       yellow: '黄线 — 12×5 战斗单元格',
       lightBlue: '浅蓝竖线 — 5+2+5 列分界',

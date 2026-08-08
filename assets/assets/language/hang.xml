@@ -2,7 +2,7 @@
 <language name="hang">
 	<language key="hang_/" value="/"/>
 	<language key="hang_maxTime" value="最高累积时间："/>
-	<language key="hang_maxTimeDesc" value="\n（至少挂机10分钟之后才有收获）"/>
+	<language key="hang_maxTimeDesc" value="\n(至少挂机10分钟之后才有收获)"/>
 	<language key="hang_power" value="战斗力："/>
 	<language key="hang_powerDesc1-1" value="战斗力越高挂机收益越高"/>
 	<language key="hang_powerDesc1-2" value="战斗力随拥有的卡牌品质提升"/>

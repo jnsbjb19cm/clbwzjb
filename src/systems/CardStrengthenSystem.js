@@ -66,7 +66,7 @@ export class CardStrengthenSystem {
         ok: true,
         success: true,
         strengthLv: slot.strengthLv,
-        message: `强化成功！+${slot.strengthLv}（属性 x${mult.toFixed(2)}）`,
+        message: `强化成功！+${slot.strengthLv}(属性 x${mult.toFixed(2)})`,
       };
     }
 

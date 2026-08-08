@@ -140,7 +140,7 @@ export class SmithyView {
               <p class="smithy-meta">基础${preview?.baseRate ?? '--'}% + 同卡${preview ? preview.sameCardBonus * preview.count : 0}% + 星数判定${preview?.formulaBonus ?? 0}%</p>
               <p class="smithy-meta">连续失败：${preview?.failures ?? 0}次${preview?.pityActive ? ' · 九败概率翻倍且不掉星' : ''}</p>` : '<p class="smithy-meta">先从右侧选择主卡。</p>'}
             ${route === 'powder' ? `<h3>强化粉</h3>${powderNeed ? `<p>${CardStrengthenSystem.powderName(powderNeed.itemId)} ×${powderNeed.count}</p><p class="smithy-meta">背包：${this.inventory.countItem(powderNeed.itemId)}</p>` : '<p class="smithy-warn">当前星级无强化粉配置。</p>'}` : ''}
-            <h3>保护符（只能选一个）</h3>
+            <h3>保护符(只能选一个)</h3>
             <div class="star-charm-list">${charmIds.map((id) => {
               const item = this.itemDb.getById(id);
               return `<button type="button" class="star-charm${this._starCharmId === id ? ' selected' : ''}" data-charm-id="${id}"><span>${item?.name ?? `${id}`}</span><b>×${this.inventory.countItem(id)}</b></button>`;
@@ -166,7 +166,7 @@ export class SmithyView {
           </aside>
         </div>
 
-        <section class="smithy-panel starup-escrow"><h3>销毁层（右键卡牌还原）</h3><div class="starup-escrow-grid">${escrow.length ? escrow.map((entry) => {
+        <section class="smithy-panel starup-escrow"><h3>销毁层(右键卡牌还原)</h3><div class="starup-escrow-grid">${escrow.length ? escrow.map((entry) => {
           const card = this.db.getById(entry.slot.cardId);
           const leftHours = Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 3600000));
           return `<button type="button" class="escrow-card" data-escrow-id="${entry.id}"><img src="/sprites/cards/${card.spriteRes}.png" alt=""/><strong>${card.name}</strong><span>${entry.slot.star ?? 0}星 · ${leftHours}小时</span></button>`;
@@ -250,12 +250,12 @@ export class SmithyView {
     const qualityPreview = this.craftSys.getCraftQualityPreview(this.useCharm);
     const last = this.lastCraftResult;
     const cardBagFull = this.cardInventory.getFreeSlots() < 1;
-    const cardBagHint = `卡牌背包 ${this.cardInventory.getUsedCount()}/${this.cardInventory.getSlotCount()}（空位 ${this.cardInventory.getFreeSlots()}）`;
+    const cardBagHint = `卡牌背包 ${this.cardInventory.getUsedCount()}/${this.cardInventory.getSlotCount()}(空位 ${this.cardInventory.getFreeSlots()})`;
 
     body.innerHTML = `
       <div class="smithy-craft-layout">
         <section class="smithy-panel">
-          <h2>选择目标卡（1~4 级品质）</h2>
+          <h2>选择目标卡(1~4 级品质)</h2>
           <div class="smithy-card-pick-grid">
             ${cards
               .map((c) => {
@@ -280,17 +280,17 @@ export class SmithyView {
               <li>羊皮纸 x1：背包 ${cfg ? this.inventory.countItem(cfg.parchment) : 0}</li>
               <li>宝石 x2：背包 ${cfg ? this.inventory.countItem(cfg.gem) : 0}</li>
             </ul>
-            <label class="smithy-check"><input type="checkbox" id="use-charm" ${this.useCharm ? 'checked' : ''}/> 使用保护符（失败保留材料）</label>
-            <label class="smithy-check"><input type="checkbox" id="use-dna" ${this.useDna ? 'checked' : ''}/> 使用 DNA（成功必出目标，升变时返还）</label>
-            <label class="smithy-check"><input type="checkbox" id="high-tier" ${this.highTier ? 'checked' : ''}/> 高阶合成（升变+5%，从「歪」概率扣除）</label>
+            <label class="smithy-check"><input type="checkbox" id="use-charm" ${this.useCharm ? 'checked' : ''}/> 使用保护符(失败保留材料)</label>
+            <label class="smithy-check"><input type="checkbox" id="use-dna" ${this.useDna ? 'checked' : ''}/> 使用 DNA(成功必出目标，升变时返还)</label>
+            <label class="smithy-check"><input type="checkbox" id="high-tier" ${this.highTier ? 'checked' : ''}/> 高阶合成(升变+5%，从「歪」概率扣除)</label>
             ${preview ? `
               <div class="smithy-preview">
-                <p>制作成功率 <b>${(preview.successRate * 100).toFixed(0)}%</b>${this.craftState.hasPity(target.id) ? '（保底）' : ''}</p>
-                <p>成功后 → 目标 <b>${(preview.targetRate * 100).toFixed(0)}%</b> · 升变 <b>${(preview.ascendRate * 100).toFixed(0)}%</b>${preview.ascendToQuality ? `（→${preview.ascendToQuality}级）` : ''} · 歪 <b>${(preview.wrongRate * 100).toFixed(0)}%</b></p>
+                <p>制作成功率 <b>${(preview.successRate * 100).toFixed(0)}%</b>${this.craftState.hasPity(target.id) ? '(保底)' : ''}</p>
+                <p>成功后 → 目标 <b>${(preview.targetRate * 100).toFixed(0)}%</b> · 升变 <b>${(preview.ascendRate * 100).toFixed(0)}%</b>${preview.ascendToQuality ? `(→${preview.ascendToQuality}级)` : ''} · 歪 <b>${(preview.wrongRate * 100).toFixed(0)}%</b></p>
                 <p class="smithy-meta">成功后三档合计 <b>${((preview.targetRate + preview.ascendRate + preview.wrongRate) * 100).toFixed(0)}%</b></p>
               </div>` : ''}
             <div class="smithy-craft-quality-panel">
-              <h3>成功后底座品质（1~4 级制作均会 roll）</h3>
+              <h3>成功后底座品质(1~4 级制作均会 roll)</h3>
               <p class="smithy-meta">灰·劣质 / 白·普通 / 绿·优秀 / 蓝·精良 / 紫·完美${this.useCharm ? ' · 保护符已提升高品质权重' : ''}</p>
               <ul class="smithy-quality-odds">
                 ${qualityPreview.map((q) => `
@@ -379,7 +379,7 @@ export class SmithyView {
             <h2 style="color:${resolveCraftQuality(sel.craftQuality).color}">${formatCraftCardName(sel.craftQuality, card.name)}</h2>
             <p>返还宝石 x${pv.gem}</p>
             <p>羊皮纸概率 ${(pv.parchmentChance * 100).toFixed(0)}%</p>
-            ${pv.pieceItemId ? `<p>碎片 x${pv.pieceCount}</p>` : ''}
+            ${pv.pieceItemId ? `<p> x${pv.pieceCount}</p>` : ''}
             <button type="button" id="do-decompose" class="bag-action danger">分解</button>
           ` : '<p>点击左侧卡牌</p>'}
         </aside>
@@ -412,7 +412,7 @@ export class SmithyView {
 
     body.innerHTML = `
       <section class="smithy-panel">
-        <h2>材料合成（${ratio} 合 1）</h2>
+        <h2>材料合成(${ratio} 合 1)</h2>
         <div class="smithy-mat-toolbar">
           ${MAT_TYPES.map((t) => `<button type="button" class="bag-tab" data-mtype="${t.id}">${t.label}</button>`).join('')}
         </div>

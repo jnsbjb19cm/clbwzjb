@@ -1,6 +1,6 @@
 /**
  * 端到端 PVP 流程测试：注册两个玩家 → 创建/加入房间 → 准备 → 开始 → 部署 → 快照。
- * 运行：node scripts/e2e-pvp.mjs（需服务端在 3001 运行）
+ * 运行：node scripts/e2e-pvp.mjs(需服务端在 3001 运行)
  */
 import { io } from 'socket.io-client';
 
@@ -63,9 +63,9 @@ const snapPromise = new Promise((resolve) => {
 });
 await ackEmit(b, 'room:ready', { ready: true });
 await snapPromise;
-console.log('B 已准备（收到房间快照）');
+console.log('B 已准备(收到房间快照)');
 
-// A 开始（PVP → 服务端权威对战启动）
+// A 开始(PVP → 服务端权威对战启动)
 const started = await ackEmit(a, 'room:start');
 console.log('A 开始对战，房间状态:', started.room.status);
 
@@ -83,11 +83,11 @@ if (!pvpSnap) {
 }
 console.log('✓ 收到 pvp:snapshot | 时间:', pvpSnap.t, '| 基地: 蓝', pvpSnap.heroHp.blue, '红', pvpSnap.heroHp.red, '| 能量: 蓝', pvpSnap.energy.blue, '红', pvpSnap.energy.red);
 
-// A（蓝队）部署巨头怪到 col 2
+// A(蓝队)部署巨头怪到 col 2
 const depA = await ackEmit(a, 'pvp:deploy', { cardId: 5, lane: 2, col: 2 });
 console.log('A 部署巨头怪:', depA.result.energy !== undefined ? '能量剩余 ' + depA.result.energy : 'OK');
 
-// B（红队）部署核桃卫兵到 col 9
+// B(红队)部署核桃卫兵到 col 9
 const depB = await ackEmit(b, 'pvp:deploy', { cardId: 2, lane: 2, col: 9 });
 console.log('B 部署核桃卫兵: 能量剩余', depB.result.energy);
 

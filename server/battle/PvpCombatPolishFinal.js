@@ -156,7 +156,7 @@ function decorateSnapshot(battle, snapshot) {
   }));
   snapshot.neutralIce = { cardId: NEUTRAL_ICE_CARD_ID, columns: [5, 6], lanes: LANES };
   snapshot.visualEvents = battle.__pvpVisualEvents.filter(
-    (event) => now - Number(event.startedAt || 0) <= Math.max(5, Number(event.duration || 0) + 1),
+    (event) => now - Number(event.startedAt || 0) <= Math.max(0.25, Number(event.duration || 0) + 0.25),
   );
   snapshot.specialAuditVersion = 'pvp-specials-v4';
   return snapshot;
@@ -252,17 +252,10 @@ export function installPvpCombatPolishFinal() {
     }
 
     const side = team === 'red' ? 'enemy' : 'player';
-    const occupants = this.engine.getUnitsAt(lane, col).filter((unit) => unit.alive);
-    if (occupants.some((unit) => unit.pvpNeutral || unit.team === 'neutral' || unit.team !== side)) {
-      throw new Error('该格被中立障碍或敌方单位占用');
-    }
-    if (movable) {
-      if (occupants.some((unit) => unit.isMovable?.())) {
-        throw new Error('该格已有可移动单位');
-      }
-      // 原版规则：可移动单位允许与己方不可移动单位同格。
-    } else if (occupants.length > 0) {
-      throw new Error('该格已有单位，不可移动卡牌不能叠放');
+    const ownFixed = this.engine.getUnitsAt(lane, col).some((unit) =>
+      unit.alive && unit.team === side && !unit.isMovable?.());
+    if (!movable && ownFixed) {
+      throw new Error('该格已有己方不可移动单位');
     }
 
     const resource = this.resourcesOf(userId);
@@ -270,7 +263,7 @@ export function installPvpCombatPolishFinal() {
     if (resource.sun < cost.sun || resource.food < cost.food) {
       const name = cost.food > 0 ? '食物' : '阳光';
       const amount = cost.food > 0 ? cost.food : cost.sun;
-      throw new Error(`${name}不足（需要 ${amount}）`);
+      throw new Error(`${name}不足(需要 ${amount})`);
     }
 
     resource.sun -= cost.sun;
@@ -282,7 +275,7 @@ export function installPvpCombatPolishFinal() {
     this.engine.initUnitSpawnFade(unit);
     this.engine.units.push(unit);
     this.engine.pushDeployEffect?.(lane, col, unit.craftQuality);
-    this.engine.pushLog(`【${card.name}】部署 → 第${lane + 1}路 ${col}列（${team}）`);
+    this.engine.pushLog(`【${card.name}】部署 → 第${lane + 1}路 ${col}列(${team})`);
 
     return {
       unit: this.publicUnit(unit),

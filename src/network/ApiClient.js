@@ -31,7 +31,7 @@ export class ApiClient {
     const contentType = response.headers.get('content-type') || '';
     const data = contentType.includes('application/json') ? await response.json() : await response.text();
     if (!response.ok) {
-      throw new ApiError(data?.message || `请求失败（${response.status}）`, response.status, data);
+      throw new ApiError(data?.message || `请求失败(${response.status})`, response.status, data);
     }
     return data;
   }

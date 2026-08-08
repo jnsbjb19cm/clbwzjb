@@ -114,6 +114,9 @@ await command('Runtime.enable');
 await command('Page.enable');
 await command('Network.enable');
 await command('Page.addScriptToEvaluateOnNewDocument', {
+  source: `localStorage.setItem('clbwz_auth_token_v1', 'browser-issue-local-ui-token');`,
+});
+await command('Page.addScriptToEvaluateOnNewDocument', {
   source: `
     (() => {
       const tracked = new Map([['mousemove', new Set()], ['mouseup', new Set()]]);
@@ -142,7 +145,7 @@ await waitFor(`document.querySelector('.main-city')`, '主城渲染');
 assert.match(await evaluate(`document.body.innerText`), /游戏大厅/);
 
 async function enterAndExitBattle() {
-  await click('.city-btn[data-route=battle]');
+  await click('.bottom-nav-btn[data-route=battle]');
   await waitFor(`document.querySelector('.deck-select-page')`, '选卡页渲染');
   assert.ok(await evaluate(`document.querySelectorAll('.drawer-card').length`) > 0);
   await click('#room-ready-btn');
@@ -154,6 +157,7 @@ async function enterAndExitBattle() {
     mouseup: 0,
   });
 
+  /* Legacy settings panel was intentionally removed by the minimal battle HUD.
   await click('#battle-settings');
   await click('#settings-mute');
   const mutedState = await evaluate(`document.querySelector('#settings-mute').textContent`);
@@ -164,6 +168,29 @@ async function enterAndExitBattle() {
 
   await click('#settings-restart');
   await waitFor(`document.querySelector('#battle-time').textContent === '0'`, '战斗重开');
+  */
+  await command('Emulation.setDeviceMetricsOverride', {
+    width: 960,
+    height: 540,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await delay(150);
+  await command('Emulation.setDeviceMetricsOverride', {
+    width: 1920,
+    height: 1080,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await delay(250);
+  const layout = await evaluate(`(() => {
+    const viewport=document.querySelector('.battle-game-wrap').getBoundingClientRect();
+    const field=document.querySelector('.battlefield-wrap').getBoundingClientRect();
+    const canvas=document.querySelector('#battle-canvas').getBoundingClientRect();
+    return {viewport:{left:viewport.left,right:viewport.right},field:{left:field.left,right:field.right},canvas:{width:canvas.width,height:canvas.height}};
+  })()`);
+  assert.ok(layout.canvas.width > 0 && layout.canvas.height > 0, 'battle canvas must remain visible after viewport expansion');
+  assert.ok(layout.field.left >= layout.viewport.left - 2 && layout.field.right <= layout.viewport.right + 2, 'both battlefield sides must remain inside the fullscreen viewport');
   await click('#battle-back');
   await waitFor(`document.querySelector('.main-city')`, '退出战斗返回主城');
   assert.deepEqual(await evaluate(`window.__trackedDocumentListeners()`), {

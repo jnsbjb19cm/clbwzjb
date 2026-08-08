@@ -1,7 +1,7 @@
 const DISCONNECT_GRACE_MS = 30_000;
 import { getBossById } from '../../src/data/bossList.js';
 
-/** 房间规模 → 每队人数（1v1 / 2v2 / 3v3） */
+/** 房间规模 → 每队人数(1v1 / 2v2 / 3v3) */
 const SIZE_TO_TEAM = { '1v1': 1, '2v2': 2, '3v3': 3 };
 
 function publicMember(member) {
@@ -110,7 +110,7 @@ export class RoomManager {
     if (!room) throw new Error('房间不存在');
     if (room.status !== 'waiting') throw new Error('房间已经开始战斗');
 
-    // PVP：未指定队伍时自动进入人数较少的队伍（自动平衡）；指定红队才强制红队
+    // PVP：未指定队伍时自动进入人数较少的队伍(自动平衡)；指定红队才强制红队
     let team = preferredTeam === 'red' ? 'red' : 'blue';
     if (room.mode === 'pvp' && preferredTeam !== 'red') {
       const blueCount = this.teamCount(room, 'blue');
@@ -216,15 +216,15 @@ export class RoomManager {
       if (blueCount < 1 || redCount < 1) {
         throw new Error('PVP至少需要蓝红双方各一名玩家');
       }
-      // 双方人数必须相等才能开始；房主勾选「允许不对等战斗」后可不等（无掉落无经验）
+      // 双方人数必须相等才能开始；房主勾选「允许不对等战斗」后可不等(无掉落无经验)
       if (!room.allowUnbalanced && blueCount !== redCount) {
-        throw new Error(`双方人数需相等才能开始（蓝${blueCount} vs 红${redCount}）；可开启「允许不对等战斗」`);
+        throw new Error(`双方人数需相等才能开始(蓝${blueCount} vs 红${redCount})；可开启「允许不对等战斗」`);
       }
     }
     return room;
   }
 
-  /** 房主设置房间规则：允许不对等战斗（其他玩家可见） */
+  /** 房主设置房间规则：允许不对等战斗(其他玩家可见) */
   setRule(userId, { allowUnbalanced } = {}) {
     const room = this.getRoomByUser(userId);
     if (!room) throw new Error('你不在房间中');
@@ -241,7 +241,7 @@ export class RoomManager {
     return cloneRoom(room);
   }
 
-  /** 获取房间双方成员（供创建 PvpBattle 使用） */
+  /** 获取房间双方成员(供创建 PvpBattle 使用) */
   getTeams(roomId) {
     const room = this.getRoom(roomId);
     if (!room) return null;

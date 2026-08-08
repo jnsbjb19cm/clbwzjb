@@ -82,9 +82,9 @@ export function parseArmature(armature, armName = null) {
   return parsed;
 }
 
-/** 攻击时仅裁 面包机1.png 贴图顶部内嵌面包（过大会缺投口上沿） */
+/** 攻击时仅裁 面包机1.png 贴图顶部内嵌面包(过大会缺投口上沿) */
 const MC20_BODY_TOP_CLIP_FRAC = 0.10;
-/** 攻击时 补间3 只露上半（半片面包在投口内） */
+/** 攻击时 补间3 只露上半(半片面包在投口内) */
 const MC20_BREAD_BOTTOM_CLIP_FRAC = 0.22;
 
 /** MC20 待机用 图层4/5 驱动指针，但机体 frameZ 更高会挡住面包；用 7/8 叠层仅画指针 */
@@ -93,7 +93,7 @@ const MC20_POINTER_OVERLAY = [
   ['图层 5', '图层 8'],
 ];
 
-/** 眼底 + 瞳孔/元件双层：display0 为底，display1 叠层（勿用 displayIndex=1 替换底图） */
+/** 眼底 + 瞳孔/元件双层：display0 为底，display1 叠层(勿用 displayIndex=1 替换底图) */
 const DUAL_DISPLAY_OVERLAY_BONES = {
   MC2: new Set(['6.png']),
   MC25: new Set(['图层 14', '图层 18', '图层 21']),
@@ -104,7 +104,7 @@ const NESTED_FACE_ARMATURES = new Set([
   'soldier4/补间 19--4',
 ]);
 
-/** 待机/攻击强制叠嵌套脸（仙人掌系） */
+/** 待机/攻击强制叠嵌套脸(仙人掌系) */
 const NESTED_FACE_SLOTS = {
   MC4: ['图层 3'],
   MC25: ['图层 14', '图层 18', '图层 21'],
@@ -554,7 +554,7 @@ function isAttackAnimName(name) {
   return name === 'attacking' || /^attacking_/.test(name ?? '');
 }
 
-/** 烘焙 exclude 图层4/5 时仍走 MC20 合成分支（通用路径会误绘，合成路径自行叠层） */
+/** 烘焙 exclude 图层4/5 时仍走 MC20 合成分支(通用路径会误绘，合成路径自行叠层) */
 function mc20UsesCompositeFrame(armName, onlyBones, excludeBones) {
   if (armName !== 'MC20' || onlyBones) return false;
   if (!excludeBones || excludeBones.size === 0) return true;
@@ -819,7 +819,7 @@ function fixDrawListZOrder(armName, entry, animName = '') {
       entry.frameZ = z + 90;
     }
   }
-  /** 嵌套面包机：面包片在投口内，须画在机体后、盖子前（源 DB z 顺序反了） */
+  /** 嵌套面包机：面包片在投口内，须画在机体后、盖子前(源 DB z 顺序反了) */
   if (armName === 'soldier20/面包机_1') {
     if (entry.slot.parent === '图层 3') entry.frameZ = z - 40;
     else if (entry.slot.parent === '图层 1') entry.frameZ = z + 12;

@@ -1,4 +1,4 @@
-/* 全屏场地：战场铺满 game-container（用户要求），柱/血池/手牌浮在战场上方 */
+/* 全屏场地：战场铺满 game-container(用户要求)，柱/血池/手牌浮在战场上方 */
 body.battle-immersive .game-container.battlefield-grid-system .battlefield-wrap.battlefield-grid-v2 {
   position: absolute !important;
   left: 0 !important;

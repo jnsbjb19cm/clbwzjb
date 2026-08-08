@@ -59,7 +59,7 @@ export function chromaKeyBlackFromEdgesBuffer(data, width, height, threshold = 2
 
 /**
  * 去除贴透明边缘的深色晕边。
- * 仅从透明区泛洪到近黑像素，并跳过被足够多非黑不透明像素包围的内部细节（瞳孔等）。
+ * 仅从透明区泛洪到近黑像素，并跳过被足够多非黑不透明像素包围的内部细节(瞳孔等)。
  */
 export function defringeDarkEdgesBuffer(data, width, height, threshold = 40, minInteriorNeighbors = 2) {
   const total = width * height;

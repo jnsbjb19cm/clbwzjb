@@ -22,12 +22,12 @@ const LANES = 5;
 const COLS = 12;
 const GAP = 3;
 
-/** 170721 实测格子外框（橙线 bbox） */
+/** 170721 实测格子外框(橙线 bbox) */
 const REF_W = 1201;
 const REF_H = 705;
 const REF_GRID = { left: 60, right: 1055, top: 126, bottom: 506 };
 
-/** 草地走廊地标（仅画参考线，不作格子外框高） */
+/** 草地走廊地标(仅画参考线，不作格子外框高) */
 const CORRIDOR = {
   originX: 1,
   originY: 87,
@@ -63,7 +63,7 @@ function buildSquareGrid({ name, originX, originY, innerW, innerH }) {
   };
 }
 
-/** 当前：走廊全高 + 垂直居中（172609 问题方案） */
+/** 当前：走廊全高 + 垂直居中(172609 问题方案) */
 function layoutCurrent() {
   const innerW = FIELD_W - CORRIDOR.originX - CORRIDOR.rightMargin;
   const innerH = CORRIDOR.rootTop - CORRIDOR.originY;
@@ -113,7 +113,7 @@ function layoutFullWidth() {
   });
 }
 
-/** 蓝框（YouTube 170721 竖向比例 + 走廊全宽）— current 按此扩展的目标 */
+/** 蓝框(YouTube 170721 竖向比例 + 走廊全宽)— current 按此扩展的目标 */
 function layoutBlueBox() {
   return layoutFullWidth();
 }
@@ -127,7 +127,7 @@ function refBboxInRefImage() {
   };
 }
 
-/** 把我们的布局映射到 170721 参考图坐标（用于叠图对比） */
+/** 把我们的布局映射到 170721 参考图坐标(用于叠图对比) */
 function layoutToRefCoords(layout) {
   const sx = REF_W / GAME_W;
   const sy = REF_H / GAME_H;
@@ -301,10 +301,10 @@ function expandedExplainSvg(current, expanded, w, h) {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const lines = [
     '【改法】在保留 current 横向顶满(12列)前提下，把格子外框缩到蓝线范围：',
-    `① 外框顶 GRID_ORIGIN_Y：${current.originY.toFixed(0)} → ${expanded.originY.toFixed(0)}（改用蓝框顶，不再从绿线87起算）`,
-    `② 外框高 GRID_BOX_H：${current.innerH.toFixed(0)} → ${expanded.innerH.toFixed(0)}（不再用走廊全高558，改用YouTube比例448）`,
+    `① 外框顶 GRID_ORIGIN_Y：${current.originY.toFixed(0)} → ${expanded.originY.toFixed(0)}(改用蓝框顶，不再从绿线87起算)`,
+    `② 外框高 GRID_BOX_H：${current.innerH.toFixed(0)} → ${expanded.innerH.toFixed(0)}(不再用走廊全高558，改用YouTube比例448)`,
     `③ 垂直留白 vPad：${current.GRID_V_PAD.toFixed(0)} → ${expanded.GRID_V_PAD.toFixed(0)}；首行 row0Y：${current.row0Y.toFixed(0)} → ${expanded.row0Y.toFixed(0)}`,
-    `④ 格子边长 cell 不变：${current.CELL_W.toFixed(1)}px（仍由12列宽决定）；黄格整体上移并铺满蓝框`,
+    `④ 格子边长 cell 不变：${current.CELL_W.toFixed(1)}px(仍由12列宽决定)；黄格整体上移并铺满蓝框`,
     '红虚格=改前(current)  黄实格=改后(按蓝框扩展)  蓝框=目标外框',
   ];
   const rowH = 20;
@@ -438,7 +438,7 @@ async function renderSideBySide(current, expanded) {
 
   const legend = Buffer.from(`<svg width="${panelW * 2}" height="56" xmlns="http://www.w3.org/2000/svg">
   <rect width="${panelW * 2}" height="56" fill="rgba(8,12,18,0.92)"/>
-  <text x="${panelW / 2}" y="22" text-anchor="middle" fill="#f87171" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">左：改前 current（走廊全高+居中）</text>
+  <text x="${panelW / 2}" y="22" text-anchor="middle" fill="#f87171" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">左：改前 current(走廊全高+居中)</text>
   <text x="${panelW + panelW / 2}" y="22" text-anchor="middle" fill="#fbbf24" font-size="14" font-weight="700" font-family="Segoe UI, Microsoft YaHei, sans-serif">右：按蓝框扩展后</text>
   <text x="${panelW / 2}" y="44" text-anchor="middle" fill="#ccc" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">row0Y=${current.row0Y.toFixed(0)} vPad=${current.GRID_V_PAD.toFixed(0)}</text>
   <text x="${panelW + panelW / 2}" y="44" text-anchor="middle" fill="#ccc" font-size="11" font-family="Segoe UI, Microsoft YaHei, sans-serif">row0Y=${expanded.row0Y.toFixed(0)} vPad=${expanded.GRID_V_PAD.toFixed(0)}</text>
@@ -599,9 +599,9 @@ async function main() {
   }, null, 2));
 
   console.log('\n输出图片:');
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current.png')}  （改前原图，已重生成）`);
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current-expanded.png')}  （蓝框+红改前+黄改后+改法说明）`);
-  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current-vs-expanded.png')}  （左右对比）`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current.png')}  (改前原图，已重生成)`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current-expanded.png')}  (蓝框+红改前+黄改后+改法说明)`);
+  console.log(`  ${path.join(OUT_DIR, 'grid-layout-current-vs-expanded.png')}  (左右对比)`);
   console.log(`  ${path.join(OUT_DIR, 'grid-layout-youtube-bbox.png')}`);
   console.log(`  ${path.join(OUT_DIR, 'grid-layout-full-width.png')}`);
   console.log(`  ${path.join(OUT_DIR, 'grid-layout-on-ref.png')}`);

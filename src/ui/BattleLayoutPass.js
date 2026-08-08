@@ -86,8 +86,8 @@ export function installBattleLayoutPass() {
     const scale = Math.max(0.35, Math.min(availableWidth / GAME_W, availableHeight / GAME_H));
     game.style.setProperty('--battle-scale', String(scale));
 
-    // 战场画布 1:1（消除拉伸变形）：canvas 属性 = battlefield-wrap 显示尺寸，
-    // 渲染器按 fieldScale 等比放大战场网格（GRID_BODY 区域），网格 overlay 同 scale 同偏移 → 格子像素对齐、正方形、不压缩
+    // 战场画布 1:1(消除拉伸变形)：canvas 属性 = battlefield-wrap 显示尺寸，
+    // 渲染器按 fieldScale 等比放大战场网格(GRID_BODY 区域)，网格 overlay 同 scale 同偏移 → 格子像素对齐、正方形、不压缩
     const stage = root?.querySelector?.('.battlefield-wrap');
     const canvas = root?.querySelector?.('#battle-canvas');
     const overlay = root?.querySelector?.('#place-grid-overlay');
@@ -96,7 +96,7 @@ export function installBattleLayoutPass() {
       const stageH = Math.max(1, stage.clientHeight);
       canvas.width = stageW;
       canvas.height = stageH;
-      // 战场宽度优先铺满（全屏场地），高度不足时退回 contain，垂直居中
+      // 战场宽度优先铺满(全屏场地)，高度不足时退回 contain，垂直居中
       let fs = stageW / GRID_BODY_W;
       if (GRID_BODY_H * fs > stageH) fs = stageH / GRID_BODY_H;
       fs = Math.max(0.1, fs);

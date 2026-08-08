@@ -22,17 +22,18 @@ import {
 import { SpriteAtlas, calcFootAnchor } from '../core/SpriteAtlas.js';
 import { isEffectivelyFlying, unitAnimPlayer } from './UnitAnimPlayer.js';
 import { skillAnimPlayer } from './SkillAnimPlayer.js';
+import { guardBattleRuntime } from './BattleRuntimeDiagnostics.js';
 import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
 
-// 技能动画位置（skillPosition.xml）：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
+// 技能动画位置(skillPosition.xml)：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
 const SKILL_FX_POS = new Map();
 for (const row of skillPosData) {
   if (row.position != null) SKILL_FX_POS.set(Number(row.cardId), Number(row.position));
 }
 
-// 伤害/治疗数字精灵（battle.atf：number_r_* 红=扣血，number_g_* 绿=回血）
+// 伤害/治疗数字精灵(battle.atf：number_r_* 红=扣血，number_g_* 绿=回血)
 const BATTLE_NUM_RECTS = new Map();
 for (const s of battleAtlasData.sprites ?? []) {
   if (/^number_[rg]_/.test(s.name)) BATTLE_NUM_RECTS.set(s.name, s);
@@ -101,7 +102,7 @@ function getUnitDrawScale(lane, res) {
   if (n === 57) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE_57;
   else if (LARGE_UNIT_RES.has(n)) base = UNIT_DRAW_SCALE * LARGE_UNIT_DRAW_SCALE;
   else base = UNIT_DRAW_SCALE * (RES_DRAW_SCALE[n] ?? 1);
-  // 第一行（顶部）：缩小画幅避免高单位（火龙等）头顶被画布裁掉
+  // 第一行(顶部)：缩小画幅避免高单位(火龙等)头顶被画布裁掉
   if (lane === 0) base *= 0.82;
   return base;
 }
@@ -111,7 +112,7 @@ function getUnitRenderCol(unit) {
   return unit.col;
 }
 
-/** 单色径向渐变椭圆（静态 qualityLightCircle，不叠星芒/溅射） */
+/** 单色径向渐变椭圆(静态 qualityLightCircle，不叠星芒/溅射) */
 function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
   const cq = normalizeCraftQuality(craftQuality);
   const color = getHaloColor(cq);
@@ -143,7 +144,7 @@ function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
   ctx.restore();
 }
 
-/** bump 骨骼单层椭圆（部署特效专用，平滑扩散非溅射） */
+/** bump 骨骼单层椭圆(部署特效专用，平滑扩散非溅射) */
 function drawBumpEllipse(ctx, cx, footY, rx, ry, color, alpha) {
   if (alpha <= 0.01) return;
   const { r, g, b } = parseHexColor(color);
@@ -160,7 +161,7 @@ function drawBumpEllipse(ctx, cx, footY, rx, ry, color, alpha) {
   ctx.restore();
 }
 
-/** 原版 bump 骨骼：双椭圆放大淡出 + 细环与中心闪白（召唤淡入同步） */
+/** 原版 bump 骨骼：双椭圆放大淡出 + 细环与中心闪白(召唤淡入同步) */
 function drawBumpDeployVfx(ctx, fx) {
   const progress = 1 - fx.life / fx.maxLife;
   const cx = cellCenterX(fx.col);
@@ -216,7 +217,7 @@ export class BattleRenderer {
     this.hoverCol = -1;
   }
 
-  /** 加载战斗图集（伤害数字精灵等） */
+  /** 加载战斗图集(伤害数字精灵等) */
   requestBattleAtlas() {
     if (this.battleAtlasImage) return Promise.resolve(this.battleAtlasImage);
     if (this.battleAtlasLoading) return this.battleAtlasLoading;
@@ -236,7 +237,7 @@ export class BattleRenderer {
     return this.battleAtlasLoading;
   }
 
-  /** 加载弹道动画包（Bullet{res}：yidong 飞行 + baoza 爆炸） */
+  /** 加载弹道动画包(Bullet{res}：yidong 飞行 + baoza 爆炸) */
   requestBulletAnim(res) {
     const key = String(res);
     if (this.bulletAnims.has(key)) return Promise.resolve(this.bulletAnims.get(key));
@@ -262,13 +263,13 @@ export class BattleRenderer {
     return pending;
   }
 
-  /** 绘制弹道动画包的一帧（yidong/baoza），未加载时发起请求并返回 false */
+  /** 绘制弹道动画包的一帧(yidong/baoza)，未加载时发起请求并返回 false */
   drawBulletAnimFrame(ctx, pack, animKey, cx, cy, size, elapsed, flipX = false, alpha = 1, loop = true, slowFactor = 0.55) {
     const anim = pack?.meta?.animations?.[animKey];
     if (!anim || !anim.frames?.length) return false;
     const rate = anim.frameRate || 12;
     const dur = Math.max(0.001, Number(anim.duration) || anim.frames.length / rate);
-    // 弹道动画放慢（原版帧率高，直接播太快）；默认 ~55%
+    // 弹道动画放慢(原版帧率高，直接播太快)；默认 ~55%
     const raw = Math.max(0, elapsed * slowFactor);
     const t = loop ? (raw % dur) : Math.min(dur - 0.001, raw);
     const fi = Math.min(anim.frames.length - 1, Math.max(0, Math.floor(t * rate)));
@@ -280,7 +281,7 @@ export class BattleRenderer {
     const dx = cx - ((b.left + b.right + 1) / 2) * scale;
     const dy = cy - ((b.top + b.bottom + 1) / 2) * scale;
     ctx.save();
-    // 对于命中特效（baoza）关闭图像平滑以减少放大后的模糊感
+    // 对于命中特效(baoza)关闭图像平滑以减少放大后的模糊感
     try { ctx.imageSmoothingEnabled = (animKey === 'baoza') ? false : true; } catch (e) {}
     ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     if (flipX) {
@@ -294,7 +295,7 @@ export class BattleRenderer {
     return true;
   }
 
-  /** 加载全局状态特效包（vertigo 眩晕云 / freeze 冰冻 / bump 碰撞） */
+  /** 加载全局状态特效包(vertigo 眩晕云 / freeze 冰冻 / bump 碰撞) */
   requestGlobalFx(name) {
     if (this.fxPacks.has(name)) return Promise.resolve(this.fxPacks.get(name));
     if (this.fxLoading.has(name)) return this.fxLoading.get(name);
@@ -389,10 +390,10 @@ export class BattleRenderer {
     await Promise.all([
       this.requestEffectAtlas(),
       skillAnimPlayer.preload((engine.skillLoadout ?? []).filter(Boolean)),
-      // 状态特效包（冰冻/眩晕/碰撞/品质光环）：预加载，避免首次出现时才请求，
-      // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了（用户看到"特效没显示"）。
+      // 状态特效包(冰冻/眩晕/碰撞/品质光环)：预加载，避免首次出现时才请求，
+      // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了(用户看到"特效没显示")。
       ...['freeze', 'vertigo', 'bump', 'qualityLightCircle'].map((name) => this.requestGlobalFx(name)),
-      // 弹道动画包（Bullet{res} yidong/baoza）：预加载，避免首次发射子弹时无特效
+      // 弹道动画包(Bullet{res} yidong/baoza)：预加载，避免首次发射子弹时无特效
       ...[...resSet].map((res) => this.requestBulletAnim(String(res))),
     ]);
     if (!this.bulletCache.has('default')) {
@@ -423,8 +424,8 @@ export class BattleRenderer {
   }
 
   resize() {
-    // FIELD 尺寸与 place-grid-overlay 网格坐标一致（BattleConfig px 直映），保证卡牌与格子对齐。
-    // 打到基地（col 12+）的子弹/特效由绘制侧 clamp 到画布内（见 cellCenterX 调用处），不再被拦断。
+    // FIELD 尺寸与 place-grid-overlay 网格坐标一致(BattleConfig px 直映)，保证卡牌与格子对齐。
+    // 打到基地(col 12+)的子弹/特效由绘制侧 clamp 到画布内(见 cellCenterX 调用处)，不再被拦断。
     this.canvas.width = FIELD_W;
     this.canvas.height = FIELD_H;
   }
@@ -479,7 +480,7 @@ export class BattleRenderer {
       + backColPortraitShiftX(unit, portraitW);
     const portraitX = cx - portraitW / 2 + colShift;
     const res = resNum(unit);
-    // 脚底贴格底（原 -12 使单位偏上；AS 单位脚底在格子底部）
+    // 脚底贴格底(原 -12 使单位偏上；AS 单位脚底在格子底部)
     const laneFootY = cellBottom;
     const footY = laneFootY;
     let portraitY;
@@ -521,7 +522,7 @@ export class BattleRenderer {
   drawUnitHalo(ctx, unit, layout) {
     if (layout.isDying) return;
     drawCraftQualityHalo(ctx, layout.cx, layout.footY, layout.circleSize, unit.craftQuality);
-    // 原版品质光环（qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现）
+    // 原版品质光环(qualityLightCircle 8帧闪烁，增强手绘椭圆为光束表现)
     const now = performance.now() / 1000;
     this.drawGlobalFxPack(
       ctx, 'qualityLightCircle',
@@ -570,7 +571,7 @@ export class BattleRenderer {
     if (engine) this.drawStatusEffects(ctx, unit, engine, layout);
   }
 
-  /** 状态特效：冰冻/减速/眩晕/中毒（问题5 + 问题7 视觉侧） */
+  /** 状态特效：冰冻/减速/眩晕/中毒(问题5 + 问题7 视觉侧) */
   drawStatusEffects(ctx, unit, engine, layout) {
     const { cellTop, cx, footY, circleSize } = layout;
     const now = engine.time;
@@ -579,7 +580,7 @@ export class BattleRenderer {
     const slowed = unit.slowedUntil && now < unit.slowedUntil;
     const poisoned = Array.isArray(unit.dots) && unit.dots.some((d) => d.until > now);
 
-    // 深蓝蒙版：跟随角色 alpha 轮廓（离屏渲染单位当前帧 + source-in 填充深蓝），
+    // 深蓝蒙版：跟随角色 alpha 轮廓(离屏渲染单位当前帧 + source-in 填充深蓝)，
     // 让卡牌看起来真的陷入冰冻/减速，而不是整格方框或矩形
     const drawStatusMask = (alpha) => {
       const { portraitX, portraitY, portraitW, portraitH, flipX } = layout;
@@ -596,9 +597,9 @@ export class BattleRenderer {
       }
       const octx = off.getContext('2d');
       octx.clearRect(0, 0, pw, ph);
-      // 同帧渲染单位当前动画（不推进时钟），x=0,y=0 画到离屏。
-      // 注意：不能传 footY（主画布坐标，几百像素），离屏仅 portrait 大小，
-      // 传了会把单位画到画布外导致蒙版全空（减速/冰冻蓝色不显示的根因）。
+      // 同帧渲染单位当前动画(不推进时钟)，x=0,y=0 画到离屏。
+      // 注意：不能传 footY(主画布坐标，几百像素)，离屏仅 portrait 大小，
+      // 传了会把单位画到画布外导致蒙版全空(减速/冰冻蓝色不显示的根因)。
       unitAnimPlayer.draw(octx, unit, engine, 0, 0, pw, ph, {
         flipX,
         advanceClock: false,
@@ -615,7 +616,7 @@ export class BattleRenderer {
 
     if (frozen) {
       drawStatusMask(0.5);
-      // 冰冻：freeze 冰晶覆盖在身体上（原版骨骼）
+      // 冰冻：freeze 冰晶覆盖在身体上(原版骨骼)
       if (!this.drawGlobalFxPack(ctx, 'freeze', cx, footY - circleSize * 0.5, circleSize * 1.5, now)) {
         ctx.save();
         ctx.globalAlpha = 0.32;
@@ -630,7 +631,7 @@ export class BattleRenderer {
         ctx.fillText('❄', cx, cellTop + 16);
       }
     } else if (slowed) {
-      // 减速：深蓝蒙版（更浅，贴合轮廓）
+      // 减速：深蓝蒙版(更浅，贴合轮廓)
       drawStatusMask(0.3);
       ctx.fillStyle = '#cfe3ee';
       ctx.font = 'bold 13px sans-serif';
@@ -639,7 +640,7 @@ export class BattleRenderer {
     }
 
     if (stunned) {
-      // 眩晕：vertigo 晕云（原版骨骼）
+      // 眩晕：vertigo 晕云(原版骨骼)
       if (!this.drawGlobalFxPack(ctx, 'vertigo', cx, cellTop + 8, circleSize * 1.9, now)) {
         ctx.save();
         ctx.globalAlpha = 0.3;
@@ -670,7 +671,7 @@ export class BattleRenderer {
     }
   }
 
-  /** 绘制全局特效包的一帧（vertigo/freeze/bump），未加载时发起请求并返回 false */
+  /** 绘制全局特效包的一帧(vertigo/freeze/bump)，未加载时发起请求并返回 false */
   drawGlobalFxPack(ctx, name, cx, cy, targetSize, elapsed) {
     const pack = this.fxPacks.get(name);
     if (!pack) {
@@ -703,7 +704,7 @@ export class BattleRenderer {
     return true;
   }
 
-  /** 碰撞特效（bump）：单位撞到阻挡敌人时在接触点爆闪 */
+  /** 碰撞特效(bump)：单位撞到阻挡敌人时在接触点爆闪 */
   drawBumpFx(ctx, engine) {
     for (const fx of engine.bumpFx ?? []) {
       const cx = cellCenterX(fx.col);
@@ -738,10 +739,24 @@ export class BattleRenderer {
     const aerial = sortUnits(alive.filter((u) => isEffectivelyFlying(u)));
 
     const layouts = new Map();
+    const unitContext = (unit) => ({
+      battleTime: engine?.time,
+      tick: engine?.battleTick,
+      uid: unit?.uid,
+      cardId: unit?.cardId,
+      res: unit?.res,
+    });
+    const drawUnitPhase = (phase, unit, operation, fallback = undefined) =>
+      guardBattleRuntime(phase, unitContext(unit), operation, fallback);
     const ensureLayout = (unit) => {
       let layout = layouts.get(unit);
       if (!layout) {
-        layout = this.computeUnitLayout(engine, unit);
+        layout = drawUnitPhase(
+          'renderer.unit-layout',
+          unit,
+          () => this.computeUnitLayout(engine, unit),
+          null,
+        );
         if (layout) layouts.set(unit, layout);
       }
       return layout;
@@ -750,32 +765,42 @@ export class BattleRenderer {
     for (const unit of alive) {
       const layout = ensureLayout(unit);
       if (layout && !isDeferredTopLayerUnit(unit)) {
-        this.drawUnitHalo(ctx, unit, layout);
+        drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
       }
     }
     for (const unit of ground) {
       const layout = layouts.get(unit);
-      if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
+      if (layout) drawUnitPhase('renderer.unit-sprite', unit, () => {
+        this.drawUnitSprite(ctx, engine, unit, layout);
+      });
     }
     this.drawProjectiles(ctx, engine);
     for (const unit of aerial) {
       const layout = layouts.get(unit);
-      if (layout) this.drawUnitSprite(ctx, engine, unit, layout);
+      if (layout) drawUnitPhase('renderer.unit-sprite', unit, () => {
+        this.drawUnitSprite(ctx, engine, unit, layout);
+      });
     }
     for (const unit of alive) {
       const layout = layouts.get(unit);
-      if (layout) this.drawUnitUi(ctx, unit, layout, engine);
+      if (layout) drawUnitPhase('renderer.unit-ui', unit, () => {
+        this.drawUnitUi(ctx, unit, layout, engine);
+      });
     }
     for (const unit of alive) {
       const layout = layouts.get(unit);
-      if (layout) this.drawUnitCardFace(ctx, unit, layout, engine);
+      if (layout) drawUnitPhase('renderer.unit-card-face', unit, () => {
+        this.drawUnitCardFace(ctx, unit, layout, engine);
+      });
     }
     for (const unit of deferredGround) {
       const layout = layouts.get(unit);
       if (!layout) continue;
-      this.drawUnitHalo(ctx, unit, layout);
-      // 仅最终 pass 绘制一次，须推进动画时钟（advanceClock:false 会导致永远停在第 0 帧）
-      this.drawUnitSprite(ctx, engine, unit, layout);
+      drawUnitPhase('renderer.unit-halo', unit, () => this.drawUnitHalo(ctx, unit, layout));
+      // 仅最终 pass 绘制一次，须推进动画时钟(advanceClock:false 会导致永远停在第 0 帧)
+      drawUnitPhase('renderer.unit-sprite', unit, () => {
+        this.drawUnitSprite(ctx, engine, unit, layout);
+      });
     }
     for (const unit of alive) {
       if (layouts.has(unit)) unit._prevRenderX = unit.col;
@@ -784,6 +809,7 @@ export class BattleRenderer {
 
   drawProjectiles(ctx, engine) {
     for (const p of engine.projectiles) {
+      try {
       if (!p.launched) continue; // 未到动画出手帧的子弹不绘制
       const drawX = Math.min(colFracToX(p.x), FIELD_W - 10);
       const drawY = laneFracToY(p.y, p.arcOffset ?? 0);
@@ -838,6 +864,16 @@ export class BattleRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(p.icon ?? '●', drawX, drawY);
+      } catch (cause) {
+        guardBattleRuntime('renderer.projectile', {
+          battleTime: engine?.time,
+          tick: engine?.battleTick,
+          uid: p?.uid,
+          sourceRes: p?.sourceRes,
+        }, () => {
+          throw cause;
+        });
+      }
     }
   }
 
@@ -855,13 +891,13 @@ export class BattleRenderer {
     if (!atlasImg) void this.requestBattleAtlas();
     for (const f of engine.floats) {
       const alpha = Math.min(1, f.life);
-      // 基地伤害/回复也用同一套数字精灵（与卡牌相同字体）；位置 clamp 到画布内
+      // 基地伤害/回复也用同一套数字精灵(与卡牌相同字体)；位置 clamp 到画布内
       const cx = this.isBaseFloat(f.col)
         ? Math.min(fracColToCenterX(f.col), FIELD_W - 22)
         : fracColToCenterX(f.col);
       const cy = cellCenterY(f.lane) + f.y * 20;
 
-      // 伤害/治疗数字精灵：红=扣血（-），绿=回血（+）
+      // 伤害/治疗数字精灵：红=扣血(-)，绿=回血(+)
       if (atlasImg) {
         const isHeal = f.amount > 0;
         const prefix = isHeal ? 'g' : 'r';
@@ -870,7 +906,7 @@ export class BattleRenderer {
         if (digits.length) {
           const digitW = 13 * 0.85;
           const digitH = 18 * 0.85;
-          // 加减号按原生宽高比缩小绘制（不拉伸到数字高度）
+          // 加减号按原生宽高比缩小绘制(不拉伸到数字高度)
           const signScale = 0.85 * 0.7;
           const signW = (signRect ? (signRect.width ?? 11) : 11) * signScale;
           const signH = (signRect ? (signRect.height ?? 8) : 8) * signScale;
@@ -915,25 +951,29 @@ export class BattleRenderer {
     const s = this.fieldScale || 1;
     const ox = this.fieldOffsetX || 0;
     const oy = this.fieldOffsetY || 0;
-    // 战场等比放大（fieldScale 由 fitBattleScale 按 wrap/GRID_BODY contain 计算）：
-    // canvas 属性 = battlefield-wrap 显示尺寸（1:1 无拉伸），2D setTransform 等比放大战场，
-    // 与 place-grid 网格（同 scale 同偏移）像素对齐，动画不压缩、坐标不位移。
+    // 战场等比放大(fieldScale 由 fitBattleScale 按 wrap/GRID_BODY contain 计算)：
+    // canvas 属性 = battlefield-wrap 显示尺寸(1:1 无拉伸)，2D setTransform 等比放大战场，
+    // 与 place-grid 网格(同 scale 同偏移)像素对齐，动画不压缩、坐标不位移。
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, width, height);
     if (s !== 1 || ox !== 0 || oy !== 0) {
       ctx.setTransform(s, 0, 0, s, ox, oy);
     }
 
-    this.ensureSprites(engine);
-    this.drawDeployEffects(ctx, engine);
-    this.drawUnits(ctx, engine);
-    this.drawSkillFx(ctx, engine);
-    this.drawImpactFx(ctx, engine);
-    this.drawBumpFx(ctx, engine);
-    this.drawFloats(ctx, engine);
+    const renderPhase = (phase, operation) => guardBattleRuntime(phase, {
+      battleTime: engine?.time,
+      tick: engine?.battleTick,
+    }, operation);
+    renderPhase('renderer.ensure-sprites', () => this.ensureSprites(engine));
+    renderPhase('renderer.deploy-effects', () => this.drawDeployEffects(ctx, engine));
+    renderPhase('renderer.units', () => this.drawUnits(ctx, engine));
+    renderPhase('renderer.skill-effects', () => this.drawSkillFx(ctx, engine));
+    renderPhase('renderer.impact-effects', () => this.drawImpactFx(ctx, engine));
+    renderPhase('renderer.bump-effects', () => this.drawBumpFx(ctx, engine));
+    renderPhase('renderer.floats', () => this.drawFloats(ctx, engine));
 
-    // DEBUG：动画范围框（window.__debugAnimBounds = true 开启）
-    // 绿框 = FIELD 战场区域；黄框 = canvas 可见区域（单位坐标系）
+    // DEBUG：动画范围框(window.__debugAnimBounds = true 开启)
+    // 绿框 = FIELD 战场区域；黄框 = canvas 可见区域(单位坐标系)
     if (globalThis.__debugAnimBounds) {
       ctx.save();
       ctx.lineWidth = 2 / Math.max(s, 0.0001);
@@ -952,43 +992,95 @@ export class BattleRenderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
-  /** 技能释放动画：按 skillPosition 定位（2 全屏 / 4 格左右 / 1、5、6 单格），全体技能覆盖全场。 */
+  /** 技能释放动画：按 skillPosition 定位(2 全屏 / 4 格左右 / 1、5、6 单格)，全体技能覆盖全场。 */
   drawSkillFx(ctx, engine) {
     for (const fx of engine.skillFx ?? engine.skillEffects ?? []) {
+      try {
       const cx = cellCenterX(fx.col);
       const cy = cellCenterY(fx.lane);
       const remain = 1 - fx.t / fx.duration;
-      // 淡出窗口只占最后 15%（remain*4 会在 25% 处就开始淡出，
-      // 导致陨石雨第二遍（duration 2.36s ≈ 两遍动画）播到一半就变淡）
+      // 淡出窗口只占最后 15%(remain*4 会在 25% 处就开始淡出，
+      // 导致陨石雨第二遍(duration 2.36s ≈ 两遍动画)播到一半就变淡)
       const alpha = fx.t < 0.05 ? fx.t / 0.05 : Math.min(1, remain / 0.15);
       const fullScreen = fx.fullScreen
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
-        skillAnimPlayer.drawCover(
+        const drawn = skillAnimPlayer.drawCover(
           ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
           alpha * 0.92, fx.loop === true,
         );
+        // 技能动画资源缺失(fetch 404)时：canvas 旋转法阵 fallback（画在蘑菇位置，完整显示不截断）
+        if (!drawn) {
+          try {
+            const R = CELL_W * (fx.kind === 'mushroom_bubble' ? 1.6 : 2.2);
+            // 法阵中心 clamp 到画布内：蘑菇在左半场(col 0-4)时若画在格中心，
+            // 法阵左半会超出画布被裁成"残缺"。clamp 保证整个法阵完整显示。
+            const rawCx = Number.isFinite(fx.col) ? cellCenterX(fx.col) : FIELD_W / 2;
+            const rawCy = Number.isFinite(fx.lane) ? cellCenterY(fx.lane) : FIELD_H / 2;
+            const cx = Math.max(R * 1.05, Math.min(FIELD_W - R * 1.05, rawCx));
+            const cy = Math.max(R * 1.05, Math.min(FIELD_H - R * 1.05, rawCy));
+            const rot = fx.t * 2.4;
+            const grow = Math.min(1, fx.t / 0.3);
+            const total = Math.max(0.8, Number(fx.duration) || 1.5);
+            const fade = Math.max(0, 1 - fx.t / total);
+            const color = fx.kind === 'mushroom_bubble' ? '#8ef0a8' : '#c9a35f';
+            const { r, g, b } = parseHexColor(color);
+            const a = Math.max(0, Math.min(1, alpha)) * (0.3 + fade * 0.7) * Math.min(1, fx.t / 0.12);
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = `rgba(${r},${g},${b},0.95)`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R * grow, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = `rgba(${r},${g},${b},0.7)`;
+            ctx.beginPath();
+            ctx.arc(cx, cy, R * 0.62 * grow, rot, rot + Math.PI * 2);
+            ctx.stroke();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = `rgba(${r},${g},${b},0.5)`;
+            ctx.beginPath();
+            for (let i = 0; i < 4; i++) {
+              const ang = rot + i * Math.PI / 2;
+              ctx.moveTo(cx, cy);
+              ctx.lineTo(cx + Math.cos(ang) * R * grow, cy + Math.sin(ang) * R * grow);
+            }
+            ctx.stroke();
+            ctx.restore();
+          } catch (e) { /* fallback 绘制失败忽略 */ }
+        }
         continue;
       }
       const size = CELL_W * Math.max(1.35, 1.35 + fx.radius * 1.35);
-      // pos=4（格左右）：目标格左右两侧各播一份（如冰刺突袭）
+      // pos=4(格左右)：目标格左右两侧各播一份(如冰刺突袭)
       if (SKILL_FX_POS.get(Number(fx.skillId)) === 4) {
         skillAnimPlayer.draw(ctx, fx.skillId, cx - CELL_W * 0.85, cy, size * 0.9, fx.t, alpha, fx.loop === true);
         skillAnimPlayer.draw(ctx, fx.skillId, cx + CELL_W * 0.85, cy, size * 0.9, fx.t, alpha, fx.loop === true);
         continue;
       }
       skillAnimPlayer.draw(ctx, fx.skillId, cx, cy, size, fx.t, alpha, fx.loop === true);
+      } catch (cause) {
+        guardBattleRuntime('renderer.skill-effect', {
+          battleTime: engine?.time,
+          tick: engine?.battleTick,
+          skillId: fx?.skillId,
+          kind: fx?.kind,
+        }, () => {
+          throw cause;
+        });
+      }
     }
   }
 
-  /** 命中特效：原版 Bullet baoza 弹道爆炸（慢放 0.55x，0.45s 寿命） */
+  /** 命中特效：原版 Bullet baoza 弹道爆炸(慢放 0.55x，0.45s 寿命) */
   drawImpactFx(ctx, engine) {
     for (const fx of engine.impactFx) {
       // col 12+ 基地命中点超出 FIELD 画布右缘：clamp 到画布内避免被裁拦断
       const cx = Math.min(cellCenterX(fx.col), FIELD_W - 24);
       const cy = cellCenterY(fx.lane);
-      // 弹道爆炸：优先用原版 Bullet baoza 序列帧（按动画实际时长推进，播完淡出不冻结/不截断）
+      // 弹道爆炸：优先用原版 Bullet baoza 序列帧(按动画实际时长推进，播完淡出不冻结/不截断)
       if (fx.res != null) {
         const pack = this.bulletAnims.get(String(fx.res));
         if (pack?.meta?.animations?.baoza) {
@@ -1007,7 +1099,7 @@ export class BattleRenderer {
             [17, { alpha: 0.72 }],
             // 极·寒冰椰子：碎裂贴图更重 → 更透明
             [54, { alpha: 0.5 }],
-            // 仙人掌：碎裂看着过糊且过长，缩小并加快（更快播放）
+            // 仙人掌：碎裂看着过糊且过长，缩小并加快(更快播放)
             [4, { scale: 0.75, slow: 1.3, alpha: 0.9 }],
             [25, { scale: 0.75, slow: 1.3, alpha: 0.9 }],
             // 花生射手：略微减弱 alpha 以降低模糊感
@@ -1034,7 +1126,27 @@ export class BattleRenderer {
         }
         void this.requestBulletAnim(fx.res);
       }
-      // 无弹道爆炸包（如近战命中）：原版 ball-flicker 球体闪烁（dao effect.xml），画在卡中间
+      // 弹道爆炸包未就绪(加载中/失败)：画品质色冲击环，保证命中特效始终可见
+      if (fx.res != null && !this.bulletAnims.get(String(fx.res))?.meta?.animations?.baoza) {
+        const color = getHaloColor(fx.craftQuality ?? 2);
+        const { r, g, b } = parseHexColor(color);
+        const expand = Math.min(1, (fx.t / 0.5));
+        const radius = CELL_W * 0.22 + expand * CELL_W * 0.4;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 0.9 - fx.t * 0.8);
+        ctx.strokeStyle = `rgba(${r},${g},${b},1)`;
+        ctx.lineWidth = Math.max(2, CELL_W * 0.07 * (1 - expand * 0.5));
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(${r},${g},${b},${Math.max(0, 0.3 - fx.t * 0.4)})`;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
+      // 无弹道爆炸包(如近战命中)：原版 ball-flicker 球体闪烁(dao effect.xml)，画在卡中间
       if (!this.effectAtlasImage || !IMPACT_FRAMES.length) {
         void this.requestEffectAtlas();
         continue;

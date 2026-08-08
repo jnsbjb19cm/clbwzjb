@@ -1,5 +1,5 @@
 /**
- * DragonBones 2.3 仿射矩阵（与官方 ObjectDataParser._parseTransform 一致）
+ * DragonBones 2.3 仿射矩阵(与官方 ObjectDataParser._parseTransform 一致)
  * skY -> rotation, skX - skY -> skew
  */
 const DEG = Math.PI / 180;

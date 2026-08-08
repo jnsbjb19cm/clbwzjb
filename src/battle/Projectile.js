@@ -44,13 +44,18 @@ export class Projectile {
 
   update(dt) {
     if (this.done) return;
+    let travelDt = dt;
     if (this.delay > 0) {
-      this.delay = Math.max(0, this.delay - dt);
-      if (this.delay > 0) return;
+      if (travelDt <= this.delay) {
+        this.delay -= travelDt;
+        return;
+      }
+      travelDt -= this.delay;
+      this.delay = 0;
       this.launched = true;
     }
     const distance = Math.max(0.001, Math.hypot(this.hitCol - this.startCol, this.hitLane - this.lane));
-    this.progress = Math.min(1, this.progress + (dt * PROJECTILE_SPEED) / distance);
+    this.progress = Math.min(1, this.progress + (travelDt * PROJECTILE_SPEED) / distance);
     this.x = this.startCol + (this.hitCol - this.startCol) * this.progress;
     if (this.hitLane !== this.lane) {
       const align = 0.12;
@@ -61,7 +66,7 @@ export class Projectile {
       this.y = this.lane;
     }
     if (this.trajectory === 'parabola') {
-      const arcH = Math.min(1.2, 0.35 + Math.abs(this.hitCol - this.startCol) * 0.08);
+      const arcH = Math.min(2.4, 0.9 + Math.abs(this.hitCol - this.startCol) * 0.14);
       this.arcOffset = Math.sin(this.progress * Math.PI) * arcH;
     } else {
       this.arcOffset = 0;

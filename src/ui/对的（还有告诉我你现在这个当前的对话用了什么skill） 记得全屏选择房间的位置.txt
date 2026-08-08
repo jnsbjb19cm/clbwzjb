@@ -1,0 +1,47 @@
+对的(还有告诉我你现在这个当前的对话用了什么skill) 记得全屏选择房间的位置)游戏大厅——》进入选择房间的大厅-》选择房间进入——》进入房间(这个房间可以是PVP房间，也可以是挑战BOSS的房间)
+野外冒险的世界地图-》冒险大陆的房间(均为单人挑战)，打开房间，但是战斗大厅不显示该房间；而悲伤密林的选关，——》创建房间，选择房间的大厅会显示
+对于房间(不是你的简化版的那个)背景音乐要改为房间的音乐，
+
+
+
+
+问题1：战斗系统不流畅；子弹和动画感觉像在慢放，而且感觉帧率低
+问题2，点按技能无法触发技能；
+问题3；特效丢失，(给我查所有的；)
+问题4；卡牌的放置逻辑依旧一塌糊涂
+给一个修改清单和计划(对于格子的显示，只有选中卡牌才显示格子/技能要选区才有格子)此外格子和鼠标还有卡牌位置不匹配，另外，还有卡牌攻击/回血等的卡牌特效也没有，
+
+问题1：把浏览器放缩一半，然后全屏，会导致如图，右侧敌方不显示/左侧我方不显示；
+问题2，动画不流畅，过于卡顿，
+问题3，攻速过快导致了动画播放问题，(也可能是动画播放本身就有问题，因为卡卡的)
+问题4，蘑菇仙人火龙的特效不完整，(动画播放面积过小，不是让你扩大/放大这个卡牌哈)
+问题5，敌方的单位不能影响我方格子
+(规则永远是：1我方可移动单位可以召唤在我方靠近基地前三列的所有位置；
+2我方不可移动的卡牌可以放置在我方所有未有不可移动的卡牌的位置；
+3敌方所有卡牌均不影响我方所有单位的放置；
+建议1：不同地图的不同柱子不一样(背景、和其他的都不一样)；痴情的多特背景固定为"battle\resources\background\grassbg.jpg"，愤怒的格拉沃的地图背景固定为"battle\resources\xinsucai\backrock.png"
+而左右柱子为"battle\resources\xinsucai\leftrock.png"和"battle\resources\xinsucai\leftrock.png"；
+问题：蒲公英医生攻击现在错误地是1，应为0，且蒲公英精灵/医生加血和非蒲公英精灵/医生产生加血的声音也错误地消失了
+问题：西瓜太郎攻击不生效(也就是没伤害，一点都没有)(大概几乎所有近战都错误地没有伤害)
+问题：投掷物弹道急需优化)
+问题：在战斗准备房间，点击返回，会导致查找房间的大厅音效错误的是主大厅的音乐；
+问题：在战斗准备房间，点击背包；会导致跳转到主大厅；
+问题：在战斗准备房间，点击打任务，会导致跳转到主大厅；
+问题：在战斗准备房间，点击设置无反应；
+问题：点击野外冒险——>冒险大陆——>点击任意关卡，会跳转到查找房间大厅，而不是创建野外冒险房间进入游戏；
+问题：点击拍卖行/公会/名人堂/一片黑(这个是功能未作，等之后要做)
+问题：商城的道具
+洗练石·品质', 洗练石·属性；逆天觉醒符 ;技能书·攻击;技能书·防御;'技能书·辅助';技能遗忘卷轴;背包扩容符；经验转移符、星辰命名笔、觉醒石等这些道具
+desc:'右键选卡→随机品质',    price:25000, icon:'🔮', effect:{type:'inventory',realId:80,count:1} },
+  { cat:'功能', name:'洗练石·属性',  desc:'右键选卡→随机属性',    price:18000, icon:'🎲', effect:{type:'inventory',realId:81,count:1} },
+  { cat:'功能', name:'品质升阶石',   desc:'右键选卡→品质+1',      price:50000, icon:'⬆️', effect:{type:'inventory',realId:82,count:1} },
+  { cat:'功能', name:'逆天觉醒符',   desc:'右键选卡→传说→逆天',   price:150000,icon:'🔥', effect:{type:'inventory',realId:83,count:1} },
+  { cat:'功能', name:'技能书·攻击',  desc:'右键选卡→习得攻击技',   price:12000, icon:'⚔️', effect:{type:'inventory',realId:84,count:1} },
+  { cat:'功能', name:'技能书·防御',  desc:'右键选卡→习得防御技',   price:12000, icon:'🛡️', effect:{type:'inventory',realId:85,count:1} },
+  { cat:'功能', name:'技能书·辅助',  desc:'右键选卡→习得辅助技',   price:12000, icon:'💊', effect:{type:'inventory',realId:86,count:1} },
+  { cat:'功能', name:'技能遗忘卷轴',  desc:'右键选卡→移除技能',     price:8000,  icon:'📜', effect:{type:'inventory',realId:87,count:1} },
+  { cat:'功能', name:'卡牌重置石',   desc:'右键选卡→重置Lv.1',    price:30000, icon:'🔄', effect:{type:'inventory',realId:88,count:1} },
+  { cat:'功能', name:'',   desc:'右键选卡→转移经验',     price:15000, icon:'↗️', effect:{type:'inventory',realId:89,count:1} },
+  { cat:'功能', name:'',   desc:'右键选卡→自由命名',     price:5000,  icon:'✏️', effect:{type:'inventory',realId:90,count:1} },
+  { cat:'功能', name:'',   desc:'右键选卡→解锁羁绊',     price:35000, icon:'💫', effect:{type:'inventory',realId:91,count:1} },
+  { cat:'功能', name:'背包扩容符',   desc:'右键使用→+10背包格',   price:20000, icon:'📦', effect:{type:'inventory',realId:92,count:1} },

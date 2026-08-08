@@ -1,15 +1,15 @@
 /**
- * 卡牌特殊功能回归验证（node 直跑，stub 浏览器环境）。
+ * 卡牌特殊功能回归验证(node 直跑，stub 浏览器环境)。
  *
  * 覆盖本次实现的全部特殊功能：
- *  - 攻击形状（近战/远程溅射）
- *  - 命中特性（吸血/回血/毒/晕/定身/冰冻/减速/灼烧/克制/加资源/秒杀/白光斩/反射/火图腾灼烧）
- *  - 目标选择（优先空中 / 打最远 / 黑暗精灵雷电穿透）
- *  - 接触效果（吞噬/吸走/魅惑/冰冻）
- *  - 死亡效果（分身/爆炸/眩晕/复活）与召唤
- *  - 光环（攻击/移速/攻速/生命上限/回血）
+ *  - 攻击形状(近战/远程溅射)
+ *  - 命中特性(吸血/回血/毒/晕/定身/冰冻/减速/灼烧/克制/加资源/秒杀/白光斩/反射/火图腾灼烧)
+ *  - 目标选择(优先空中 / 打最远 / 黑暗精灵雷电穿透)
+ *  - 接触效果(吞噬/吸走/魅惑/冰冻)
+ *  - 死亡效果(分身/爆炸/眩晕/复活)与召唤
+ *  - 光环(攻击/移速/攻速/生命上限/回血)
  *  - 钻地移动
- *  - 自爆白名单（40/61/65 自爆；38/88 不再误爆）
+ *  - 自爆白名单(40/61/65 自爆；38/88 不再误爆)
  *
  * 运行：node scripts/verify-card-specials.mjs
  */
@@ -60,7 +60,7 @@ const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleU
 const { unitAnimPlayer } = await import(pathToFileURL(join(ROOT, 'src/battle/UnitAnimPlayer.js')));
 const { installBattleAttackTimingFix } = await import(pathToFileURL(join(ROOT, 'src/ui/BattleAttackTimingFix.js')));
 installBattleAttackTimingFix();
-await unitAnimPlayer.preload(['23']); // 飞鞋怪动画（首击眩晕）
+await unitAnimPlayer.preload(['23']); // 飞鞋怪动画(首击眩晕)
 
 const cards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
@@ -97,7 +97,7 @@ function fight(attackerCardId, enemies, { atk = 10, atkCol = 3, lane = 2, ticks 
 function alive(u) { return u ? u.alive : false; }
 function hp(u) { return u ? u.hp : NaN; }
 
-/* ── 1. 飞鞋怪接触眩晕（仅首次碰到目标，2.5s，先手） ── */
+/* ── 1. 飞鞋怪接触眩晕(仅首次碰到目标，2.5s，先手) ── */
 {
   const eng = mkEngine();
   const fei = new BattleUnit({ card: db.getById(23), lane: 2, col: 2, team: 'player' });
@@ -135,7 +135,7 @@ function hp(u) { return u ? u.hp : NaN; }
   assert.equal(hp(targets[1]), 38, '花生神射手 1x3 溅射');
 }
 {
-  // 蘑菇仙人：直接对敌方全屏单位造成伤害（无弹道）
+  // 蘑菇仙人：直接对敌方全屏单位造成伤害(无弹道)
   const eng = mkEngine();
   const m = new BattleUnit({ card: db.getById(58), lane: 2, col: 2, team: 'player' });
   m.atk = 10;
@@ -147,8 +147,8 @@ function hp(u) { return u ? u.hp : NaN; }
   eng.tryAttack(m);
   for (let i = 0; i < 3; i++) eng.tick(0.1);
   assert.equal(eng.projectiles.length, 0, '蘑菇仙人 无弹道');
-  assert.equal(hp(eng.units.find((u) => u.uid === a.uid)), 38, '蘑菇仙人 全屏伤害（主路）');
-  assert.equal(hp(eng.units.find((u) => u.uid === b.uid)), 38, '蘑菇仙人 全屏伤害（任意路）');
+  assert.equal(hp(eng.units.find((u) => u.uid === a.uid)), 38, '蘑菇仙人 全屏伤害(主路)');
+  assert.equal(hp(eng.units.find((u) => u.uid === b.uid)), 38, '蘑菇仙人 全屏伤害(任意路)');
 }
 
 /* ── 4. 近战命中特性 ── */
@@ -177,7 +177,7 @@ function hp(u) { return u ? u.hp : NaN; }
   assert.equal(tree.hp, 52, '战争古树 命中回血');
 }
 
-/* ── 5. 命中特性（远程/统一） ── */
+/* ── 5. 命中特性(远程/统一) ── */
 {
   const eng = mkEngine();
   const lt = new BattleUnit({ card: db.getById(76), lane: 2, col: 3, team: 'player' });
@@ -191,7 +191,7 @@ function hp(u) { return u ? u.hp : NaN; }
   lt.atkTimer = 0; eng.tryAttack(lt);
   for (let i = 0; i < 12; i++) eng.tick(0.1);
   Math.random = oldRandom;
-  assert.equal(hp(eng.units.find((u) => u.uid === x.uid)), 28, '帶刀中尉 白光斩（主目标双倍）');
+  assert.equal(hp(eng.units.find((u) => u.uid === x.uid)), 28, '帶刀中尉 白光斩(主目标双倍)');
   assert.equal(hp(eng.units.find((u) => u.uid === y.uid)), 38, '帶刀中尉 白光斩命中前方远处');
 }
 {
@@ -310,12 +310,12 @@ function hp(u) { return u ? u.hp : NaN; }
   eng.units.push(near, far);
   dj.atkTimer = 0; eng.tryAttack(dj);
   for (let i = 0; i < 3; i++) eng.tick(0.1);
-  assert.equal(eng.projectiles.length, 0, '黑暗精灵 无弹道（直接作用）');
+  assert.equal(eng.projectiles.length, 0, '黑暗精灵 无弹道(直接作用)');
   assert.equal(hp(eng.units.find((u) => u.uid === far.uid)), 38, '黑暗精灵 直接作用于同行最远');
   assert.equal(hp(eng.units.find((u) => u.uid === near.uid)), 48, '黑暗精灵 不伤近处');
 }
 
-/* ── 6b. 地穴刀手 纵向1x3（上/下攻击） ── */
+/* ── 6b. 地穴刀手 纵向1x3(上/下攻击) ── */
 {
   const eng = mkEngine();
   const blade = new BattleUnit({ card: db.getById(64), lane: 2, col: 3, team: 'player' });

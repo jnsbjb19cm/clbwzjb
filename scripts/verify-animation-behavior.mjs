@@ -143,6 +143,42 @@ const bubbleStart = player.resolveAnimationFrameDelay(mushroom, 'attacking', 20)
 const staffStrike = player.resolveAnimationFrameDelay(mushroom, 'attacking', 34);
 assert.ok(bubbleStart < staffStrike, '蘑菇泡泡必须在敲杖前出现');
 assert.ok(staffStrike < mushroomDuration, '敲杖后必须继续播放完整收杖动作');
+
+for (const res of [56, 58]) {
+  const meta = JSON.parse(fs.readFileSync(`assets/sprites/unit_anim/${res}.json`, 'utf8'));
+  player.ready.set(String(res), { meta, sheet: {} });
+  const calls = [];
+  const ctx = {
+    globalAlpha: 1,
+    save() {},
+    restore() {},
+    translate() {},
+    scale() {},
+    drawImage(...args) { calls.push(args); },
+  };
+  const unit = {
+    uid: 7000 + res,
+    res,
+    alive: true,
+    hp: 100,
+    maxHp: 100,
+    col: 2,
+    viewType: 1,
+    attackingBase: false,
+    _attackAnimUntil: 0,
+    isMovable: () => false,
+    isFlying: () => false,
+  };
+  player.draw(ctx, unit, { time: 0 }, 0, 0, 120, 120, { advanceClock: false });
+  unit._attackAnimUntil = 10;
+  player.draw(ctx, unit, { time: 1 }, 0, 0, 120, 120, { advanceClock: false });
+  const idle = calls[0];
+  const attack = calls[1];
+  const idleScale = idle[7] / idle[3];
+  const attackScale = attack[7] / attack[3];
+  assert.ok(Math.abs(idleScale - attackScale) < 1e-9, `res ${res} must not shrink while attacking`);
+  assert.equal(attack[3], meta.frameW, `res ${res} attack effects must use the complete source frame`);
+}
 assert.equal(
   resolveAttackSound(58, { isRanged: () => true }),
   '/sound/effect/fire/b58.mp3',

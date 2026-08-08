@@ -532,7 +532,7 @@ function handleReady(view, root) {
     return;
   }
 
-  // 真实房间（socket roomState）模式：走 socket 准备/开始，不用本地 id===1 匹配
+  // 真实房间(socket roomState)模式：走 socket 准备/开始，不用本地 id===1 匹配
   if (view._roomState) {
     if (view._isOwner) view._roomState.onStart?.();
     else view._roomState.onReady?.();

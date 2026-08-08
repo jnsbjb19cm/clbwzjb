@@ -15,7 +15,7 @@ function centerOf(rect) {
 /**
  * 战斗画面的唯一坐标入口。
  *
- * - client：浏览器视口坐标（鼠标、触摸、拖拽）
+ * - client：浏览器视口坐标(鼠标、触摸、拖拽)
  * - world：Canvas 逻辑像素坐标
  * - cell：战斗格 lane/col
  *

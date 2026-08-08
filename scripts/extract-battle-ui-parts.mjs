@@ -1,4 +1,4 @@
-/** 从 battle.png 裁切战斗 UI 部件（顶栏槽、血池槽、资源图标） */
+/** 从 battle.png 裁切战斗 UI 部件(顶栏槽、血池槽、资源图标) */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

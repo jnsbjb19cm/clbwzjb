@@ -21,7 +21,7 @@ function pickProfile(aspect) {
 /**
  * 动态战斗布局
  * - 标定屏：1248 画布 FIT
- * - 宽屏 stretchCanvas：高度铺满 + 画布横向拉长（格子与基地右缘一起动，等比 scale）
+ * - 宽屏 stretchCanvas：高度铺满 + 画布横向拉长(格子与基地右缘一起动，等比 scale)
  * @param {number} availW
  * @param {number} availH
  */
@@ -49,7 +49,7 @@ export function computeBattleLayout(availW, availH) {
     offsetX = 0;
     offsetY = 0;
   } else {
-    // COVER：宽于标定贴宽（柱子顶左右边），高于标定贴高；避免 1.56:1 等两侧柱子整体内缩
+    // COVER：宽于标定贴宽(柱子顶左右边)，高于标定贴高；避免 1.56:1 等两侧柱子整体内缩
     scale = Math.max(scaleW, scaleH);
     canvasW = GAME_W;
     offsetX = (w - canvasW * scale) / 2;

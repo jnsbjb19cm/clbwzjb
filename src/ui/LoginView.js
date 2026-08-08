@@ -1,8 +1,8 @@
 /**
- * 登录 / 注册界面（含取名）。
+ * 登录 / 注册界面(含取名)。
  *
- * - 首次进入显示注册（昵称取名 + 用户名 + 密码），已有账号可切登录。
- * - 成功后写入 authStore（token + user + snapshot），回调进入主城。
+ * - 首次进入显示注册(昵称取名 + 用户名 + 密码)，已有账号可切登录。
+ * - 成功后写入 authStore(token + user + snapshot)，回调进入主城。
  */
 import { authStore } from '../core/AuthStore.js';
 
@@ -22,19 +22,19 @@ export class LoginView {
           <p class="login-sub">注册账号，取名加入对战房间</p>
           <div class="login-tabs">
             <button type="button" class="login-tab" data-mode="login">登录</button>
-            <button type="button" class="login-tab" data-mode="register">注册（取名）</button>
+            <button type="button" class="login-tab" data-mode="register">注册(取名)</button>
           </div>
           <form id="login-form" autocomplete="off">
             <label class="login-field">
-              <span>用户名（3 位以上）</span>
+              <span>用户名(3 位以上)</span>
               <input id="login-username" type="text" maxlength="20" required />
             </label>
             <label class="login-field" id="login-nickname-wrap" hidden>
-              <span>昵称（游戏中显示的名字）</span>
+              <span>昵称(游戏中显示的名字)</span>
               <input id="login-nickname" type="text" maxlength="12" placeholder="输入你的名字…" />
             </label>
             <label class="login-field">
-              <span>密码（6 位以上）</span>
+              <span>密码(6 位以上)</span>
               <input id="login-password" type="password" maxlength="32" required />
             </label>
             <div class="login-error" id="login-error"></div>

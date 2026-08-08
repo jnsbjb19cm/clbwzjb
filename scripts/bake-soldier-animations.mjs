@@ -185,7 +185,7 @@ const BOUNDS_PAD_RES = new Map([
   [2, 20], [4, 18], [5, 10], [7, 10], [12, 24], [18, 12], [19, 32], [21, 20], [25, 18], [27, 8], [32, 32], [38, 14], [40, 20], [45, 24], [54, 12], [57, 22], [114, 14],
 ]);
 
-/** 待机烘焙排除槽（与 dragonbones-bake.mjs 槽位规则对齐） */
+/** 待机烘焙排除槽(与 dragonbones-bake.mjs 槽位规则对齐) */
 const BAKE_EXCLUDE_BONES = {
   4: {
     default: ['bullet'],
@@ -363,7 +363,7 @@ async function bakeRes(res, armatureRaw, atlasPath, sprites, armByName, viewType
   return meta;
 }
 
-/** 烘焙全局状态特效骨架（vertigo 眩晕云 / freeze 冰冻 / bump 碰撞），输出 {name}.png/json */
+/** 烘焙全局状态特效骨架(vertigo 眩晕云 / freeze 冰冻 / bump 碰撞)，输出 {name}.png/json */
 async function bakeGlobalArmature(name, atlasPath, sprites, armByName, { canvasSize = 200, anchorY = 0.5 } = {}) {
   const armRaw = armByName.get(name);
   if (!armRaw) {
@@ -423,10 +423,10 @@ async function bakeGlobalArmature(name, atlasPath, sprites, armByName, { canvasS
   };
   fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), sheet.toBuffer('image/png'));
   fs.writeFileSync(path.join(OUT_DIR, `${name}.json`), JSON.stringify(meta, null, 2));
-  console.log(`  baked ${name}（全局特效）`);
+  console.log(`  baked ${name}(全局特效)`);
 }
 
-/** 烘焙弹道骨架（Bullet{res}：yidong 飞行 + baoza 爆炸），输出 bullets/anim/{res}.json/png */
+/** 烘焙弹道骨架(Bullet{res}：yidong 飞行 + baoza 爆炸)，输出 bullets/anim/{res}.json/png */
 async function bakeBulletArmatures(atlasPath, sprites, armByName) {
   const names = [...armByName.keys()].filter((n) => /^Bullet\d+$/.test(n));
   const BULLET_OUT = path.join(ROOT, 'assets/sprites/bullets/anim');
@@ -438,7 +438,7 @@ async function bakeBulletArmatures(atlasPath, sprites, armByName) {
     const displayNames = collectAllDisplayNames(arm, armByName);
     const spriteMap = await buildSpriteMap(atlasPath, sprites, displayNames);
     if (spriteMap.size < 1) continue;
-    // 画布 160：baoza 爆炸会向外扩张，72 会把爆炸裁掉（Bullet17/58 边界撞到 0/71）
+    // 画布 160：baoza 爆炸会向外扩张，72 会把爆炸裁掉(Bullet17/58 边界撞到 0/71)
     const canvasSize = 160;
     const anchorY = 0.5;
     const baked = {};
@@ -505,7 +505,7 @@ async function main() {
     process.exit(1);
   }
   if (isPngAtlas(atlasPath)) {
-    console.log('  烘焙图集源: PNG（保留 alpha，跳过子图抠图）');
+    console.log('  烘焙图集源: PNG(保留 alpha，跳过子图抠图)');
   }
 
   const skeletonXml = fs.readFileSync(SKELETON, 'utf8');
@@ -535,6 +535,13 @@ async function main() {
   const onlyRes = process.argv.slice(2).map(Number).filter(Number.isFinite);
   const partial = onlyRes.length > 0;
   const vertigoOnly = process.argv.includes('--vertigo-only');
+
+  // Global-effect-only runs must never erase the already baked unit catalog.
+  if (vertigoOnly && prevManifest) {
+    manifest.baked.push(...(prevManifest.baked ?? []));
+    manifest.missing.push(...(prevManifest.missing ?? []));
+    manifest.skippedAnim.push(...(prevManifest.skippedAnim ?? []));
+  }
 
   if (vertigoOnly) {
     console.log('  --vertigo-only：仅烘焙全局眩晕动画，跳过单位动画');
@@ -590,7 +597,7 @@ async function main() {
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   if (!vertigoOnly) {
     const rebaked = partial ? onlyRes.length : manifest.baked.length;
-    console.log(`  单位动画 ${manifest.baked.length}（本次重烘焙 ${rebaked}）-> assets/sprites/unit_anim/`);
+    console.log(`  单位动画 ${manifest.baked.length}(本次重烘焙 ${rebaked})-> assets/sprites/unit_anim/`);
     if (manifest.skippedAnim.length) {
       console.log(
         `  无效动画跳过 ${manifest.skippedAnim.length} 个: ${manifest.skippedAnim.slice(0, 12).join(', ')}${manifest.skippedAnim.length > 12 ? '…' : ''}`,
@@ -601,15 +608,15 @@ async function main() {
     }
   }
 
-  // 全局状态特效（问题7/5：眩晕云、冰冻、碰撞），不随单位循环
+  // 全局状态特效(问题7/5：眩晕云、冰冻、碰撞)，不随单位循环
   for (const name of ['vertigo', 'freeze', 'bump']) {
     await bakeGlobalArmature(name, atlasPath, soldierAtlas.sprites, armByName);
   }
 
-  // 品质光环（qualityLightCircle，原版品质光表现，替换手绘椭圆）
+  // 品质光环(qualityLightCircle，原版品质光表现，替换手绘椭圆)
   await bakeGlobalArmature('qualityLightCircle', atlasPath, soldierAtlas.sprites, armByName);
 
-  // 弹道骨架（yidong 飞行 + baoza 爆炸）
+  // 弹道骨架(yidong 飞行 + baoza 爆炸)
   await bakeBulletArmatures(atlasPath, soldierAtlas.sprites, armByName);
 }
 

@@ -109,7 +109,7 @@ function main() {
     if (!file.endsWith('.xml')) continue;
     const { name, records } = convertDataXml(path.join(DATA_XML, file));
     gameData[name] = records;
-    // card.json 已改为手工维护的唯一数据源（battle-values.txt 数值 + cd 砍半），
+    // card.json 已改为手工维护的唯一数据源(battle-values.txt 数值 + cd 砍半)，
     // 不得被原始 card.xml 重新生成覆盖。
     if (name === 'card') {
       console.log(`  dataXML/${file} -> ${records.length} records (skip: card.json 手工维护)`);

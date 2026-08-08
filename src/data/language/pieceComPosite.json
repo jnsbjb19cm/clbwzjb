@@ -1,9 +1,9 @@
 {
   "pieceComPosite_progress": "进度：",
-  "pieceComPosite_keyongwannengsuipian": "可用万能碎片：",
+  "pieceComPosite_keyongwannengsuipian": "可用万能：",
   "pieceComPosite_duihuan": "可兑换",
   "pieceComPosite_weidadao": "未达到",
-  "pieceComPosite_shiyongwannengtishi": "您确定要使用万能碎片兑换该卡牌吗？",
+  "pieceComPosite_shiyongwannengtishi": "您确定要使用万能兑换该卡牌吗？",
   "pieceComPosite_success": "兑换成功",
   "pieceComPosite_fail": "兑换失败"
 }

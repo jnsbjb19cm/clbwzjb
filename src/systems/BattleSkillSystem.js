@@ -8,6 +8,10 @@ import {
   isActiveSkillCard,
 } from '../core/SkillRegistry.js';
 
+function isHostileSkillTarget(unit) {
+  return Boolean(unit?.alive && (unit.team === 'enemy' || unit.team === 'neutral' || unit.pvpNeutral));
+}
+
 export class BattleSkillSystem {
   constructor(engine, db) {
     this.engine = engine;
@@ -110,7 +114,7 @@ export class BattleSkillSystem {
   showEffect(skillId, effect, target) {
     const eng = this.engine;
     // Meteor rain (517): 原实现 push 8 个全屏 fx，drawSkillFx 会对每个 fx 全屏画一遍
-    // → 同一动画叠 8 层（t 同步推进），画面糊/错乱。改为只推 1 个全屏 fx，
+    // → 同一动画叠 8 层(t 同步推进)，画面糊/错乱。改为只推 1 个全屏 fx，
     // 陨石雨本来就是 position=2 全屏动画，落点分散交给 impactFx 表现。
     if (effect.kind === 'damage_all_enemies') {
       // 原版陨石雨全屏动画循环播放两遍：动画慢放后一遍 1.18s，两遍 = 2.37s
@@ -148,13 +152,13 @@ export class BattleSkillSystem {
         break;
       case 'row_damage_stun':
         for (const unit of [...eng.units]) {
-          if (!unit.alive || unit.team !== 'enemy' || unit.lane !== target.lane) continue;
+          if (!isHostileSkillTarget(unit) || unit.lane !== target.lane) continue;
           this.hitUnit(unit, effect.damage);
           if (unit.alive) unit.stunnedUntil = Math.max(unit.stunnedUntil ?? 0, t + effect.stunSec);
         }
         break;
       case 'thunderstorm': {
-        const enemies = eng.units.filter((unit) => unit.alive && unit.team === 'enemy');
+        const enemies = eng.units.filter(isHostileSkillTarget);
         const highestHp = [...enemies].sort((a, b) => b.hp - a.hp)[0];
         const combined = effect.damage * enemies.length;
         for (const unit of [...enemies]) this.hitUnit(unit, effect.damage);
@@ -163,7 +167,7 @@ export class BattleSkillSystem {
       }
       case 'firebird':
         for (const unit of [...eng.units]) {
-          if (!unit.alive || unit.team !== 'enemy') continue;
+          if (!isHostileSkillTarget(unit)) continue;
           this.hitUnit(unit, effect.damage);
           if (!unit.alive) continue;
           unit.dots = unit.dots ?? [];
@@ -186,7 +190,7 @@ export class BattleSkillSystem {
         break;
       case 'fatal_curse':
         for (const unit of eng.units) {
-          if (!unit.alive || unit.team !== 'enemy') continue;
+          if (!isHostileSkillTarget(unit)) continue;
           unit.dots = unit.dots ?? [];
           unit.dots.push({ dps: effect.dps, until: t + effect.duration, every: 1, kind: 'curse' });
           unit.damageTakenBonus = Math.max(unit.damageTakenBonus ?? 0, effect.vulnerability);
@@ -218,13 +222,13 @@ export class BattleSkillSystem {
         break;
       case 'damage_all_enemies':
         for (const u of [...eng.units]) {
-          if (!u.alive || u.team !== 'enemy') continue;
+          if (!isHostileSkillTarget(u)) continue;
           this.hitUnit(u, effect.damage);
         }
         break;
       case 'freeze_all_enemies':
         for (const u of eng.units) {
-          if (!u.alive || u.team !== 'enemy') continue;
+          if (!isHostileSkillTarget(u)) continue;
           u.frozenUntil = t + effect.freezeSec;
           u.slowedUntil = t + effect.freezeSec + effect.slowSec;
         }
@@ -270,7 +274,7 @@ export class BattleSkillSystem {
 
   damageInRadius(centerLane, centerCol, radius, damage) {
     for (const u of [...this.engine.units]) {
-      if (!u.alive || u.team !== 'enemy') continue;
+      if (!isHostileSkillTarget(u)) continue;
       const unitCol = this.engine.getUnitGridCol(u);
       if (
         Math.abs(u.lane - centerLane) <= radius &&
@@ -283,7 +287,7 @@ export class BattleSkillSystem {
 
   damageRow(lane, damage) {
     for (const u of [...this.engine.units]) {
-      if (!u.alive || u.team !== 'enemy' || u.lane !== lane) continue;
+      if (!isHostileSkillTarget(u) || u.lane !== lane) continue;
       this.hitUnit(u, damage);
     }
   }
@@ -291,7 +295,7 @@ export class BattleSkillSystem {
   poisonInRadius(centerLane, centerCol, radius, dps, duration) {
     const until = this.engine.time + duration;
     for (const u of this.engine.units) {
-      if (!u.alive || u.team !== 'enemy') continue;
+      if (!isHostileSkillTarget(u)) continue;
       const unitCol = this.engine.getUnitGridCol(u);
       if (
         Math.abs(u.lane - centerLane) <= radius &&
@@ -383,7 +387,7 @@ export class BattleSkillSystem {
       if (t >= f.until) return false;
       if (f.kind === 'fire_wall') {
         for (const u of [...this.engine.units]) {
-          if (!u.alive || u.team !== 'enemy') continue;
+          if (!isHostileSkillTarget(u)) continue;
           if (Math.abs(u.col - f.col) < 0.55) {
             this.applyContinuousDamage(u, f.dps * dt);
           }

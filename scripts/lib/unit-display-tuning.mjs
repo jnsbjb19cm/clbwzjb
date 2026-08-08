@@ -37,7 +37,7 @@ export function scaleBoostForRes(res, viewTypeMap) {
   return 1.12;
 }
 
-/** 战场绘制倍率（相对 UNIT_DRAW_SCALE） */
+/** 战场绘制倍率(相对 UNIT_DRAW_SCALE) */
 export const RES_DRAW_SCALE = {
   1: 0.86,
   2: 1.14,

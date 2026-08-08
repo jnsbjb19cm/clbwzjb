@@ -1,21 +1,20 @@
 /** 制作品质 1–5；0 仅兼容旧存档并按劣质处理。 */
 export const CRAFT_QUALITY = {
-  0: { id: 1, name: '劣质', color: '#757575', baseLabel: '灰', legacy: true },
-  1: { id: 1, name: '劣质', color: '#757575', baseLabel: '灰' },
-  2: { id: 2, name: '普通', color: '#f5f5f5', baseLabel: '白' },
-  3: { id: 3, name: '精良', color: '#4caf50', baseLabel: '绿' },
-  4: { id: 4, name: '完美', color: '#9c27b0', baseLabel: '紫' },
-  5: { id: 5, name: '传说', color: '#ffb42d', baseLabel: '金' },
+  1: { id: 0, name: '劣质', color: '#757575', baseLabel: '灰', legacy: true },
+  2: { id: 1, name: '普通', color: '#fefefe', baseLabel: '灰' },
+  3: { id: 2, name: '优秀', color: '#4caf50', baseLabel: '白' },
+  4: { id: 3, name: '精良', color: '#2196f3', baseLabel: '蓝' },
+  5: { id: 4, name: '完美', color: '#9c27b0', baseLabel: '紫' },
 };
 
-/** 品质倍率 P（基础品质 0/1 对齐 card.json，1:1）。 */
+/** 品质倍率 P(基础品质 0/1 对齐 card.json，1:1)。 */
 export const CRAFT_QUALITY_MULT = Object.freeze({
-  0: 1.0,
-  1: 1.0,
+  1: 0.8,
   2: 1.0,
-  3: 1.22,
-  4: 1.5,
-  5: 1.8,
+  3: 1.0,
+  4: 1.22,
+  5: 1.5,
+  6: 1.8,
 });
 
 export function normalizeCraftQuality(craftQuality) {
@@ -58,8 +57,9 @@ export function getCraftQualityCircleFilter(craftQuality) {
   return filters[id] ?? filters[2];
 }
 
-export function formatCraftCardName(craftQuality, cardName) {
-  return `${resolveCraftQuality(craftQuality).name}的${cardName}`;
+export function formatCraftCardName(craftQuality, cardName, customName) {
+  const name = (customName || '').trim() || cardName;
+  return `${resolveCraftQuality(craftQuality).name}的${name}`;
 }
 
 /** 卡牌稀有度的制作限制，与实例制作品质不是同一概念。 */
@@ -147,14 +147,13 @@ export function calcCardStats(card, craftQuality, stars) {
   };
 }
 
-/** 卡牌自身稀有度。 */
+/** 卡牌自身稀有度。1，2，3，4，5等级卡 */
 export const CARD_QUALITY = {
   1: { id: 1, name: '普通', color: '#9e9e9e' },
   2: { id: 2, name: '优秀', color: '#4caf50' },
   3: { id: 3, name: '精良', color: '#2196f3' },
   4: { id: 4, name: '史诗', color: '#9c27b0' },
   5: { id: 5, name: '传说', color: '#ff9800' },
-  6: { id: 6, name: '逆天', color: '#f44336' },
   999: { id: 999, name: '特殊', color: '#607d8b' },
 };
 

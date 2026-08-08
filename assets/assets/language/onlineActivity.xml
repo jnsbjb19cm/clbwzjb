@@ -15,7 +15,7 @@
 	<language key="onlineAct_ruleInfo" value="玩法介绍"/>
 	<language key="onlineAct_blueOverAlert" value="蓝钻争夺战活动已经结束！"/>
 	<language key="onlineAct_myblue" value="我的蓝钻："/>
-	<language key="onlineAct_rule" value="1.每次活动每人有6次挖掘机会。\n\n2.挖掘开始会发现不同数量的蓝钻宝藏，每次发现蓝钻的数量不一定相同。\n\n3.挖掘倒计时30秒内没有遇到其他玩家，则倒计时完后可以获得相应的蓝钻。\n\n4.挖掘期间若遇到其他玩家，胜利方可以获得（己方蓝钻+对方蓝钻50%）的蓝钻奖励。失败方则只能获得己方蓝钻数50%的奖励。"/>
+	<language key="onlineAct_rule" value="1.每次活动每人有6次挖掘机会。\n\n2.挖掘开始会发现不同数量的蓝钻宝藏，每次发现蓝钻的数量不一定相同。\n\n3.挖掘倒计时30秒内没有遇到其他玩家，则倒计时完后可以获得相应的蓝钻。\n\n4.挖掘期间若遇到其他玩家，胜利方可以获得(己方蓝钻+对方蓝钻50%)的蓝钻奖励。失败方则只能获得己方蓝钻数50%的奖励。"/>
 	<language key="online_logerStr" value="打败了{1},获得了"/>
 	<language key="online_blueDiamon_name" value="蓝钻"/>
 	<language key="online_digTime_over" value="挖掘次数已用完"/>

@@ -10,7 +10,7 @@ import {
   resolveSkillSound,
 } from './SoundRegistry.js';
 
-/** 游戏音频管理 - 使用原版素材路径（publicDir = assets） */
+/** 游戏音频管理 - 使用原版素材路径(publicDir = assets) */
 const BGM = {
   city: '/assets/sound/music/scene.mp3',
   battle: '/assets/sound/music/battle.mp3',
@@ -73,7 +73,7 @@ export class AudioManager {
     return player;
   }
 
-  /** 立即停止所有播放中的音效（PVE 战斗结束/离开房间时调用，避免音效残留） */
+  /** 立即停止所有播放中的音效(PVE 战斗结束/离开房间时调用，避免音效残留) */
   stopAll() {
     for (const player of this.playing) {
       try { player.pause(); } catch { /* ignore */ }
@@ -193,7 +193,7 @@ export class AudioManager {
     this.playSfx('clickCard', { tier: 'primary' });
   }
 
-  /** 战斗召唤/部署（己方与敌方） */
+  /** 战斗召唤/部署(己方与敌方) */
   playSummon(cardId, { throttle = true } = {}) {
     this.playSrc(resolveDeploySound(cardId), {
       tier: 'hero',
@@ -212,24 +212,31 @@ export class AudioManager {
   }
 
   playHeal(unit) {
+    const healerId = unit?.cardId === 36 ? 36 : 22;
+    this.playSrc(resolveAttackSound(healerId, unit), {
+      tier: 'combat',
+      throttle: true,
+      throttleKind: 'combat',
+    });
+    return;
     if (unit && (unit.cardId === 122 || unit.cardId === 123 || unit.cardId === 6)) {
       this.playSfx("click");
     }
   }
 
   playAttack(cardId, unit) {
-    // 攻击音效 1（出手音，sound.xml send：1/9/17/58）
+    // 攻击音效 1(出手音，sound.xml send：1/9/17/58)
     const start = resolveAttackStartSound(cardId);
     if (start) {
       this.playSrc(start, { tier: 'combat', throttle: true, throttleKind: 'combat' });
     }
-    // 攻击音效 2（命中音 bullet/near）
+    // 攻击音效 2(命中音 bullet/near)
     this.playSrc(resolveAttackSound(cardId, unit), {
       tier: 'combat',
       throttle: true,
       throttleKind: 'combat',
     });
-    // 多音效卡（如飞行忍者 12/45：nearAttack + other 同时播）
+    // 多音效卡(如飞行忍者 12/45：nearAttack + other 同时播)
     const extra = resolveExtraAttackSound(cardId);
     if (extra) {
       this.playSrc(extra, { tier: 'secondary', throttle: true, throttleKind: 'combat' });

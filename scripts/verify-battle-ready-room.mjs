@@ -145,6 +145,9 @@ function rectsOverlap(first, second) {
 await command('Runtime.enable');
 await command('Page.enable');
 await command('Network.enable');
+await command('Page.addScriptToEvaluateOnNewDocument', {
+  source: `localStorage.setItem('clbwz_auth_token_v1', 'room-verify-local-ui-token');`,
+});
 await command('Emulation.setDeviceMetricsOverride', {
   ...viewport,
   deviceScaleFactor: 1,
@@ -161,12 +164,12 @@ await waitFor(
 );
 await waitFor(`document.querySelector('.main-city')`, 'main city');
 const entered = await evaluate(`(() => {
-  const entry = document.querySelector('.city-btn[data-route=battle]');
+  const entry = document.querySelector('.bottom-nav-btn[data-route=battle]');
   if (!entry) return false;
   entry.click();
   return true;
 })()`);
-record('battle-entry-exists', entered, { selector: '.city-btn[data-route=battle]' });
+record('battle-entry-exists', entered, { selector: '.bottom-nav-btn[data-route=battle]' });
 await waitFor(`document.querySelector('.deck-select-page .game-room')`, 'battle ready room');
 await delay(200);
 

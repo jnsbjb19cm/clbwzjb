@@ -1,5 +1,5 @@
 /**
- * 顶栏 UI 校准报告（读取 battleUiLayout.json）
+ * 顶栏 UI 校准报告(读取 battleUiLayout.json)
  */
 import fs from 'fs';
 import path from 'path';

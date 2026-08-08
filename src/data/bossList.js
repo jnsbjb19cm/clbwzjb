@@ -1,5 +1,5 @@
 /**
- * BOSS 挑战数据（悲伤密林 · BOSS试炼）。
+ * BOSS 挑战数据(悲伤密林 · BOSS试炼)。
  * 供：世界地图、战斗大厅创建 BOSS 房间、服务端多人 BOSS 对战共用。
  */
 export const BOSS_LIST = [
@@ -18,7 +18,7 @@ export const BOSS_LIST = [
     dialog: '我...我只是想守护这片森林...请不要伤害它...',
     reward: '金币+5000 经验+2000',
     dna: '剧毒精华',
-    desc: '痴情的多特（简单）曾经是一位深爱着森林的法师，为了守护恋人留下的花园而堕落。',
+    desc: '痴情的多特(简单)曾经是一位深爱着森林的法师，为了守护恋人留下的花园而堕落。',
   },
   {
     id: 'boss_gravo',
@@ -90,10 +90,10 @@ export const BOSS_LIST = [
   },
 ];
 
-/** 可选难度（创建 BOSS 房间时选择） */
+/** 可选难度(创建 BOSS 房间时选择) */
 export const BOSS_DIFFICULTIES = ['简单', '普通', '困难'];
 
-/** 难度 → 属性倍率（普通=1.5x，困难=2x） */
+/** 难度 → 属性倍率(普通=1.5x，困难=2x) */
 export const BOSS_DIFFICULTY_MULT = { 简单: 1, 普通: 1.5, 困难: 2 };
 
 /** 按 id 查 BOSS */

@@ -172,7 +172,7 @@ export class StarUpgradeSystem {
       pityActive: Boolean(this.state.pity[preview.key]),
       message: dropped
         ? `连续失败${failures}次，主卡降低1星；副卡已进入销毁层。`
-        : `升星失败（连续${failures}次）；副卡已进入销毁层。`,
+        : `升星失败(连续${failures}次)；副卡已进入销毁层。`,
     };
   }
 

@@ -238,6 +238,14 @@ function makeSkillHarness(units = []) {
 }
 
 {
+  const neutral = makeUnit({ team: 'neutral', col: 5 });
+  const { skills } = makeSkillHarness([neutral]);
+  const before = neutral.hp;
+  skills.damageInRadius(2, 5, 0, 10);
+  assert.equal(before - neutral.hp, 10, '中立柱子必须能受到敌对伤害技能');
+}
+
+{
   const unit = makeUnit();
   const { engine, skills } = makeSkillHarness([unit]);
   const before = unit.hp;

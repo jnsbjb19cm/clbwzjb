@@ -37,7 +37,7 @@ artifacts/
 # 备份文件
 *.bak
 
-# 浏览器自动化配置（不入库）
+# 浏览器自动化配置(不入库)
 .codex-browser-profile/
 playwright-report/
 test-results/

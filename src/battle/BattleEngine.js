@@ -86,6 +86,7 @@ export class BattleEngine {
     this.skillFx = [];
     // 兼容既有动画回归与调试接口；两者始终指向同一特效队列。
     this.skillEffects = this.skillFx;
+    this.pendingDamageEvents = [];
     this.impactFx = [];
     this.bumpFx = [];
     this.deck = this.buildDeck(deckSlotIndices);
@@ -207,7 +208,7 @@ export class BattleEngine {
   pickPriorityTarget(attacker, entries) {
     if (!entries.length) return null;
     const sorted = [...entries].sort((a, b) => {
-      // 最前方目标优先（dist 最小 = 离攻击者最近的前排）
+      // 最前方目标优先(dist 最小 = 离攻击者最近的前排)
       if (a.dist !== b.dist) return a.dist - b.dist;
       const aMov = a.unit.isMovable() ? 1 : 0;
       const bMov = b.unit.isMovable() ? 1 : 0;
@@ -258,7 +259,7 @@ export class BattleEngine {
     return Math.min(20, bonus);
   }
 
-  /** 移速光环：部落野人（单行）/ 太古野人（全屏），不可叠加 → 取最大加成（+50%） */
+  /** 移速光环：部落野人(单行)/ 太古野人(全屏)，不可叠加 → 取最大加成(+50%) */
   getMoveSpeedMult(unit) {
     if (!unit.isMovable?.()) return 1;
     let mult = 1;
@@ -270,7 +271,7 @@ export class BattleEngine {
     return mult;
   }
 
-  /** 攻速光环：部落巫婆（3x3）/ 太古巫婆（全屏），不可叠加 → 攻速+50%（冷却×2/3） */
+  /** 攻速光环：部落巫婆(3x3)/ 太古巫婆(全屏)，不可叠加 → 攻速+50%(冷却×2/3) */
   getAtkSpeedMult(unit) {
     let mult = 1;
     for (const u of this.units) {
@@ -286,7 +287,7 @@ export class BattleEngine {
     return mult;
   }
 
-  /** 树精守卫（3x3）/ 巨型树精守卫（全屏）：己方生命上限 +10%（可叠加，上限50%） */
+  /** 树精守卫(3x3)/ 巨型树精守卫(全屏)：己方生命上限 +10%(可叠加，上限50%) */
   updateMaxHpAuras() {
     for (const unit of this.units) {
       if (!unit.alive) continue;
@@ -378,7 +379,7 @@ export class BattleEngine {
     }
     const unit = new BattleUnit({ card, lane, col, team: 'player', instance });
     if (!this.trainingMode) {
-      // 部署冷却 = 单位实际冷却（card.json 已烘焙砍半值，含星级缩减，下限 6s）
+      // 部署冷却 = 单位实际冷却(card.json 已烘焙砍半值，含星级缩减，下限 6s)
       this.cooldowns[handIndex] = unit.cardCooldown;
     }
     unitAnimPlayer.resetClock(unit);
@@ -386,14 +387,14 @@ export class BattleEngine {
     this.units.push(unit);
     this.pushDeployEffect(lane, col, unit.craftQuality);
     const label = instance
-      ? formatCraftCardName(instance.craftQuality, card.name)
+      ? formatCraftCardName(instance.craftQuality, card.name, instance.customName)
       : card.name;
     this.pushLog(`部署【${label}】→ 第${lane + 1}路 ${col}列`);
     audio.playSummon(card.id);
     return true;
   }
 
-  /** PVP：对手部署单位到敌方半场（发送者视角 col 镜像到 11-col） */
+  /** PVP：对手部署单位到敌方半场(发送者视角 col 镜像到 11-col) */
   spawnOpponent(card, lane, senderCol) {
     if (!card) return;
     const mirrorCol = COLS - 1 - Number(senderCol);
@@ -415,7 +416,7 @@ export class BattleEngine {
 
   placeEnemyUnit(card, lane, isBoss = false, preferredCol = null) {
     const isMovable = card.moveSpeed > 0;
-    // 不可移动（防御/放置型）单位：优先放配置列（如核桃卫兵在敌方最前排 col 7），
+    // 不可移动(防御/放置型)单位：优先放配置列(如核桃卫兵在敌方最前排 col 7)，
     // 指定列被占则就近找空位；可移动单位忽略配置列，从后排出生。
     if (!isMovable && preferredCol != null) {
       const target = Math.max(0, Math.min(COLS - 1, Math.round(Number(preferredCol) || 0)));
@@ -486,6 +487,7 @@ export class BattleEngine {
     }
 
     this.skills?.tick(dt);
+    this.updatePendingDamageEvents();
 
     for (let i = 0; i < this.cooldowns.length; i++) {
       this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
@@ -524,22 +526,26 @@ export class BattleEngine {
       if (!unit.alive) continue;
       if (unit.isFrozen(this.time)) continue;
 
-      // 蒲公英医生/精灵：常态化攻击就是治疗（每5秒，与图鉴描述一致）
+      // 蒲公英医生/精灵：常态化攻击就是治疗(每5秒，与图鉴描述一致)
       if (unit.cardId === 22 || unit.cardId === 36) {
         if (this.battleTick - unit.lastHealTick > 50) {
           unit.lastHealTick = this.battleTick;
           const radius = unit.cardId === 22 ? 1 : 12;
-          this.doAreaHeal(unit.lane, unit.col, unit.team, 10, radius);
-          // 治疗即攻击：播放治疗音（addHP.mp3）+ 攻击动画
-          audio.playAttack(unit.cardId, unit);
+          const healed = this.doAreaHeal(unit.lane, unit.col, unit.team, 10, radius);
+          // 治疗即攻击：播放治疗音(addHP.mp3)+ 攻击动画
+          if (healed > 0) audio.playHeal(unit);
           unitAnimPlayer.triggerAttack(unit, this);
         }
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
       }
       // 丛林守护者：移动同时持续为周围3x3格己方单位加血
       if (unit.cardId === 114) {
         if (this.battleTick - unit.lastHealTick > 12) {
           unit.lastHealTick = this.battleTick;
-          this.doAreaHeal(unit.lane, unit.col, unit.team, 3, 1);
+          const healed = this.doAreaHeal(unit.lane, unit.col, unit.team, 3, 1);
+          if (healed > 0) audio.playHeal(unit);
         }
       }
 
@@ -551,7 +557,7 @@ export class BattleEngine {
           this.spawnSummon(unit.cardId === 66 ? 67 : 94, unit.lane, unit.col, unit.team);
         }
       }
-      // 死神：召出小鬼（每15秒一只）
+      // 死神：召出小鬼(每15秒一只)
       if (unit.cardId === 57) {
         if (this.battleTick - (unit._lastSummonTick ?? 0) > 96) {
           unit._lastSummonTick = this.battleTick;
@@ -559,7 +565,7 @@ export class BattleEngine {
         }
       }
 
-      // 接触型特殊功能：吞噬/吸走/魅惑/冰冻（功能性防御单位，不主动攻击）
+      // 接触型特殊功能：吞噬/吸走/魅惑/冰冻(功能性防御单位，不主动攻击)
       const contactHandler = { 34: 'trySwallow', 38: 'tryAbduct', 53: 'tryCharm', 88: 'tryIceShield' }[unit.cardId];
       if (contactHandler) {
         this[contactHandler](unit);
@@ -591,6 +597,7 @@ export class BattleEngine {
   }
 
   doAreaHeal(lane, col, team, amount, radius = 1) {
+    let totalHealed = 0;
     for (let dr = -radius; dr <= radius; dr++) {
       for (let dc = -radius; dc <= radius; dc++) {
         const tr = lane + dr;
@@ -602,10 +609,12 @@ export class BattleEngine {
             const healed = roundBattleAmount(Math.min(healAmt, t.maxHp - t.hp));
             t.heal(healAmt);
             this.spawnFloat(tr, tc, healed);
+            totalHealed += healed;
           }
         }
       }
     }
+    return roundBattleAmount(totalHealed);
   }
 
   chooseTarget(unit) {
@@ -635,8 +644,8 @@ export class BattleEngine {
     }
     if (best) return best;
 
-    // 可移动卡牌必须抵达敌方最后一格（attackingBase）才能攻击基地；
-    // 不可移动卡牌（射手/防御）可依据射程命中基地。
+    // 可移动卡牌必须抵达敌方最后一格(attackingBase)才能攻击基地；
+    // 不可移动卡牌(射手/防御)可依据射程命中基地。
     if (canUnitHitBase(unit) && !unit.isMovable?.()) {
       const baseFrac = unit.getBaseFracCol();
       return {
@@ -677,7 +686,7 @@ export class BattleEngine {
     unitAnimPlayer.resetClock(unit);
   }
 
-  /** 自爆：仅图鉴标记为自爆的卡（40 飞行水蜜桃/61 黑铁土豆雷/65 热血火龙果） */ 
+  /** 自爆：仅图鉴标记为自爆的卡(40 飞行水蜜桃/61 黑铁土豆雷/65 热血火龙果) */
   trySuicideBomber(unit) {
     if (!isSuicideCard(unit) || !unit.alive || unit._suicideRemoved) return false;
 
@@ -722,7 +731,7 @@ export class BattleEngine {
     );
   }
 
-  /** 飞鞋怪：仅首次碰到敌方目标时立刻释放特殊攻击击晕（2.5s），先手于敌方攻击 */
+  /** 飞鞋怪：仅首次碰到敌方目标时立刻释放特殊攻击击晕(2.5s)，先手于敌方攻击 */
   tryFirstContactStun(unit) {
     if (unit.cardId !== 23 || unit._firstContactStun || !unit.alive) return false;
     const victims = this.contactEnemies(unit);
@@ -741,7 +750,7 @@ export class BattleEngine {
     return true;
   }
 
-  /** 怪物吸尘器：吸入低品质（非橙/红）敌方单位，10秒消化至死 */
+  /** 怪物吸尘器：吸入低品质(非橙/红)敌方单位，10秒消化至死 */
   trySwallow(unit) {
     if (!unit.alive || (unit._swallowCdUntil && this.time < unit._swallowCdUntil)) return false;
     const victims = this.contactEnemies(unit).filter((u) => !u.isFlying?.() && (u.quality ?? 1) < 5);
@@ -786,7 +795,7 @@ export class BattleEngine {
     return true;
   }
 
-  /** 魔法冰盾：抵挡远程伤害（隐式挡子弹），靠近的敌方单位被冰冻并减速 */
+  /** 魔法冰盾：抵挡远程伤害(隐式挡子弹)，靠近的敌方单位被冰冻并减速 */
   tryIceShield(unit) {
     if (!unit.alive || (unit._iceShieldCdUntil && this.time < unit._iceShieldCdUntil)) return false;
     const victims = this.contactEnemies(unit);
@@ -841,14 +850,18 @@ export class BattleEngine {
   }
 
   tryAttack(unit) {
-    if (unit.isDefensive() && unit.atk <= 0) return false;
+    if (unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
+    // 飞鞋怪：首次碰到目标前不普通攻击（第一次攻击 = 接触时的特殊攻击击晕）
+    if (unit.cardId === 23 && !unit._firstContactStun) return false;
     // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
     if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
-    // 减速：攻速减半（冷却计时器递减减半）
+    // 减速：攻速减半(冷却计时器递减减半)
     const slowMult = unit.slowedUntil && this.time < unit.slowedUntil ? 0.5 : 1;
     unit.atkTimer -= TICK_INTERVAL * slowMult;
     if (unit.atkTimer > 0) return false;
+
+    if (unit.cardId === 58) return this.tryMushroomAttack(unit);
 
     if (unit.atkRate === 3 || unit.cardId === 25) {
       return this.tryTripleAttack(unit);
@@ -857,7 +870,10 @@ export class BattleEngine {
     const target = this.chooseTarget(unit);
     if (!target) return false;
 
-    unit.atkTimer = getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit);
+    unit.atkTimer = Math.max(
+      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+      unitAnimPlayer.resolveAttackDuration(unit),
+    );
     const dmg = roundBattleAmount(
       Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
     );
@@ -883,7 +899,7 @@ export class BattleEngine {
       this.fireProjectile(unit, target, dmg, { trajectory: traj, targetUid: target.uid });
     } else {
       unitAnimPlayer.triggerAttack(unit, this);
-      // 首次攻击特殊动画并击晕（烘焙了 secondAttackStatus 的单位，如飞鞋怪）
+      // 首次攻击特殊动画并击晕(烘焙了 secondAttackStatus 的单位，如飞鞋怪)
       if (!unit._firstAttackDone && unitAnimPlayer.hasAnimState(unit.res, 'secondAttackStatus')) {
         unit._firstAttackDone = true;
         const dur = unitAnimPlayer.animDurationOf(unit.res, 'secondAttackStatus', 0.85);
@@ -893,7 +909,7 @@ export class BattleEngine {
           this.pushLog(`【${unit.name}】首次攻击击晕 ${target.name}`);
         }
       }
-      // 统一近战结算（包含溅射、特性处理）
+      // 统一近战结算(包含溅射、特性处理)
       this.resolveMeleeImpact(unit, target, dmg);
       if (!target.alive) {
         this.pushLog(`${unit.name} 击败 ${target.name}`);
@@ -903,7 +919,10 @@ export class BattleEngine {
   }
 
   tryTripleAttack(unit) {
-    unit.atkTimer = getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit);
+    unit.atkTimer = Math.max(
+      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+      unitAnimPlayer.resolveAttackDuration(unit),
+    );
     const dmg = roundBattleAmount(
       Math.max(1, (unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)) * 0.5),
     );
@@ -954,6 +973,77 @@ export class BattleEngine {
     return false;
   }
 
+  tryMushroomAttack(unit) {
+    const targets = this.units.filter(
+      (target) => this.isValidEnemyTarget(unit, target),
+    );
+    if (!targets.length) return false;
+
+    const attackDuration = unitAnimPlayer.resolveAttackDuration(unit);
+    const bubbleDelay = unitAnimPlayer.resolveAnimationFrameDelay(
+      unit,
+      'attacking',
+      20,
+      attackDuration * 0.25,
+    );
+    const damageDelay = unitAnimPlayer.resolveAnimationFrameDelay(
+      unit,
+      'attacking',
+      34,
+      attackDuration * 0.425,
+    );
+    const damage = roundBattleAmount(
+      Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
+    );
+
+    unit.atkTimer = Math.max(
+      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+      attackDuration,
+    );
+    unitAnimPlayer.triggerAttack(unit, this, attackDuration);
+    audio.playAttack(unit.cardId, unit);
+
+    this.skillFx.push({
+      kind: 'mushroom_bubble',
+      skillId: 58,
+      lane: unit.lane,
+      col: unit.col,
+      fullScreen: true,
+      startAt: this.time + bubbleDelay,
+      t: 0,
+      duration: Math.max(0.2, attackDuration - bubbleDelay),
+      life: Math.max(0.2, attackDuration - bubbleDelay),
+    });
+    this.skillEffects = this.skillFx;
+    this.pendingDamageEvents.push({
+      at: this.time + damageDelay,
+      sourceUid: unit.uid,
+      targetUids: targets.map((target) => target.uid),
+      damage,
+    });
+    return true;
+  }
+
+  updatePendingDamageEvents() {
+    if (!this.pendingDamageEvents.length) return;
+    const pending = [];
+    for (const event of this.pendingDamageEvents) {
+      if (event.at > this.time + 1e-9) {
+        pending.push(event);
+        continue;
+      }
+      const attacker = this.units.find((unit) => unit.uid === event.sourceUid);
+      if (!attacker) continue;
+      for (const uid of event.targetUids ?? []) {
+        const target = this.units.find((unit) => unit.uid === uid && unit.alive);
+        if (!target) continue;
+        this.spawnImpactFx(target.lane, target.col, event.damage, attacker.res);
+        this.applyCardHit(attacker, target, event.damage, { ranged: true });
+      }
+    }
+    this.pendingDamageEvents = pending;
+  }
+
   fireProjectile(unit, target, damage, opts = {}) {
     unitAnimPlayer.triggerAttack(unit, this);
     const trajectory = opts.trajectory ?? 'straight';
@@ -964,7 +1054,7 @@ export class BattleEngine {
       ? baseHitCol
       : (opts.hitCol ?? getProjectileHitFrac(unit.team, target.col));
     const resolveCol = isBaseShot ? baseHitCol : (opts.resolveCol ?? hitCol);
-    // 子弹在攻击动画的出手帧（releaseFrame）才发射，与动画动作同步
+    // 子弹在攻击动画的出手帧(releaseFrame)才发射，与动画动作同步
     const releaseDelay = unitAnimPlayer.resolveAttackReleaseDelay(unit);
     this.projectiles.push(
       new Projectile({
@@ -992,6 +1082,16 @@ export class BattleEngine {
   updateProjectiles(dt) {
     for (const p of this.projectiles) {
       if (p.done) continue;
+      if (p.targetUid && !p.collidedUnit) {
+        const movingTarget = this.units.find(
+          (unit) => unit.uid === p.targetUid && unit.alive && unit.team !== p.owner,
+        );
+        if (movingTarget) {
+          p.hitLane = movingTarget.lane;
+          p.hitCol = getProjectileHitFrac(p.owner, movingTarget.col);
+          p.resolveCol = p.hitCol;
+        }
+      }
       const prevX = p.x;
       p.update(dt);
       if (p.launched) p.flightT = (p.flightT ?? 0) + dt;
@@ -1025,7 +1125,7 @@ export class BattleEngine {
     for (const unit of this.units) {
       if (!unit.alive || !unit.isMovable()) continue;
 
-      // 钻地单位（地道工兵/钻地大蒜）：从地下直达敌方阵营最后一格，爬出后攻击基地
+      // 钻地单位(地道工兵/钻地大蒜)：从地下直达敌方阵营最后一格，爬出后攻击基地
       if (unit.atkStyle === 6) {
         this.updateBurrowMovement(unit, dt);
         continue;
@@ -1039,6 +1139,7 @@ export class BattleEngine {
       }
 
       if (unit._attackAnimUntil && this.time < unit._attackAnimUntil) {
+        if (Number.isFinite(unit._attackLockCol)) unit.col = unit._attackLockCol;
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
         continue;
@@ -1054,7 +1155,7 @@ export class BattleEngine {
       const dir = this.getMoveDir(unit);
       const gridCol = this.getUnitGridCol(unit);
 
-      // 跳跃大耳怪（special 5）：跳跃中从起点插值越过目标格
+      // 跳跃大耳怪(special 5)：跳跃中从起点插值越过目标格
       if (unit._jumpUntil && this.time < unit._jumpUntil) {
         const span = Math.max(0.001, unit._jumpUntil - unit._jumpStart);
         const frac = Math.min(1, (this.time - unit._jumpStart) / span);
@@ -1064,8 +1165,8 @@ export class BattleEngine {
         continue;
       }
 
-      // 跳跃大耳怪（special 5）：前方一格有阻挡敌人 → 跳过一格越过首个单位（仅一次）；
-      // 若落点超出战场（后面是基地），直接跳到最后一格（COLS-1）打基地
+      // 跳跃大耳怪(special 5)：前方一格有阻挡敌人 → 跳过一格越过首个单位(仅一次)；
+      // 若落点超出战场(后面是基地)，直接跳到最后一格(COLS-1)打基地
       if (unit.specialEffect === 5 && !unit._jumpedOnce) {
         const aheadCol = gridCol + dir;
         if (aheadCol >= 0 && aheadCol < COLS && this.hasBlockingEnemyInCell(unit, aheadCol)) {
@@ -1078,30 +1179,35 @@ export class BattleEngine {
             unit._jumpUntil = this.time + 0.9;
             unit.renderX = unit.col;
             unit.renderY = unit.lane;
-            // 跳跃大耳怪：跳跃音效（jump_31.mp3）
+            // 跳跃大耳怪：跳跃音效(jump_31.mp3)
             audio.playSfx('jump_31', { tier: 'subtle' });
             continue;
           }
         }
       }
 
-      // 攻击范围内有敌方目标 → 禁止移动，原地攻击（贴脸打）
+      // 停止移动判定：
+      //  - 近战(射程1)：必须「接触」前方格才有敌人阻挡才停 → 走到敌人面前才攻击（修复"距离没到就攻击"）
+      //  - 远程(射程>1)：射程内有敌方目标即可停
       // 飞鞋怪例外：必须「碰到」目标才触发特殊攻击击晕，接触前继续前进
       if (unit.cardId === 23 && !unit._firstContactStun) {
         // 继续移动，直到撞到敌人触发 tryFirstContactStun
-      } else if (this.getEnemiesInLane(unit, unit.lane).length > 0) {
+      } else if (
+        this.hasBlockingEnemyInCell(unit, gridCol + dir) ||
+        (unit.range > 1 && this.getEnemiesInLane(unit, unit.lane).length > 0)
+      ) {
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
         continue;
       }
 
       if (this.hasBlockingEnemyInCell(unit, gridCol)) {
-        // 撞到阻挡敌人：接触点爆闪（bump 特效），节流避免连续闪烁
+        // 撞到阻挡敌人：接触点爆闪(bump 特效)，节流避免连续闪烁
         if (!unit._lastBumpAt || this.time - unit._lastBumpAt > 0.6) {
           unit._lastBumpAt = this.time;
           this.spawnBumpFx(unit.lane, unit.col);
         }
-        // 飞鞋怪：首次碰到敌方目标立刻释放特殊攻击击晕（先手控制）
+        // 飞鞋怪：首次碰到敌方目标立刻释放特殊攻击击晕(先手控制)
         this.tryFirstContactStun(unit);
         if (isSuicideCard(unit) && this.trySuicideBomber(unit)) {
           unit.renderX = unit.col;
@@ -1198,7 +1304,7 @@ export class BattleEngine {
       this.pushLog(`【${unit.name}】爬出地面，开始攻击基地`);
     } else {
       unit.col = nextCol;
-      // 钻地移动音（move_43，节流）
+      // 钻地移动音(move_43，节流)
       if (!unit._burrowSoundAt || this.time - unit._burrowSoundAt > 1.2) {
         unit._burrowSoundAt = this.time;
         audio.playMove(unit.cardId);
@@ -1239,7 +1345,7 @@ export class BattleEngine {
       unit.alive = true;
       unit.hp = unit.maxHp;
       unit._deathUntil = undefined;
-      this.pushLog(`【${unit.name}】满血复活（${unit._reviveCount}/2）`);
+      this.pushLog(`【${unit.name}】满血复活(${unit._reviveCount}/2)`);
       return;
     }
 
@@ -1261,7 +1367,7 @@ export class BattleEngine {
     }
   }
 
-  /** 召唤一只卡牌单位到指定位置附近（用于死亡分身/定时造怪） */
+  /** 召唤一只卡牌单位到指定位置附近(用于死亡分身/定时造怪) */
   spawnSummon(cardId, lane, col, team) {
     const card = this.db.getById(cardId);
     if (!card) return null;
@@ -1321,7 +1427,7 @@ export class BattleEngine {
     this.pushLog(`【${unit.name}】死亡眩晕 ${2 * radius + 1}x${2 * radius + 1}`);
   }
 
-  /** 技能释放特效（由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制） */
+  /** 技能释放特效(由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制) */
   pushSkillEffect(kind, target, radius, skillId, duration, loop = false) {
     const fullScreen = !target || target.lane == null || target.col == null;
     this.skillFx.push({
@@ -1337,7 +1443,7 @@ export class BattleEngine {
     });
   }
 
-  /** 子弹命中特效（命中点 baoza 爆炸；寿命放宽以容纳长动画，渲染端播完淡出） */
+  /** 子弹命中特效(命中点 baoza 爆炸；寿命放宽以容纳长动画，渲染端播完淡出) */
   spawnImpactFx(lane, col, amount, res = null) {
     this.impactFx.push({
       lane,
@@ -1349,7 +1455,7 @@ export class BattleEngine {
     });
   }
 
-  /** 白光斩（帶刀中尉）：对自身前方所有敌方单位造成伤害 */
+  /** 白光斩(帶刀中尉)：对自身前方所有敌方单位造成伤害 */
   whiteSlashStrike(attacker, damage) {
     if (!attacker?.alive) return;
     const dir = attacker.team === 'player' ? 1 : -1;
@@ -1366,7 +1472,7 @@ export class BattleEngine {
   }
 
   /**
-   * 统一命中结算：伤害 + 全部卡牌特性（近战与远程共用）。
+   * 统一命中结算：伤害 + 全部卡牌特性(近战与远程共用)。
    * 覆盖：吸血/命中回血/总生命回血/偷资源/中毒/眩晕/定身/冰冻/减速/灼烧/
    * 克制倍率/加资源/秒杀/白光斩/受害者反射/火图腾灼烧近战。
    */
@@ -1383,27 +1489,29 @@ export class BattleEngine {
     // 邪恶狼骑：对防御类伤害 ×2；疯狂战士：对远程/法师伤害 ×2
     if (traits.doubleVsDefender && (vic.isProtector?.() || vic.isDefensive?.() || vic.atkStyle === 1)) dmg *= 2;
     if (traits.doubleVsRanged && vic.isRanged?.()) dmg *= 2;
-    // 石巨人：重拳秒杀敌方地面单位，对橙、红卡（quality>=5）无效
+    // 石巨人：重拳秒杀敌方地面单位，对橙、红卡(quality>=5)无效
     if (traits.executeLowQuality && !vic.isFlying?.() && (vic.quality ?? 1) < 5) dmg = Math.max(dmg, vic.hp);
     dmg = roundBattleAmount(Math.max(1, dmg));
 
     const dealt = vic.takeDamage(dmg, t);
     if (dealt > 0) this.spawnFloat(vic.lane, vic.col, -dealt);
 
+    let healedAttacker = false;
     if (traits.lifestealRatio) {
       const heal = Math.max(0, dealt * traits.lifestealRatio);
-      if (heal > 0) attacker.heal(heal);
+      if (heal > 0) healedAttacker = attacker.heal(heal) > 0 || healedAttacker;
     }
     if (traits.healOnHitRatio) {
       const heal = Math.max(0, dealt * traits.healOnHitRatio);
-      if (heal > 0) attacker.heal(heal);
+      if (heal > 0) healedAttacker = attacker.heal(heal) > 0 || healedAttacker;
     }
-    // 恢复史莱姆：每攻击一次恢复自身总生命值的20%（8秒冷却）
+    // 恢复史莱姆：每攻击一次恢复自身总生命值的20%(8秒冷却)
     if (traits.healMaxHpOnHit && (!attacker._healMaxHpCdUntil || t >= attacker._healMaxHpCdUntil)) {
-      attacker.heal(attacker.maxHp * traits.healMaxHpOnHit);
+      healedAttacker = attacker.heal(attacker.maxHp * traits.healMaxHpOnHit) > 0 || healedAttacker;
       attacker._healMaxHpCdUntil = t + (traits.healCooldownSec ?? 0);
     }
-    // 大肚神偷：偷取1点资源（对英雄无效——打基地不经过此路径）
+    if (healedAttacker) audio.playHeal(attacker);
+    // 大肚神偷：偷取1点资源(对英雄无效——打基地不经过此路径)
     if (traits.stealResource) {
       if (this.sunlight < MAX_RESOURCE) this.sunlight += 1;
       if (this.food < MAX_RESOURCE) this.food += 1;
@@ -1436,7 +1544,7 @@ export class BattleEngine {
       this.whiteSlashStrike(attacker, dealt);
     }
 
-    // 受害者反射：荆棘战士/巨盾核桃卫兵（近战）、战盔巨头怪（远程子弹）
+    // 受害者反射：荆棘战士/巨盾核桃卫兵(近战)、战盔巨头怪(远程子弹)
     const vicTraits = getCardTraits(vic.cardId) || {};
     const reflectChance = ranged ? vicTraits.projectileReflectChance : vicTraits.meleeReflectChance;
     if (attacker.alive && reflectChance && Math.random() < reflectChance) {
@@ -1454,7 +1562,7 @@ export class BattleEngine {
     return dealt;
   }
 
-  /** 统一处理子弹命中结算，应用溅射与卡牌特性（中毒、眩晕、吸血、治疗、减速等） */
+  /** 统一处理子弹命中结算，应用溅射与卡牌特性(中毒、眩晕、吸血、治疗、减速等) */
   resolveProjectileImpact(proj, primary) {
     const engine = this;
     if (!proj) return;
@@ -1511,7 +1619,7 @@ export class BattleEngine {
     }
   }
 
-  /** 统一处理近战命中结算（近战直接命中时调用），应用溅射与卡牌特性 */
+  /** 统一处理近战命中结算(近战直接命中时调用)，应用溅射与卡牌特性 */
   resolveMeleeImpact(attacker, primary, damage) {
     if (!attacker || !primary) return;
     const pat = getAttackPattern(attacker.cardId) || null;
@@ -1564,14 +1672,24 @@ export class BattleEngine {
     }
   }
 
-  /** 碰撞特效（bump）：移动单位撞到阻挡敌人时爆闪 */
+  /** 碰撞特效(bump)：移动单位撞到阻挡敌人时爆闪 */
   spawnBumpFx(lane, col) {
     this.bumpFx.push({ lane, col, t: 0, life: 0.55 });
   }
 
   updateFx(dt) {
-    for (const fx of this.skillFx) fx.t += dt;
-    this.skillFx = this.skillFx.filter((fx) => fx.t < fx.duration);
+    for (const fx of this.skillFx) {
+      if (fx.startAt != null && this.time < fx.startAt) continue;
+      const activeDt = fx.startAt == null
+        ? dt
+        : Math.max(0, this.time - Math.max(fx.startAt, this.time - dt));
+      fx.t += activeDt;
+      if (Number.isFinite(fx.life)) fx.life = Math.max(0, fx.life - activeDt);
+    }
+    this.skillFx = this.skillFx.filter(
+      (fx) => (fx.startAt != null && this.time < fx.startAt)
+        || (fx.t < fx.duration && (!Number.isFinite(fx.life) || fx.life > 0)),
+    );
     this.skillEffects = this.skillFx;
     for (const fx of this.impactFx) fx.t += dt;
     this.impactFx = this.impactFx.filter((fx) => fx.t < fx.life);
