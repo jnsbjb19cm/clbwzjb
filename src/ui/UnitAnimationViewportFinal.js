@@ -1,0 +1,203 @@
+import {
+  isEffectivelyFlying,
+  unitAnimPlayer,
+} from '../battle/UnitAnimPlayer.js';
+import {
+  drawOffsetYForUnit,
+  FOOT_ANCHOR_RES,
+  resNum,
+} from '../battle/unitDisplayTuning.js';
+
+const PATCH_FLAG = Symbol.for('clbwzzz.unitAnimationViewportFinal');
+const ATTACK_MIN_FRAME_RATE = 24;
+
+function isAttackVisualState(state, requested) {
+  const key = String(state ?? '');
+  return requested === 'attacking'
+    || key === 'attacking'
+    || key.startsWith('attacking_')
+    || key.startsWith('attack_');
+}
+
+function attackFrameRate(anim) {
+  return Math.max(ATTACK_MIN_FRAME_RATE, Number(anim?.frameRate) || 12);
+}
+
+function footFracFor(pack, state) {
+  const drawFootY = pack?.meta?.drawFootY;
+  if (drawFootY) {
+    const exact = Number(drawFootY[state]);
+    if (Number.isFinite(exact)) return exact;
+    const idle = Number(drawFootY.default);
+    if (Number.isFinite(idle)) return idle;
+    const flying = Number(drawFootY.flying);
+    if (Number.isFinite(flying)) return flying;
+  }
+  const bounds = pack?.meta?.uniformBounds;
+  const frameH = Number(pack?.meta?.frameH) || 1;
+  return bounds ? (bounds.bottom + 1) / frameH : 0.88;
+}
+
+/**
+ * 攻击帧的可见区域与人物缩放区域必须解耦：
+ * - source/draw bounds：完整源帧，保证法杖、法阵、刀光等不再被人物框裁掉；
+ * - scale bounds：仍然使用 uniformBounds，人物本体尺寸不会因为 600px Debug/安全画布而缩小；
+ * - 坐标：允许出现负的 FIELD 坐标。真正裁剪边界是已经扩展到整个战斗视口的 Canvas，
+ *   12x5 网格的 x=0/y=0 不再是视觉裁剪边界。
+ */
+function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
+  flipX = false,
+  footY = null,
+  advanceClock = true,
+} = {}) {
+  const anim = pack?.meta?.animations?.[state];
+  if (!anim?.frames?.length) return false;
+
+  const frameRate = attackFrameRate(anim);
+  const frameDuration = 1 / frameRate;
+  const clockKey = `${unit.uid}:${state}`;
+  let clock = player.clocks.get(clockKey) ?? 0;
+
+  if (advanceClock) {
+    const now = Number(engine?.time) || 0;
+    const previous = player.lastDrawTimes.get(unit.uid);
+    const delta = previous == null ? 0 : Math.max(0, now - previous);
+    player.lastDrawTimes.set(unit.uid, now);
+    clock += delta;
+    player.clocks.set(clockKey, clock);
+  }
+
+  const frameCount = anim.frames.length;
+  const frameIndex = anim.loop
+    ? Math.floor(clock / frameDuration) % frameCount
+    : Math.min(frameCount - 1, Math.max(0, Math.floor(clock / frameDuration)));
+  const frame = anim.frames[frameIndex];
+  if (!frame) return false;
+
+  const frameW = Number(frame.w ?? pack.meta.frameW) || 1;
+  const frameH = Number(frame.h ?? pack.meta.frameH) || 1;
+  const scaleBounds = pack.meta.uniformBounds ?? {
+    left: 0,
+    top: 0,
+    right: frameW - 1,
+    bottom: frameH - 1,
+  };
+  const scaleW = Math.max(1, scaleBounds.right - scaleBounds.left + 1);
+  const scaleH = Math.max(1, scaleBounds.bottom - scaleBounds.top + 1);
+  const flying = isEffectivelyFlying(unit);
+  const boost = Number(pack.meta.scaleBoost) || 1.12;
+  const margin = flying ? 0.94 : 0.98;
+  const scale = Math.min(boxW / scaleW, boxH / scaleH) * margin * boost;
+
+  const stableLeft = boxX + (boxW - scaleW * scale) / 2;
+  const stableTop = boxY + (boxH - scaleH * scale) / 2;
+
+  // 完整帧从源坐标 0,0 开始；把 uniformBounds.left/top 精确映射回稳定人物框。
+  // 不能再用“完整帧自身居中”，否则 600px 帧会把人物从格子中心推走。
+  let dx = stableLeft - scaleBounds.left * scale;
+  let dy = stableTop - scaleBounds.top * scale;
+
+  const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
+  const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
+  const footPad = Number(pack.meta.footOpaqueInset) || 0;
+  dy += offsetY;
+  if (footY != null) {
+    dy = footY
+      - footFracFor(pack, state) * frameH * scale
+      + offsetY
+      + footPad * scale;
+  }
+
+  if (!Number.isFinite(dx)) dx = boxX;
+  if (!Number.isFinite(dy)) dy = boxY;
+  // 注意：这里故意不 clamp 到 0。负 FIELD 坐标属于左右/上方 viewport overscan。
+
+  let alpha = 1;
+  if (unit._spawnFadeDur) {
+    if (unit._spawnFadeStart == null) unit._spawnFadeStart = Number(engine?.time) || 0;
+    alpha = Math.min(1, Math.max(
+      0,
+      ((Number(engine?.time) || 0) - unit._spawnFadeStart) / unit._spawnFadeDur,
+    ));
+    if (alpha <= 0) return false;
+  }
+
+  const srcX = frame.x;
+  const srcY = frame.y;
+  const dw = frameW * scale;
+  const dh = frameH * scale;
+
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  if (flipX) {
+    ctx.translate(dx + dw, dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(pack.sheet, srcX, srcY, frameW, frameH, 0, 0, dw, dh);
+  } else {
+    ctx.drawImage(pack.sheet, srcX, srcY, frameW, frameH, dx, dy, dw, dh);
+  }
+  ctx.restore();
+
+  player.__viewportAttackAudit = {
+    res: Number(unit.res),
+    state,
+    frameIndex,
+    frameW,
+    frameH,
+    scaleBounds: { ...scaleBounds },
+    dx,
+    dy,
+    usesFullSourceFrame: true,
+    clampsToLogicalGrid: false,
+  };
+  return true;
+}
+
+export function installUnitAnimationViewportFinal() {
+  if (globalThis[PATCH_FLAG]) return;
+  globalThis[PATCH_FLAG] = true;
+
+  const originalDraw = unitAnimPlayer.draw.bind(unitAnimPlayer);
+  unitAnimPlayer.draw = function drawAttackOverflowAware(
+    ctx,
+    unit,
+    engine,
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    options = {},
+  ) {
+    const key = String(unit?.res ?? '');
+    const pack = this.ready.get(key);
+    if (!pack) return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
+
+    const picked = this.pickDrawState(pack, unit, engine);
+    if (!picked?.state || !isAttackVisualState(picked.state, picked.requested)) {
+      return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
+    }
+
+    return drawAttackFrame(
+      this,
+      ctx,
+      unit,
+      engine,
+      pack,
+      picked.state,
+      boxX,
+      boxY,
+      boxW,
+      boxH,
+      options,
+    );
+  };
+
+  window.__verifyUnitAnimationViewportFinal = () => ({
+    enabled: true,
+    attackMinFrameRate: ATTACK_MIN_FRAME_RATE,
+    fullSourceFrameForAttacks: true,
+    scaleUsesUniformBounds: true,
+    logicalGridClampRemoved: true,
+    lastAttack: unitAnimPlayer.__viewportAttackAudit ?? null,
+  });
+}
