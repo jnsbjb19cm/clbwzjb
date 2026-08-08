@@ -162,6 +162,33 @@ export function installBattleAttackTimingFix() {
     return result;
   };
 
+  /*
+   * 自爆卡原来只改 HP / 飘字，没有真正的命中视觉；尤其炸基地时因为基地在网格外，
+   * 看起来像“到边界后特效消失”。在结算前记录真实受击点，成功自爆后补同源爆炸特效。
+   */
+  const originalTrySuicideBomber = BattleEngine.prototype.trySuicideBomber;
+  BattleEngine.prototype.trySuicideBomber = function trySuicideBomberWithImpactFx(unit) {
+    const victims = this.findSuicideVictims?.(unit)?.map((victim) => ({
+      uid: victim.uid,
+      lane: victim.lane,
+      col: victim.col,
+    })) ?? [];
+    const hitsBase = Boolean(unit?.attackingBase && !this.hasBaseLaneBlocker(unit));
+    const baseCol = hitsBase ? unit.getBaseFracCol() : null;
+    const lane = unit?.lane;
+    const damage = roundBattleAmount(Math.max(1, Number(unit?.atk) || 1));
+    const result = originalTrySuicideBomber.call(this, unit);
+    if (!result) return result;
+
+    for (const victim of victims) {
+      this.spawnImpactFx(victim.lane, victim.col, damage, unit.res);
+    }
+    if (hitsBase && baseCol != null) {
+      this.spawnImpactFx(lane, baseCol, damage, unit.res);
+    }
+    return result;
+  };
+
   const originalTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackAtAnimationRelease(unit) {
     if (unit.isDefensive() && unit.atk <= 0) return false;
