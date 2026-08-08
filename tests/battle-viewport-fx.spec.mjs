@@ -100,3 +100,39 @@ test('freeze is strong blue and poison is earth green while different DOT kinds 
   expect(result.swallow?.lastAudit?.burning).toBeFalsy();
   expect(result.swallow?.lastAudit?.dotKinds).toEqual(['swallow']);
 });
+
+test('mushroom attack frames are rebaked on a wide multi-column canvas without touching frame edges', async ({ page }) => {
+  await openFixture(page);
+
+  const result = await page.evaluate(async () => {
+    const response = await fetch('/sprites/unit_anim/58.json', { cache: 'no-store' });
+    if (!response.ok) return { ok: false, status: response.status };
+    const meta = await response.json();
+    const attackEntries = Object.entries(meta.animations ?? {})
+      .filter(([key, animation]) => key === 'attacking' || key.startsWith('attack_') || animation?.isAttack);
+    const frames = attackEntries.flatMap(([, animation]) => animation.frames ?? []);
+    const margins = frames.map((frame) => ({
+      left: frame.bounds?.left ?? 0,
+      top: frame.bounds?.top ?? 0,
+      right: meta.frameW - 1 - (frame.bounds?.right ?? meta.frameW - 1),
+      bottom: meta.frameH - 1 - (frame.bounds?.bottom ?? meta.frameH - 1),
+    }));
+    return {
+      ok: true,
+      frameW: meta.frameW,
+      frameH: meta.frameH,
+      sheetLayout: meta.sheetLayout,
+      attackFrames: frames.length,
+      minMargin: margins.length
+        ? Math.min(...margins.flatMap((margin) => [margin.left, margin.top, margin.right, margin.bottom]))
+        : -1,
+    };
+  });
+
+  expect(result.ok).toBeTruthy();
+  expect(result.frameW).toBeGreaterThanOrEqual(600);
+  expect(result.frameH).toBeGreaterThanOrEqual(600);
+  expect(result.sheetLayout?.mode).toBe('columns');
+  expect(result.attackFrames).toBeGreaterThan(0);
+  expect(result.minMargin).toBeGreaterThan(2);
+});
