@@ -9,6 +9,7 @@ import { getCardTraits, isSuicideCard } from '../core/CardTraitRegistry.js';
 import { audio } from '../core/AudioManager.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleAttackTimingFix');
+const UNLOADED_ATTACK_RELEASE_FALLBACK = 0.42;
 
 function queueAttackRelease(engine, action) {
   engine._pendingAttackReleases ??= [];
@@ -16,6 +17,16 @@ function queueAttackRelease(engine, action) {
   if (engine._pendingAttackReleases.length > 256) {
     engine._pendingAttackReleases.splice(0, engine._pendingAttackReleases.length - 256);
   }
+}
+
+/**
+ * 动画资源尚未 preload 完成时，完整动画时长可以继续用 3.5s 兜底防止动作被截断，
+ * 但“伤害出手帧”不能跟着拖到 3.5*0.42≈1.47s。
+ * 否则首轮攻击会因为网络/资源加载速度而改变实际战斗节奏。
+ */
+function resolveAttackReleaseDelay(unit) {
+  if (!unitAnimPlayer.hasAnim(unit?.res)) return UNLOADED_ATTACK_RELEASE_FALLBACK;
+  return Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
 }
 
 function resolveReleasedAttack(engine, action) {
@@ -68,9 +79,12 @@ function resolveReleasedAttack(engine, action) {
     }
 
     if (engine.hasBaseLaneBlocker(unit)) return;
+    const baseCol = unit.getBaseFracCol();
     const applied = engine.damageBase(action.targetBase, action.damage);
     if (applied > 0) {
-      engine.spawnFloat(action.lane, unit.getBaseFracCol(), -applied);
+      // 基地位于 12x5 网格外；命中特效必须保留真实基地坐标，交给全视口 Canvas 绘制。
+      engine.spawnImpactFx(action.lane, baseCol, applied, unit.res);
+      engine.spawnFloat(action.lane, baseCol, -applied);
     }
     return;
   }
@@ -148,7 +162,7 @@ export function installBattleAttackTimingFix() {
         Math.max(1, unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)),
       );
       unitAnimPlayer.triggerAttack(unit, this);
-      const releaseDelay = Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
+      const releaseDelay = resolveAttackReleaseDelay(unit);
       queueAttackRelease(this, {
         at: this.time + releaseDelay,
         sourceUid: unit.uid,
@@ -178,10 +192,7 @@ export function installBattleAttackTimingFix() {
     const trajectory = ranged && unit.isParabola?.() ? 'parabola' : 'straight';
 
     unitAnimPlayer.triggerAttack(unit, this);
-    const releaseDelay = Math.max(
-      0.035,
-      unitAnimPlayer.resolveAttackReleaseDelay(unit),
-    );
+    const releaseDelay = resolveAttackReleaseDelay(unit);
 
     const action = {
       at: this.time + releaseDelay,
