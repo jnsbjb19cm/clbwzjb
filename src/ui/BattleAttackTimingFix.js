@@ -117,10 +117,10 @@ function resolveReleasedAttack(engine, action) {
     return;
   }
 
-  if (!target || target.lane !== unit.lane) return;
-  if (Math.abs(target.col - unit.col) > 1.28) return;
+  // 近战目标在起手时已经通过距离/阻挡校验并锁定；动作期间目标继续移动不能取消本次出手。
+  // 出手帧只确认它仍然存活且没有跨路，随后按起手时记录的伤害结算。
+  if (!target || target.lane !== action.targetLane) return;
 
-  // 统一近战结算(溅射形状、特性、死亡链路)——原 BattleEngine.resolveMeleeImpact
   engine.resolveMeleeImpact(unit, target, action.damage);
   if (!target.alive) engine.pushLog(`${unit.name} 击败 ${target.name}`);
 }
