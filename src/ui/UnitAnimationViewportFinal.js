@@ -9,7 +9,7 @@ import {
 } from '../battle/unitDisplayTuning.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.unitAnimationViewportFinal');
-const ATTACK_MIN_FRAME_RATE = 24;
+const ACTION_MIN_FRAME_RATE = 24;
 
 function isAttackVisualState(state) {
   const key = String(state ?? '');
@@ -18,8 +18,14 @@ function isAttackVisualState(state) {
     || key.startsWith('attack_');
 }
 
-function attackFrameRate(anim) {
-  return Math.max(ATTACK_MIN_FRAME_RATE, Number(anim?.frameRate) || 12);
+function isOverflowActionState(state) {
+  const key = String(state ?? '');
+  return isAttackVisualState(key)
+    || key === 'secondAttackStatus';
+}
+
+function actionFrameRate(anim) {
+  return Math.max(ACTION_MIN_FRAME_RATE, Number(anim?.frameRate) || 12);
 }
 
 function footFracFor(pack, state) {
@@ -38,13 +44,13 @@ function footFracFor(pack, state) {
 }
 
 /**
- * 攻击帧的可见区域与人物缩放区域必须解耦：
- * - source/draw bounds：完整源帧，保证法杖、法阵、刀光等不再被人物框裁掉；
- * - scale bounds：仍然使用 uniformBounds，人物本体尺寸不会因为 600px Debug/安全画布而缩小；
- * - 坐标：允许出现负的 FIELD 坐标。真正裁剪边界是已经扩展到整个战斗视口的 Canvas，
+ * 攻击/首次特殊攻击的可见区域与人物缩放区域必须解耦：
+ * - source/draw bounds：完整源帧，保证法杖、法阵、飞鞋怪首次攻击等不再被人物框裁掉；
+ * - scale bounds：仍然使用 uniformBounds，人物本体尺寸不会因为大 Debug/安全画布而缩小；
+ * - 坐标：允许出现负的 FIELD 坐标。真正裁剪边界是整个战斗视口 Canvas，
  *   12x5 网格的 x=0/y=0 不再是视觉裁剪边界。
  */
-function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
+function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
   flipX = false,
   footY = null,
   advanceClock = true,
@@ -52,7 +58,7 @@ function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, box
   const anim = pack?.meta?.animations?.[state];
   if (!anim?.frames?.length) return false;
 
-  const frameRate = attackFrameRate(anim);
+  const frameRate = actionFrameRate(anim);
   const frameDuration = 1 / frameRate;
   const clockKey = `${unit.uid}:${state}`;
   let clock = player.clocks.get(clockKey) ?? 0;
@@ -91,8 +97,6 @@ function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, box
   const stableLeft = boxX + (boxW - scaleW * scale) / 2;
   const stableTop = boxY + (boxH - scaleH * scale) / 2;
 
-  // 完整帧从源坐标 0,0 开始；把 uniformBounds 精确映射回稳定人物框。
-  // 对手水平镜像时要用镜像后的 bounds 左缘，否则大帧会把人物向左右推移。
   const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
   const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;
   let dx = stableLeft - sourceBodyLeft * scale;
@@ -111,7 +115,6 @@ function drawAttackFrame(player, ctx, unit, engine, pack, state, boxX, boxY, box
 
   if (!Number.isFinite(dx)) dx = boxX;
   if (!Number.isFinite(dy)) dy = boxY;
-  // 注意：这里故意不 clamp 到 0。负 FIELD 坐标属于左右/上方 viewport overscan。
 
   let alpha = 1;
   if (unit._spawnFadeDur) {
@@ -160,7 +163,7 @@ export function installUnitAnimationViewportFinal() {
   globalThis[PATCH_FLAG] = true;
 
   const originalDraw = unitAnimPlayer.draw.bind(unitAnimPlayer);
-  unitAnimPlayer.draw = function drawAttackOverflowAware(
+  unitAnimPlayer.draw = function drawOverflowAwareAction(
     ctx,
     unit,
     engine,
@@ -175,11 +178,11 @@ export function installUnitAnimationViewportFinal() {
     if (!pack) return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
 
     const picked = this.pickDrawState(pack, unit, engine);
-    if (!picked?.state || !isAttackVisualState(picked.state)) {
+    if (!picked?.state || !isOverflowActionState(picked.state)) {
       return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
     }
 
-    return drawAttackFrame(
+    return drawOverflowActionFrame(
       this,
       ctx,
       unit,
@@ -196,13 +199,15 @@ export function installUnitAnimationViewportFinal() {
 
   window.__verifyUnitAnimationViewportFinal = () => ({
     enabled: true,
-    attackMinFrameRate: ATTACK_MIN_FRAME_RATE,
+    attackMinFrameRate: ACTION_MIN_FRAME_RATE,
     fullSourceFrameForAttacks: true,
+    fullSourceFrameForFirstSpecial: true,
     scaleUsesUniformBounds: true,
     logicalGridClampRemoved: true,
     recognizesHpAttackState: isAttackVisualState('attacking_100'),
     recognizesAttackAlias: isAttackVisualState('attack_60'),
-    ignoresIdleFallback: !isAttackVisualState('default_100'),
+    recognizesFlyShoeFirstSpecial: isOverflowActionState('secondAttackStatus'),
+    ignoresIdleFallback: !isOverflowActionState('default_100'),
     lastAttack: unitAnimPlayer.__viewportAttackAudit ?? null,
   });
 }
