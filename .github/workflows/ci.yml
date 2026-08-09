@@ -87,3 +87,6 @@ jobs:
 
       - name: Audit every rebaked unit animation frame
         run: npm run verify:unit-animation-bounds
+
+      - name: Audit every projectile impact animation frame
+        run: npm run verify:bullet-animation-bounds
