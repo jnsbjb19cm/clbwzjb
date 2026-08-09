@@ -11,12 +11,16 @@ globalThis.fetch = async () => ({ ok: false });
 globalThis.document = { createElement: () => ({ getContext: () => ({}) }) };
 
 const { BattleRenderer } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleRenderer.js')));
+const { installProjectileViewportFinal } = await import(
+  pathToFileURL(join(ROOT, 'src/ui/ProjectileViewportFinal.js'))
+);
 const {
   ENEMY_BASE_FRAC,
   FIELD_W,
   PLAYER_BASE_FRAC,
   colFracToX,
 } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleConfig.js')));
+installProjectileViewportFinal();
 
 function makeCtx() {
   const arcs = [];
@@ -93,6 +97,11 @@ assert.ok(
 assert.ok(
   Math.abs(ctx.arcs[1].x - expectedLeftX) < 0.001,
   `左侧基地弹道必须使用真实全视口坐标；expected=${expectedLeftX}, actual=${ctx.arcs[1].x}`,
+);
+assert.equal(
+  globalThis.__verifyProjectileViewportFinal?.().logicalGridIsNotProjectileClip,
+  true,
+  'full-viewport projectile patch 必须实际安装',
 );
 
 console.log('projectile viewport regression: PASS');
