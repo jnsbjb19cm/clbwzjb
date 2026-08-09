@@ -26,7 +26,7 @@ test('visible placement cells share the same screen centers as BattleConfig logi
   await enterBattle(page);
   const result = await page.evaluate(() => {
     const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
-    return [[0, 0], [2, 5], [4, 11]].map(([lane, col]) => {
+    return [[0, 0], [2, 4], [4, 11]].map(([lane, col]) => {
       const sample = audit?.roundTrips?.find((item) => item.lane === lane && item.col === col);
       const cell = document.querySelector(`.place-grid-cell[data-lane="${lane}"][data-col="${col}"]`);
       const rect = cell?.getBoundingClientRect?.();
