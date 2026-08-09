@@ -55,9 +55,6 @@ jobs:
       - name: Verify projectile full-viewport travel
         run: npm run verify:projectile-viewport
 
-      - name: Audit every baked unit animation frame
-        run: npm run verify:unit-animation-bounds
-
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
@@ -81,3 +78,6 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Audit every rebaked unit animation frame
+        run: npm run verify:unit-animation-bounds
