@@ -31,28 +31,37 @@ test('hand card DOM stays stable while resources tick so cooldown slots do not f
 
 test('targeted active skill can be released by clicking the skill then a grid cell', async ({ page }) => {
   await openBattle(page);
-  const slot = await page.evaluate(() => {
+  const prep = await page.evaluate(async () => {
     const view = window.__pvpFixtureBattle;
-    if (!view?.engine?.skills) return -1;
-    view.engine.heroMp = view.engine.heroMpMax;
-    return (view.engine.skillLoadout ?? []).findIndex((skillId) => {
-      if (!skillId) return false;
-      const check = view.engine.skills.canCast(skillId);
-      return Boolean(check.ok && check.effect?.needsTarget);
+    const socket = window.__pvpFixtureSocket;
+    if (!view?.engine?.skills || !socket) return { slot: -1 };
+    await socket.emitAck('pvp:authority:set-loadout', {
+      loadout: [500, 503, 504, null, null, null],
+      maxMp: 100,
     });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    view.lastSkillKey = '';
+    view.renderSkillPanel(view.viewRoot);
+    return {
+      slot: 0,
+      skillId: view.engine.skillLoadout?.[0] ?? null,
+      mp: view.engine.heroMp,
+    };
   });
-  expect(slot).toBeGreaterThanOrEqual(0);
+  expect(prep.skillId).toBe(500);
+  expect(prep.slot).toBe(0);
 
-  const button = page.locator(`[data-skill-slot="${slot}"]`);
+  const button = page.locator('[data-skill-slot="0"]');
+  await expect(button).toBeVisible();
   await button.click();
   const pendingBefore = await page.evaluate(() => window.__pvpFixtureBattle?.engine?.skills?.pendingSkillId ?? null);
-  expect(pendingBefore).not.toBeNull();
+  expect(pendingBefore).toBe(500);
 
   const cell = page.locator('.place-grid-cell[data-lane="2"][data-col="5"]');
   const box = await cell.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(40);
+  await page.waitForTimeout(80);
 
   const result = await page.evaluate(() => {
     const view = window.__pvpFixtureBattle;
@@ -60,11 +69,13 @@ test('targeted active skill can be released by clicking the skill then a grid ce
       pending: view?.engine?.skills?.pendingSkillId ?? null,
       fxCount: view?.engine?.skillFx?.length ?? 0,
       error: view?.engine?.skillTargetError ?? '',
+      mp: view?.engine?.heroMp ?? null,
     };
   });
   expect(result.pending).toBeNull();
   expect(result.error).toBe('');
   expect(result.fxCount).toBeGreaterThan(0);
+  expect(result.mp).toBeLessThan(prep.mp);
 });
 
 test('Flying Shoe first special animation has safe bake margins', async ({ page }) => {
