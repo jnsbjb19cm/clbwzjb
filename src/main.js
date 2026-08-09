@@ -110,6 +110,7 @@ import { installBattlefieldRuntimeCoordinateFinal } from './ui/BattlefieldRuntim
 import { installBattleSkillPositionFinal } from './ui/BattleSkillPositionFinal.js';
 import { installBattleImpactSafetyFinal } from './ui/BattleImpactSafetyFinal.js';
 import { installBattleUnitHaloFinal } from './ui/BattleUnitHaloFinal.js';
+import { installUnitAnimationViewportFinal } from './ui/UnitAnimationViewportFinal.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -181,6 +182,7 @@ installBattlefieldRuntimeCoordinateFinal();
 installBattleSkillPositionFinal();
 installBattleImpactSafetyFinal();
 installBattleUnitHaloFinal();
+installUnitAnimationViewportFinal();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
