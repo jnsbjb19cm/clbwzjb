@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ANIM_DIR = path.join(ROOT, 'sprites', 'unit_anim');
+// Vite publicDir=assets；wide bake / compact 也写入 assets/sprites/unit_anim。
+// 必须审计浏览器真正加载的运行时目录，不能再读历史 sprites/unit_anim 副本。
+const ANIM_DIR = path.join(ROOT, 'assets', 'sprites', 'unit_anim');
 const manifest = JSON.parse(fs.readFileSync(path.join(ANIM_DIR, 'manifest.json'), 'utf8'));
 const MIN_SAFE_MARGIN = 4;
 
