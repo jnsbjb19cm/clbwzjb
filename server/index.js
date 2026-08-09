@@ -3,6 +3,7 @@ import cors from 'cors';
 import express from 'express';
 import { Server } from 'socket.io';
 import '../src/battle/BattleEngineBaseEdgeCompat.js';
+import { installBattleMeleeContactFinal } from '../src/battle/BattleMeleeContactFinal.js';
 import { config } from './config.js';
 import './database.js';
 import { authRouter } from './routes/auth.js';
@@ -23,6 +24,7 @@ installPvpCombatPolishFinal();
 installPvpSpecialSymmetryFinal();
 installPvpBaseDamageSymmetryFinal();
 installPvpRound2Gameplay();
+installBattleMeleeContactFinal();
 installCoopBossOwnerResourceFinal();
 installRoomBossRound2Fix();
 
