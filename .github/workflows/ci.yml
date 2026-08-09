@@ -58,6 +58,9 @@ jobs:
       - name: Verify battle hot-loop does not rebind methods
         run: npm run verify:hot-loop
 
+      - name: Verify reported runtime regressions
+        run: node scripts/verify-battle-runtime-regressions-20260810.mjs
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
