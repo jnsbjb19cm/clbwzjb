@@ -22,6 +22,56 @@ test('visual grid and mouse use one reversible client-to-cell mapping', async ({
   }
 });
 
+test('battle row centers honor calibrated GRID_ORIGIN_Y instead of dividing the whole field into five rows', async ({ page }) => {
+  await enterBattle(page);
+  const result = await page.evaluate(() => {
+    const field = document.querySelector('.battlefield-wrap');
+    const rect = field.getBoundingClientRect();
+    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    const sample = audit?.roundTrips?.find((item) => item.lane === 0 && item.col === 0);
+    // BattleConfig 的稳定校准值：FIELD_H=702, GRID_ORIGIN_Y=81,
+    // GRID_BODY_H=405, GRID_GAP=3 => CELL_H=(405-4*3)/5=78.6。
+    const expectedY = rect.top + ((81 + 78.6 / 2) / 702) * rect.height;
+    return { actualY: sample?.clientY, expectedY, fieldTop: rect.top, fieldHeight: rect.height };
+  });
+  expect(result.actualY).toBeTruthy();
+  expect(Math.abs(result.actualY - result.expectedY)).toBeLessThan(2);
+});
+
+test('computeUnitLayout is pure field math and does not force DOM layout reads per unit per frame', async ({ page }) => {
+  await enterBattle(page);
+  const result = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    const renderer = view.renderer;
+    const engine = view.engine;
+    const unit = engine.units[0] ?? {
+      uid: 999001,
+      name: 'probe',
+      lane: 2,
+      col: 4,
+      team: 'player',
+      alive: true,
+      res: 1,
+      viewType: 1,
+      isFlying: () => false,
+    };
+    const original = Element.prototype.getBoundingClientRect;
+    let reads = 0;
+    Element.prototype.getBoundingClientRect = function countedLayoutRead(...args) {
+      reads += 1;
+      return original.apply(this, args);
+    };
+    try {
+      for (let i = 0; i < 80; i += 1) renderer.computeUnitLayout(engine, unit);
+    } finally {
+      Element.prototype.getBoundingClientRect = original;
+    }
+    return { reads };
+  });
+  expect(result.reads).toBe(0);
+});
+
 test('drag ghost visible center follows the pointer under a transformed battle page', async ({ page }) => {
   await enterBattle(page);
   const result = await page.evaluate(async () => {
