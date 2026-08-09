@@ -23,6 +23,7 @@
     "verify:melee-contact": "node scripts/verify-melee-contact-regression.mjs",
     "verify:mushroom-projectile": "node scripts/verify-mushroom-projectile-regression.mjs",
     "verify:projectile-viewport": "node scripts/verify-projectile-viewport-regression.mjs",
+    "verify:unit-animation-bounds": "node scripts/verify-unit-animation-bounds-regression.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:sounds": "node scripts/verify-sound-registry.mjs",
     "verify:functional-items": "node scripts/verify-functional-items.mjs",
