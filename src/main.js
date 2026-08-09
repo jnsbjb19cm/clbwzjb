@@ -89,6 +89,7 @@ import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal
 import { installPvpCombatPolishFinal } from './ui/PvpCombatPolishFinal.js';
 import { installPvpAnimationContinuityFinal } from './ui/PvpAnimationContinuityFinal.js';
 import { installPvpRound2VisualFix } from './ui/PvpRound2VisualFix.js';
+import { installPvpImpactFxFinal } from './ui/PvpImpactFxFinal.js';
 import { installBossCoopBridgeFinal } from './ui/BossCoopBridgeFinal.js';
 import { installBossCoopDiagnostics } from './ui/BossCoopDiagnostics.js';
 import { installPvpWildernessDeckEditorFinal } from './ui/PvpWildernessDeckEditorFinal.js';
@@ -151,6 +152,7 @@ installPvpAuthorityResourceFinal();
 installPvpCombatPolishFinal();
 installPvpAnimationContinuityFinal();
 installPvpRound2VisualFix();
+installPvpImpactFxFinal();
 installBossCoopBridgeFinal();
 installBossCoopDiagnostics();
 installPvpWildernessDeckEditorFinal();
