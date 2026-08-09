@@ -46,6 +46,9 @@ jobs:
       - name: Verify fly-shoe first-contact special
         run: npm run verify:fly-shoe
 
+      - name: Verify range-one melee contact
+        run: npm run verify:melee-contact
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
