@@ -34,24 +34,15 @@ export function installBattleMeleeContactFinal() {
     return previousTryAttack.call(this, unit);
   };
 
-  const previousUpdateUnitMovement = BattleEngine.prototype.updateUnitMovement;
-  BattleEngine.prototype.updateUnitMovement = function updateUnitMovementUntilRealContact(dt) {
-    const previousHasBlockingEnemyInCell = this.hasBlockingEnemyInCell;
-    const engine = this;
-
-    this.hasBlockingEnemyInCell = function hasBlockingEnemyInCellAfterContact(unit, col) {
-      if (isRangeOneMovingMelee(unit) && !hasRealContact(engine, unit)) {
-        const gridCol = engine.getUnitGridCol(unit);
-        const aheadCol = gridCol + engine.getMoveDir(unit);
-        if (Number(col) === Number(aheadCol)) return false;
-      }
-      return previousHasBlockingEnemyInCell.call(engine, unit, col);
-    };
-
-    try {
-      return previousUpdateUnitMovement.call(this, dt);
-    } finally {
-      this.hasBlockingEnemyInCell = previousHasBlockingEnemyInCell;
+  // 这是战斗热路径，安装时只包装一次原型方法。
+  // 旧实现会在每个 movement tick 临时覆写实例方法再还原，持续创建闭包并触发 setter/GC。
+  const previousHasBlockingEnemyInCell = BattleEngine.prototype.hasBlockingEnemyInCell;
+  BattleEngine.prototype.hasBlockingEnemyInCell = function hasBlockingEnemyInCellAfterRealContact(unit, col) {
+    if (isRangeOneMovingMelee(unit) && !hasRealContact(this, unit)) {
+      const gridCol = this.getUnitGridCol(unit);
+      const aheadCol = gridCol + this.getMoveDir(unit);
+      if (Number(col) === Number(aheadCol)) return false;
     }
+    return previousHasBlockingEnemyInCell.call(this, unit, col);
   };
 }
