@@ -4,6 +4,7 @@ import express from 'express';
 import { Server } from 'socket.io';
 import '../src/battle/BattleEngineBaseEdgeCompat.js';
 import { installBattleMeleeContactFinal } from '../src/battle/BattleMeleeContactFinal.js';
+import { installMushroomProjectileFinal } from '../src/battle/MushroomProjectileFinal.js';
 import { config } from './config.js';
 import './database.js';
 import { authRouter } from './routes/auth.js';
@@ -25,6 +26,7 @@ installPvpSpecialSymmetryFinal();
 installPvpBaseDamageSymmetryFinal();
 installPvpRound2Gameplay();
 installBattleMeleeContactFinal();
+installMushroomProjectileFinal();
 installCoopBossOwnerResourceFinal();
 installRoomBossRound2Fix();
 
