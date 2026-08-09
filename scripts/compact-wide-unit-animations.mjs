@@ -79,6 +79,20 @@ function placement(index, frameSize, totalFrames) {
   };
 }
 
+function cropRawRgba(source, sourceWidth, sourceHeight, left, top, size) {
+  const channels = 4;
+  if (left < 0 || top < 0 || left + size > sourceWidth || top + size > sourceHeight) {
+    throw new Error(`raw crop 越界: (${left},${top},${size}) in ${sourceWidth}x${sourceHeight}`);
+  }
+  const rowBytes = size * channels;
+  const output = Buffer.allocUnsafe(size * rowBytes);
+  for (let row = 0; row < size; row += 1) {
+    const sourceStart = ((top + row) * sourceWidth + left) * channels;
+    source.copy(output, row * rowBytes, sourceStart, sourceStart + rowBytes);
+  }
+  return output;
+}
+
 async function compactRes(res) {
   const jsonPath = path.join(OUT_DIR, `${res}.json`);
   const pngPath = path.join(OUT_DIR, `${res}.png`);
@@ -103,22 +117,43 @@ async function compactRes(res) {
   }
   if (!allFrames.length) return false;
 
+  /*
+   * 600px Debug sheet 可能有上百帧。逐帧 sharp(pngPath).extract() 会重复解码同一张
+   * 4000x12000 级别 PNG 上百次，非常慢。这里整张 sheet 只解码一次为 RGBA，之后按行
+   * Buffer.copy 裁帧，再一次性 composite 回正式小图集。
+   */
+  const decoded = await sharp(pngPath)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const sourceWidth = Number(decoded.info.width);
+  const sourceHeight = Number(decoded.info.height);
+  if (Number(decoded.info.channels) !== 4) {
+    throw new Error(`compact res=${res}: 期望 RGBA4，实际 channels=${decoded.info.channels}`);
+  }
+
   const firstPlacement = placement(0, plan.target, allFrames.length);
   const composites = [];
   let globalIndex = 0;
   for (const entry of allFrames) {
     const oldFrame = entry.frame;
-    const frameBuffer = await sharp(pngPath)
-      .extract({
-        left: Math.max(0, Math.round(Number(oldFrame.x) + plan.cropX)),
-        top: Math.max(0, Math.round(Number(oldFrame.y) + plan.cropY)),
-        width: plan.target,
-        height: plan.target,
-      })
-      .png()
-      .toBuffer();
+    const sourceLeft = Math.round(Number(oldFrame.x) + plan.cropX);
+    const sourceTop = Math.round(Number(oldFrame.y) + plan.cropY);
+    const frameBuffer = cropRawRgba(
+      decoded.data,
+      sourceWidth,
+      sourceHeight,
+      sourceLeft,
+      sourceTop,
+      plan.target,
+    );
     const pos = placement(globalIndex, plan.target, allFrames.length);
-    composites.push({ input: frameBuffer, left: pos.x, top: pos.y });
+    composites.push({
+      input: frameBuffer,
+      raw: { width: plan.target, height: plan.target, channels: 4 },
+      left: pos.x,
+      top: pos.y,
+    });
     entry.frame.x = pos.x;
     entry.frame.y = pos.y;
     entry.frame.w = plan.target;
