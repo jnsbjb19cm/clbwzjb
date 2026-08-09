@@ -67,6 +67,7 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
     };
     try {
       for (let i = 0; i < 30; i += 1) {
+        renderer.drawUnitHalo(renderer.ctx, unit, layout);
         renderer.drawUnitSprite(renderer.ctx, engine, unit, layout, { advanceClock: false });
         renderer.drawProjectiles(renderer.ctx, engine);
         renderer.drawSkillFx(renderer.ctx, engine);
@@ -79,6 +80,7 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
       cachedCompensation: renderer.battleDisplayCompensation,
       unitSize: window.__verifyBattlefieldUnitSizeFinal?.(),
       runtimeCoords: window.__verifyBattlefieldRuntimeCoordinateFinal?.(),
+      halo: window.__verifyBattleUnitHaloFinal?.(),
     };
   });
 
@@ -86,6 +88,11 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
   expect(result.cachedCompensation).toBeGreaterThan(0);
   expect(result.unitSize?.usesCachedDisplayCompensation).toBeTruthy();
   expect(result.runtimeCoords?.pureFieldMath).toBeTruthy();
+  expect(result.halo?.animatedQualityLightCircle).toBeFalsy();
+  expect(result.halo?.compactFootMarker).toBeTruthy();
+  for (const halo of result.halo?.runtime ?? []) {
+    expect(halo.width).toBeLessThanOrEqual(halo.cellCircleSize * 0.73);
+  }
 });
 
 test('long gameplay status does not leave its cast animation on the battlefield', async ({ page }) => {
