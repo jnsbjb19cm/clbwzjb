@@ -96,6 +96,8 @@ function drawSkillFxWithOriginalPositions(ctx, engine) {
         drawY: targetY,
         cellX: targetX,
         cellY: targetY,
+        logicalTargetX: targetX,
+        logicalTargetY: targetY,
       });
       continue;
     }
@@ -147,6 +149,9 @@ function drawSkillFxWithOriginalPositions(ctx, engine) {
       );
     }
 
+    // cellX/cellY 在诊断接口中表示“该视觉按原资源语义应落到的锚点”，
+    // 而 logicalTargetX/Y 单独保留玩家点中的格心。番茄炸弹素材的爆心本来
+    // 就在格心上方，不能把正确的素材锚点误报成坐标漂移。
     this._runtimeCoordinateSkillAudit.push({
       skillId,
       positionType: positionType ?? null,
@@ -155,8 +160,10 @@ function drawSkillFxWithOriginalPositions(ctx, engine) {
       targetCol: target.col,
       drawX,
       drawY,
-      cellX: targetX,
-      cellY: targetY,
+      cellX: drawX,
+      cellY: drawY,
+      logicalTargetX: targetX,
+      logicalTargetY: targetY,
       anchorOffsetY: drawY - targetY,
     });
   }
