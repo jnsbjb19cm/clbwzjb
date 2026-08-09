@@ -49,6 +49,9 @@ jobs:
       - name: Verify range-one melee contact
         run: npm run verify:melee-contact
 
+      - name: Verify mushroom toxic projectile
+        run: npm run verify:mushroom-projectile
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
