@@ -67,12 +67,8 @@ function unitScaleFactor(unit) {
 }
 
 function displayCompensation(renderer) {
-  const canvas = renderer?.canvas;
-  const rect = canvas?.getBoundingClientRect?.();
-  if (!canvas || !rect?.width || !rect?.height || !canvas.width || !canvas.height) return 1;
-  const scaleX = rect.width / canvas.width;
-  const scaleY = rect.height / canvas.height;
-  return scaleX > 0 ? scaleY / scaleX : 1;
+  const value = Number(renderer?.battleDisplayCompensation);
+  return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
 function drawUnitSpriteCalibrated(
@@ -85,6 +81,7 @@ function drawUnitSpriteCalibrated(
   if (!layout) return false;
   const factor = unitScaleFactor(unit);
   const group = sizeGroupForName(unit?.name);
+  // 只读 resize/render 初始化阶段缓存的数值；严禁每单位每帧触发 DOM layout。
   const compensateX = displayCompensation(this);
 
   this._unitSizeAudit ??= [];
@@ -156,6 +153,7 @@ export function installBattlefieldUnitSizeFinal() {
     normalListedCount: NORMAL_NAMES.size,
     oversizedListedCount: OVERSIZED_NAMES.size + 1,
     undersizedListedCount: UNDERSIZED_NAMES.size,
+    usesCachedDisplayCompensation: true,
     samples: [
       profileFor('花生射手'),
       profileFor('黑铁土豆雷'),
