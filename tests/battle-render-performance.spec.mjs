@@ -126,3 +126,58 @@ test('long gameplay status does not leave its cast animation on the battlefield'
   expect(result.remainingFx).toBe(0);
   expect(result.verify?.castVisualUsesGameplayDuration).toBeFalsy();
 });
+
+test('targeted active skill can be released by real button click then real battlefield click', async ({ page }) => {
+  await enterBattle(page);
+
+  const before = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    view.engine.trainingMode = false;
+    view.engine.heroMp = 999;
+    view.engine.heroMpMax = 999;
+    view.engine.skillLoadout = [500];
+    view.engine.skills.cooldowns[500] = 0;
+    view.lastSkillKey = '';
+    view.__stableSkillLoadoutKey = null;
+    view.renderSkillPanel(view.viewRoot);
+    return {
+      mp: view.engine.heroMp,
+      fx: view.engine.skillFx.length,
+    };
+  });
+
+  const skillButton = page.locator('#skill-slots [data-skill-slot="0"]');
+  await expect(skillButton).toBeVisible();
+  await skillButton.click();
+
+  const pending = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    return view.engine.skills.pendingSkillId;
+  });
+  expect(pending).toBe(500);
+
+  const cell = page.locator('.place-grid-cell[data-lane="2"][data-col="5"]');
+  await expect(cell).toBeVisible();
+  const box = await cell.boundingBox();
+  expect(box).toBeTruthy();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(80);
+
+  const after = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    return {
+      pending: view.engine.skills.pendingSkillId,
+      mp: view.engine.heroMp,
+      fx: view.engine.skillFx.length,
+      targetError: view.engine.skillTargetError,
+    };
+  });
+
+  expect(after.pending).toBeNull();
+  expect(after.mp).toBeLessThan(before.mp);
+  expect(after.fx).toBeGreaterThan(before.fx);
+  expect(after.targetError).toBe('');
+});
