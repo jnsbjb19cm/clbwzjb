@@ -23,7 +23,9 @@ const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/Battl
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
 const { installBattleAttackTimingFix } = await import(pathToFileURL(join(ROOT, 'src/ui/BattleAttackTimingFix.js')));
+const { installBattleMeleeContactFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMeleeContactFinal.js')));
 installBattleAttackTimingFix();
+installBattleMeleeContactFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
