@@ -50,18 +50,27 @@ function applyHandAvailability(view, root) {
   }
 }
 
+function hasStableHandDom(view, root, key) {
+  const hand = root?.querySelector?.('#hand');
+  if (!hand || !view?.engine?.deck) return false;
+  const buttons = hand.querySelectorAll('[data-hand-idx]');
+  return view.__stableHandRenderKey === key
+    && buttons.length === view.engine.deck.length;
+}
+
 export function installBattleHandAvailabilityFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
   /*
    * 手牌 DOM 只能在“结构状态”变化时重建。
-   * 旧 getHandKey 把 sunlight / food 放进 key；资源自然回复会导致每 100ms 左右整排
-   * hand.innerHTML 被重建，刚由 syncCooldownOverlay 创建的冷却液面随即被销毁再创建，
-   * 视觉上就是卡槽冷却不断闪烁，也制造额外布局/图片节点开销。
+   * 旧 getHandKey 把 sunlight / food 放进 key；资源自然回复会导致整排 hand.innerHTML 重建，
+   * 冷却液面随即被销毁再创建，视觉上就是卡槽冷却闪烁。
    *
-   * 资源是否够用已经由 applyHandAvailability 在 fast-ui tick 中原地更新 class，
-   * 不需要为资源数字变化重建手牌。
+   * PVP 还有第二层问题：20Hz 权威快照会把 view.lastHandKey 强制清空。即使 getHandKey
+   * 已经稳定，下一次 renderHand 仍会因为 lastHandKey='' 重建整排 DOM。这里使用独立的
+   * __stableHandRenderKey 守卫真实 DOM；只要结构没变，就原地更新资源/冷却状态，不受
+   * 快照清空 lastHandKey 影响。
    */
   const originalGetHandKey = BattleView.prototype.getHandKey;
   BattleView.prototype.getHandKey = function getStableHandKey() {
@@ -85,8 +94,17 @@ export function installBattleHandAvailabilityFinal() {
   };
 
   const previousRenderHand = BattleView.prototype.renderHand;
-  BattleView.prototype.renderHand = function renderHandWithDistinctStates(root) {
+  BattleView.prototype.renderHand = function renderHandWithStableDom(root) {
+    const key = this.getHandKey();
+    if (hasStableHandDom(this, root, key)) {
+      // 核心/PVP 补丁即使把 lastHandKey 清空，也把它恢复到真实结构 key，避免重建。
+      this.lastHandKey = key;
+      applyHandAvailability(this, root);
+      return;
+    }
+
     const result = previousRenderHand.call(this, root);
+    this.__stableHandRenderKey = key;
     applyHandAvailability(this, root);
     return result;
   };
@@ -97,6 +115,7 @@ export function installBattleHandAvailabilityFinal() {
     return {
       enabled: true,
       stableResourceKey: true,
+      snapshotDomGuard: true,
       cooling: document.querySelectorAll('#hand .deck-slot.state-cooling').length,
       resourceLow: document.querySelectorAll('#hand .deck-slot.state-resource-low').length,
       ready: document.querySelectorAll('#hand .deck-slot.state-ready').length,
