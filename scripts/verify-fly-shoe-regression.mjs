@@ -78,9 +78,8 @@ assert.equal(engine.tryFirstContactStun(shoe), false, '同一飞鞋怪第二次�
 assert.equal(Number(shoe._forcedAnimUntil) || 0, firstForcedUntil, '重复接触不得延长首次特殊动画');
 assert.equal(Number(target.stunnedUntil) || 0, firstStunUntil, '重复接触不得重复延长眩晕');
 
-// 首次特殊动画结束后进入正常攻击。_forcedAnimState 字符串可以保留历史值，
-// 真正的播放条件是 engine.time < _forcedAnimUntil；因此回归要验证“活动窗口没有被重开”，
-// 而不是要求调试字段被清空。
+// 首次特殊动画结束后进入正常攻击。_forcedAnimState 可以保留历史值，也可以被清理；
+// 业务约束只有一个：活动窗口绝不能被后续普通攻击重新延长到未来。
 engine.time = firstForcedUntil + 0.05;
 assert.notEqual(
   resolveUnitAnimState(shoe, engine),
@@ -91,16 +90,19 @@ shoe.atkTimer = 0;
 const attacked = engine.tryAttack(shoe);
 assert.equal(attacked, true, '首次特殊攻击结束后必须能进入正常攻击');
 const forcedUntilAfterNormalAttack = Number(shoe._forcedAnimUntil) || 0;
-assert.equal(
-  forcedUntilAfterNormalAttack,
-  firstForcedUntil,
-  '后续普通攻击不得重新开启/延长首次特殊动画窗口',
+assert.ok(
+  forcedUntilAfterNormalAttack <= firstForcedUntil,
+  `后续普通攻击不得重新开启/延长首次特殊动画窗口: ${forcedUntilAfterNormalAttack} > ${firstForcedUntil}`,
+);
+assert.notEqual(
+  resolveUnitAnimState(shoe, engine),
+  'secondAttackStatus',
+  '普通攻击开始后实际选帧不得重新回到首次特殊动画',
 );
 for (let index = 0; index < 12; index += 1) engine.tick(0.1);
-assert.equal(
-  Number(shoe._forcedAnimUntil) || 0,
-  firstForcedUntil,
-  '后续攻击结算过程中也不得重新开启首次特殊动画窗口',
+assert.ok(
+  (Number(shoe._forcedAnimUntil) || 0) <= firstForcedUntil,
+  '后续攻击结算过程中不得重新开启首次特殊动画窗口',
 );
 assert.equal(Number(target.stunnedUntil) || 0, firstStunUntil, '后续普通攻击不得再次施加首次眩晕');
 
