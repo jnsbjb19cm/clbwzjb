@@ -7,11 +7,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const sourcePath = path.join(__dirname, 'bake-soldier-animations.mjs');
 const generatedPath = path.join(__dirname, '.bake-wide-bullet-effects.generated.mjs');
 const BULLET_FRAME_SIZE = 320;
+const EXTRA_WIDE_BULLET_FRAME_SIZE = 512;
+const EXTRA_WIDE_BULLET_RES = new Set([54]);
 
 const source = fs.readFileSync(sourcePath, 'utf8');
 const patched = source.replace(
   'const canvasSize = 160;',
-  `const canvasSize = ${BULLET_FRAME_SIZE};`,
+  `const canvasSize = EXTRA_WIDE_BULLET_RES.has(Number(num))\n      ? ${EXTRA_WIDE_BULLET_FRAME_SIZE}\n      : ${BULLET_FRAME_SIZE};`,
+).replace(
+  "import fs from 'fs';",
+  "import fs from 'fs';\nconst EXTRA_WIDE_BULLET_RES = new Set([54]);",
 );
 if (patched === source) {
   throw new Error('未找到 bullet canvasSize=160，无法生成宽弹道特效烘焙脚本');
