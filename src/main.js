@@ -106,6 +106,7 @@ import { installBattleSkillInteractionFinal } from './ui/BattleSkillInteractionF
 import { installBattleStatusFxPerformanceFinal } from './ui/BattleStatusFxPerformanceFinal.js';
 import { installBattleHealingFeedbackFinal } from './ui/BattleHealingFeedbackFinal.js';
 import { installBattleSkillVisualLifetimeFinal } from './ui/BattleSkillVisualLifetimeFinal.js';
+import { installBattlefieldRuntimeCoordinateFinal } from './ui/BattlefieldRuntimeCoordinateFinal.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -173,6 +174,7 @@ installBattleSkillInteractionFinal();
 installBattleStatusFxPerformanceFinal();
 installBattleHealingFeedbackFinal();
 installBattleSkillVisualLifetimeFinal();
+installBattlefieldRuntimeCoordinateFinal();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
