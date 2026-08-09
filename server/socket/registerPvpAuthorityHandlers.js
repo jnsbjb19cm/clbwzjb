@@ -51,6 +51,22 @@ function projectileSnapshot(projectile) {
   };
 }
 
+function impactSnapshot(entry, impact) {
+  if (!impact.__authorityImpactId) {
+    entry.impactSeq = (Number(entry.impactSeq) || 0) + 1;
+    impact.__authorityImpactId = entry.impactSeq;
+  }
+  return {
+    id: impact.__authorityImpactId,
+    lane: Number(impact.lane),
+    col: Number(impact.col),
+    amount: Number(impact.amount) || 0,
+    res: impact.res != null ? String(impact.res) : null,
+    t: Number(impact.t) || 0,
+    life: Number(impact.life) || 0,
+  };
+}
+
 function unitSnapshot(battle, unit) {
   const base = battle.publicUnit(unit);
   const time = battle.engine.time;
@@ -100,6 +116,9 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
         ...unitSnapshot(battle, unit),
       })),
     projectiles: engine.projectiles.filter((projectile) => !projectile.done).map(projectileSnapshot),
+    // 命中是瞬时事件，不能靠“上一包有 projectile、下一包没了”让客户端猜。
+    // 直接序列化服务端 BattleEngine 已生成的 impactFx，并给对象分配稳定事件 ID。
+    impactEvents: (engine.impactFx ?? []).map((impact) => impactSnapshot(entry, impact)),
   };
 }
 
@@ -175,6 +194,7 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
     accumulator: 0,
     broadcastAccumulator: 0,
     seq: 0,
+    impactSeq: 0,
     cleanupTimer: null,
   };
 
