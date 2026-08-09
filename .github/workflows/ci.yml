@@ -52,6 +52,9 @@ jobs:
       - name: Verify mushroom toxic projectile
         run: npm run verify:mushroom-projectile
 
+      - name: Verify projectile full-viewport travel
+        run: npm run verify:projectile-viewport
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
