@@ -7,6 +7,7 @@ import {
   FOOT_ANCHOR_RES,
   resNum,
 } from '../battle/unitDisplayTuning.js';
+import { installBattlefieldVisibleGridMapFinal } from './BattlefieldVisibleGridMapFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.unitAnimationViewportFinal');
 const ACTION_MIN_FRAME_RATE = 24;
@@ -196,6 +197,10 @@ export function installUnitAnimationViewportFinal() {
       options,
     );
   };
+
+  // 这个 installer 在 main.js 中最后执行；可见网格映射必须在全部旧 renderer
+  // patch 之后安装，才能成为单位/子弹/技能/命中/鼠标的最终坐标来源。
+  installBattlefieldVisibleGridMapFinal();
 
   window.__verifyUnitAnimationViewportFinal = () => ({
     enabled: true,
