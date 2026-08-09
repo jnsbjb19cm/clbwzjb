@@ -100,12 +100,13 @@ test('Flying Shoe first special animation has safe bake margins', async ({ page 
   expect(audit.minMargin).toBeGreaterThanOrEqual(12);
 });
 
-test('production unit sheets use safe measured bounds instead of a permanent 600px debug frame', async ({ page }) => {
+test('production unit sheets are compacted from the extra-wide debug bake', async ({ page }) => {
   await openBattle(page);
   const meta = await page.evaluate(async () => fetch('/sprites/unit_anim/58.json').then((r) => r.json()));
+  expect(meta.compactedFrom?.frameW).toBe(768);
   expect(meta.frameW).toBeGreaterThan(220);
-  expect(meta.frameW).toBeLessThan(600);
-  expect(meta.frameH).toBeLessThan(600);
+  expect(meta.frameW).toBeLessThan(768);
+  expect(meta.frameH).toBe(meta.frameW);
 });
 
 test('battle FX canvas is not clipped by the logical 12x5 grid wrapper', async ({ page }) => {
