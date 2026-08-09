@@ -40,6 +40,7 @@ export class Projectile {
     this.visualOnly = visualOnly;
     this.pierce = pierce;
     this.collidedUnit = null;
+    this._travelledDistance = 0;
   }
 
   update(dt) {
@@ -54,24 +55,65 @@ export class Projectile {
       this.delay = 0;
       this.launched = true;
     }
-    const distance = Math.max(0.001, Math.hypot(this.hitCol - this.startCol, this.hitLane - this.lane));
-    this.progress = Math.min(1, this.progress + (travelDt * PROJECTILE_SPEED) / distance);
-    this.x = this.startCol + (this.hitCol - this.startCol) * this.progress;
-    if (this.hitLane !== this.lane) {
-      const align = 0.12;
-      this.y = this.progress < align
-        ? this.lane + (this.hitLane - this.lane) * (this.progress / align)
-        : this.hitLane;
-    } else {
-      this.y = this.lane;
+
+    const targetX = Number(this.hitCol);
+    const targetY = Number(this.hitLane);
+    const currentX = Number(this.x);
+    const currentY = Number(this.y);
+    if (![targetX, targetY, currentX, currentY].every(Number.isFinite)) {
+      this.done = true;
+      return;
     }
+
+    // 追踪移动目标时必须从“当前位置”增量逼近当前目标，绝不能再次用
+    // startCol + (newTarget-startCol)*oldProgress 重建位置；后者会在目标回走时
+    // 把已经飞出去的子弹向后拉，产生肉眼可见的回弹。
+    const ownerDir = this.owner === 'enemy' ? -1 : 1;
+    const remainingForward = ownerDir * (targetX - currentX);
+    if (remainingForward <= 1e-6 && Math.abs(targetY - currentY) <= 0.08) {
+      // 目标已经移动到弹体身后/弹体已经到达目标前沿：在当前位置结束，
+      // 命中结算仍通过 targetUid/resolveProjectileHit 找真实目标。
+      this.progress = 1;
+      this.done = true;
+      this.arcOffset = 0;
+      return;
+    }
+
+    const dx = targetX - currentX;
+    const dy = targetY - currentY;
+    const remaining = Math.max(0.000001, Math.hypot(dx, dy));
+    const step = Math.max(0, travelDt * PROJECTILE_SPEED);
+    const ratio = Math.min(1, step / remaining);
+    let nextX = currentX + dx * ratio;
+    let nextY = currentY + dy * ratio;
+
+    // 水平方向永远只能沿发射方前进；跨路仍允许 y 朝当前目标路线平滑追踪。
+    nextX = this.owner === 'enemy'
+      ? Math.min(currentX, nextX)
+      : Math.max(currentX, nextX);
+
+    this.x = nextX;
+    this.y = nextY;
+    const moved = Math.hypot(this.x - currentX, this.y - currentY);
+    this._travelledDistance += moved;
+    const remainingAfter = Math.hypot(targetX - this.x, targetY - this.y);
+    const routeNow = Math.max(0.000001, this._travelledDistance + remainingAfter);
+    this.progress = Math.min(1, this._travelledDistance / routeNow);
+
     if (this.trajectory === 'parabola') {
-      const arcH = Math.min(2.4, 0.9 + Math.abs(this.hitCol - this.startCol) * 0.14);
+      const arcH = Math.min(2.4, 0.9 + Math.abs(targetX - this.startCol) * 0.14);
       this.arcOffset = Math.sin(this.progress * Math.PI) * arcH;
     } else {
       this.arcOffset = 0;
     }
-    if (this.progress >= 1) this.done = true;
+
+    if (ratio >= 1 || remainingAfter <= 1e-5) {
+      this.x = targetX;
+      this.y = targetY;
+      this.progress = 1;
+      this.arcOffset = 0;
+      this.done = true;
+    }
   }
 }
 
@@ -124,9 +166,9 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
     if (v.length) primary = v[0];
   }
 
-  // 正式战斗统一交给 BattleEngine 结算，保证溅射目标也经过特性、状态和死亡链路。
+  // 正式战斗统一交给 BattleEngine 结算。impact 也由该入口统一创建，
+  // 避免这里先 spawn 一次、resolveProjectileImpact 内又 spawn 一次造成重复特效和额外绘制。
   if (primary && typeof engine.resolveProjectileImpact === 'function') {
-    engine.spawnImpactFx?.(primary.lane, primary.col, proj.damage, proj.sourceRes);
     engine.resolveProjectileImpact(proj, primary);
     return;
   }
