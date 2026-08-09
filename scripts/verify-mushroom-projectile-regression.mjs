@@ -22,8 +22,8 @@ globalThis.performance = globalThis.performance ?? { now: () => 0 };
 const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleEngine.js')));
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
-const { installBattleMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMushroomProjectileFinal.js')));
-installBattleMushroomProjectileFinal();
+const { installMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/MushroomProjectileFinal.js')));
+installMushroomProjectileFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
@@ -61,7 +61,6 @@ assert.deepEqual(
 );
 assert.ok(toxicProjectiles.every((projectile) => projectile.damage === 0), '视觉毒子弹不得重复结算伤害');
 
-// 毒子弹可以先到达，但真正伤害仍由原有特殊攻击出手帧统一结算，避免重复伤害。
 for (let index = 0; index < 60 && engine.projectiles.length; index += 1) {
   engine.time += 0.05;
   engine.updateProjectiles(0.05);
