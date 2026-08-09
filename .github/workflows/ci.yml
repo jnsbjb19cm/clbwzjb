@@ -55,6 +55,9 @@ jobs:
       - name: Verify projectile full-viewport travel
         run: npm run verify:projectile-viewport
 
+      - name: Verify battle hot-loop does not rebind methods
+        run: npm run verify:hot-loop
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
