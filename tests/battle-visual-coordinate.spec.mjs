@@ -22,6 +22,33 @@ test('visual grid and mouse use one reversible client-to-cell mapping', async ({
   }
 });
 
+test('visible placement cells share the same screen centers as BattleConfig logical cells', async ({ page }) => {
+  await enterBattle(page);
+  const result = await page.evaluate(() => {
+    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    return [[0, 0], [2, 5], [4, 11]].map(([lane, col]) => {
+      const sample = audit?.roundTrips?.find((item) => item.lane === lane && item.col === col);
+      const cell = document.querySelector(`.place-grid-cell[data-lane="${lane}"][data-col="${col}"]`);
+      const rect = cell?.getBoundingClientRect?.();
+      return {
+        lane,
+        col,
+        logicalClientX: sample?.clientX,
+        logicalClientY: sample?.clientY,
+        domClientX: rect ? rect.left + rect.width / 2 : null,
+        domClientY: rect ? rect.top + rect.height / 2 : null,
+      };
+    });
+  });
+
+  for (const item of result) {
+    expect(item.domClientX).not.toBeNull();
+    expect(item.domClientY).not.toBeNull();
+    expect(Math.abs(item.domClientX - item.logicalClientX)).toBeLessThan(2);
+    expect(Math.abs(item.domClientY - item.logicalClientY)).toBeLessThan(2);
+  }
+});
+
 test('battle row centers honor calibrated GRID_ORIGIN_Y instead of dividing the whole field into five rows', async ({ page }) => {
   await enterBattle(page);
   const result = await page.evaluate(() => {
@@ -30,8 +57,9 @@ test('battle row centers honor calibrated GRID_ORIGIN_Y instead of dividing the 
     const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
     const sample = audit?.roundTrips?.find((item) => item.lane === 0 && item.col === 0);
     // BattleConfig 的稳定校准值：FIELD_H=702, GRID_ORIGIN_Y=81,
-    // GRID_BODY_H=405, GRID_GAP=3 => CELL_H=(405-4*3)/5=78.6。
-    const expectedY = rect.top + ((81 + 78.6 / 2) / 702) * rect.height;
+    // CELL_H=(977-11*3)/12=78.666...，首路中心为 81 + CELL_H/2。
+    const cellH = (977 - 11 * 3) / 12;
+    const expectedY = rect.top + ((81 + cellH / 2) / 702) * rect.height;
     return { actualY: sample?.clientY, expectedY, fieldTop: rect.top, fieldHeight: rect.height };
   });
   expect(result.actualY).toBeTruthy();
