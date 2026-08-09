@@ -43,6 +43,9 @@ jobs:
       - name: Verify all card special attacks
         run: npm run verify:card-specials
 
+      - name: Verify fly-shoe first-contact special
+        run: npm run verify:fly-shoe
+
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
