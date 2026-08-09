@@ -22,8 +22,8 @@ globalThis.performance = globalThis.performance ?? { now: () => 0 };
 const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleEngine.js')));
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
-const { installMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/MushroomProjectileFinal.js')));
-installMushroomProjectileFinal();
+const { installBattleMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMushroomProjectileFinal.js')));
+installBattleMushroomProjectileFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
@@ -68,7 +68,7 @@ for (let index = 0; index < 60 && engine.projectiles.length; index += 1) {
 assert.equal(targetA.hp, hpBeforeA, '视觉毒子弹到达不得提前/重复扣血');
 assert.equal(targetB.hp, hpBeforeB, '视觉毒子弹到达不得提前/重复扣血');
 assert.ok(
-  engine.impactFx.some((fx) => Number(fx.sourceRes) === 58),
+  engine.impactFx.some((fx) => Number(fx.res) === 58),
   '毒子弹到达目标后必须生成 Bullet58/baoza 命中特效',
 );
 
