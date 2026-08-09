@@ -101,7 +101,7 @@ test('freeze is strong blue and poison is earth green while different DOT kinds 
   expect(result.swallow?.lastAudit?.dotKinds).toEqual(['swallow']);
 });
 
-test('all confirmed edge-hit units are measured on 600px debug frames then compacted without touching runtime edges', async ({ page }) => {
+test('all confirmed edge-hit units are measured on 768px debug frames then compacted without touching runtime edges', async ({ page }) => {
   await openFixture(page);
 
   const results = await page.evaluate(async () => {
@@ -142,9 +142,9 @@ test('all confirmed edge-hit units are measured on 600px debug frames then compa
   expect(results).toHaveLength(8);
   for (const result of results) {
     expect(result.ok, `res=${result.id}`).toBeTruthy();
-    expect(result.compactedFrom?.frameW, `res=${result.id} debug source`).toBe(600);
+    expect(result.compactedFrom?.frameW, `res=${result.id} debug source`).toBe(768);
     expect(result.frameW, `res=${result.id} runtime frame`).toBeGreaterThanOrEqual(256);
-    expect(result.frameW, `res=${result.id} runtime frame`).toBeLessThan(600);
+    expect(result.frameW, `res=${result.id} runtime frame`).toBeLessThan(768);
     expect(result.frameH).toBe(result.frameW);
     expect(result.sheetLayout?.mode).toBe('columns');
     expect(result.frameCount).toBeGreaterThan(0);
