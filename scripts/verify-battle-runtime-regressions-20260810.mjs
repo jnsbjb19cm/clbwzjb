@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Projectile } from '../src/battle/Projectile.js';
 import { BattleSkillSystem } from '../src/systems/BattleSkillSystem.js';
+import { installBattleSkillVisualLifetimeFinal } from '../src/ui/BattleSkillVisualLifetimeFinal.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -49,6 +50,8 @@ const root = path.resolve(__dirname, '..');
 
 // 2) 持续状态/场地效果可以持续数秒，但“施法动画”只播放一次，不能残留循环到状态结束。
 {
+  globalThis.window = globalThis;
+  installBattleSkillVisualLifetimeFinal();
   const pushed = [];
   const engine = {
     time: 0,
