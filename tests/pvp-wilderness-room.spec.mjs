@@ -4,60 +4,55 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => window.__destroyPvpWildernessFixture?.());
 });
 
-test('PVP preparation room uses wilderness UI with two 3-player teams and 10-card deck', async ({ page }) => {
+test('PVP preparation room stays on the original DeckSelectView and is not replaced by battle patches', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const audit = await page.evaluate(() => window.__renderPvpWildernessRoomFixture?.());
+  await page.evaluate(() => window.__renderPvpWildernessRoomFixture?.());
 
-  expect(audit?.enabled).toBeTruthy();
-  expect(audit?.roomVisible).toBeTruthy();
-  expect(audit?.blueSlots).toBe(3);
-  expect(audit?.redSlots).toBe(3);
-  expect(audit?.deckSlots).toBe(10);
-  expect(audit?.hasVs).toBeTruthy();
-  expect(audit?.hasReady).toBeTruthy();
+  const originalRoom = page.locator('.game-room.room-deck-ui-v3');
+  await expect(originalRoom).toBeVisible();
+  await expect(page.locator('.pvp-wilderness-room')).toHaveCount(0);
+  await expect(originalRoom.locator('#deck-slots-row .v3-deck-slot')).toHaveCount(10);
+  await expect(originalRoom.locator('#swap-card-btn')).toBeVisible();
+  await expect(originalRoom.locator('#card-drawer')).toHaveCount(1);
 
-  const room = page.locator('.pvp-wilderness-room');
-  await expect(room).toBeVisible();
-  await expect(room.locator('.pvp-team-panel.blue .pvp-player-slot')).toHaveCount(3);
-  await expect(room.locator('.pvp-team-panel.red .pvp-player-slot')).toHaveCount(3);
-  await expect(room.locator('.pvp-room-card')).toHaveCount(10);
-  await expect(room.locator('.pvp-room-card:not(.empty) .pvp-room-card-resource').first()).toBeVisible();
-  await expect(room.locator('.pvp-room-card:not(.empty) .pvp-room-card-function').first()).toBeVisible();
-  await expect(room.locator('[data-pvp-action="switch-team"]')).toBeVisible();
-  await expect(room.locator('[data-pvp-action="edit-deck"]')).toBeVisible();
-  await expect(room.locator('[data-pvp-action="random-map"]')).toBeVisible();
+  const audit = await page.evaluate(() => ({
+    deck: window.__verifyBattleRoomDeckUiV3?.(),
+    wilderness: window.__verifyPvpWildernessRoomFinal?.(),
+  }));
+  expect(audit.deck?.controllerVersion).toBe(4);
+  expect(audit.deck?.selected?.length).toBeGreaterThan(0);
+  expect(audit.wilderness?.roomVisible).toBeFalsy();
 
   await page.screenshot({
-    path: 'test-results/pvp-wilderness-room.png',
+    path: 'test-results/pvp-original-preparation-room.png',
     fullPage: true,
   });
 });
 
-test('PVP room opens one card drawer and returns after confirming the selected deck', async ({ page }) => {
+test('PVP preparation room keeps its original single card drawer after confirming the deck', async ({ page }) => {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessRoomFixture?.());
 
-  await page.locator('[data-pvp-action="edit-deck"]').click();
-  const editor = page.locator('.pvp-deck-editor-body');
-  await expect(editor).toBeVisible();
-  await expect(editor.locator('#card-drawer.open')).toBeVisible();
-  await expect(editor.locator('.deck-drawer-v3')).toHaveCount(1);
-  await expect(editor.locator('.exact-drawer-category, .exact-drawer-pager, .exact-drawer-footer')).toHaveCount(0);
+  await page.locator('#swap-card-btn').click();
+  const drawer = page.locator('#card-drawer');
+  await expect(drawer).toHaveClass(/open/);
+  await expect(drawer.locator(':scope > .deck-drawer-v3')).toHaveCount(1);
+  await expect(drawer.locator('.exact-drawer-category, .exact-drawer-pager, .exact-drawer-footer, .room-card-filter-toolbar')).toHaveCount(0);
 
-  const audit = await page.evaluate(() => window.__verifyPvpWildernessDeckEditorFinal?.());
-  expect(audit?.enabled).toBeTruthy();
-  expect(audit?.visible).toBeTruthy();
-  expect(audit?.drawerOpen).toBeTruthy();
-  expect(audit?.drawerCount).toBe(1);
-  expect(audit?.selectedCount).toBeGreaterThan(0);
+  const before = await page.evaluate(() => window.__verifyBattleRoomDeckUiV3?.());
+  expect(before?.controllerVersion).toBe(4);
+  expect(before?.drawerShellCount).toBe(1);
+  expect(before?.legacyDrawerCount).toBe(0);
+  expect(before?.selected?.length).toBeGreaterThan(0);
 
-  await editor.locator('[data-v3-action="confirm"]').click();
-  await expect(page.locator('.pvp-wilderness-room')).toBeVisible();
-  await expect(page.locator('.pvp-deck-editor-body')).toHaveCount(0);
-  await expect(page.locator('.pvp-room-card')).toHaveCount(10);
+  await drawer.locator('[data-v3-action="confirm"]').click();
+  await expect(page.locator('.game-room.room-deck-ui-v3')).toBeVisible();
+  await expect(page.locator('.pvp-wilderness-room')).toHaveCount(0);
+  await expect(page.locator('#card-drawer')).not.toHaveClass(/open/);
+  await expect(page.locator('#deck-slots-row .v3-deck-slot')).toHaveCount(10);
 
   await page.screenshot({
-    path: 'test-results/pvp-wilderness-deck-editor.png',
+    path: 'test-results/pvp-original-deck-drawer.png',
     fullPage: true,
   });
 });
