@@ -8,7 +8,7 @@
     "sync:atlas": "node scripts/sync-atlas.mjs",
     "extract:sprites": "node scripts/extract-sprites.mjs",
     "bake:anims": "node scripts/bake-soldier-animations.mjs",
-    "bake:anims:wide": "node scripts/run-extra-wide-unit-bake.mjs 7 23 34 41 58 62 75 101 && node scripts/compact-wide-unit-animations.mjs 7 23 34 41 58 62 75 101",
+    "bake:anims:wide": "node scripts/run-extra-wide-unit-bake.mjs 7 16 23 34 41 45 53 56 58 62 64 65 71 73 74 75 76 85 88 98 100 101 102 105 113 114 116 1005 1008 && node scripts/compact-wide-unit-animations.mjs 7 16 23 34 41 45 53 56 58 62 64 65 71 73 74 75 76 85 88 98 100 101 102 105 113 114 116 1005 1008",
     "bake:anims:debug-wide": "node scripts/run-extra-wide-unit-bake.mjs --all",
     "sync:background": "node scripts/sync-background.mjs",
     "extract:battle-ui": "node scripts/extract-battle-ui-parts.mjs",
