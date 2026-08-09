@@ -26,6 +26,7 @@
     "verify:projectile-viewport": "node scripts/verify-projectile-viewport-regression.mjs",
     "verify:hot-loop": "node scripts/verify-battle-hot-loop-regression.mjs",
     "verify:unit-animation-bounds": "node scripts/verify-unit-animation-bounds-regression.mjs",
+    "verify:bullet-animation-bounds": "node scripts/verify-bullet-animation-bounds-regression.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:sounds": "node scripts/verify-sound-registry.mjs",
     "verify:functional-items": "node scripts/verify-functional-items.mjs",
