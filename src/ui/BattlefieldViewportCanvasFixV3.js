@@ -41,6 +41,15 @@ function fitCanvasToViewport(view, root) {
   renderer.fieldOffsetX = logicalLeft;
   renderer.fieldOffsetY = logicalTop;
 
+  /*
+   * drawUnitSprite 曾经为每一个单位、每一帧调用 canvas.getBoundingClientRect()
+   * 来计算这个比例，会强制浏览器同步布局。viewport 尺寸只有在 render/resize
+   * 时才变化，因此在这里一次性缓存，渲染热路径只读数字。
+   */
+  const screenScaleX = viewportRect.width / Math.max(1, canvasWidth);
+  const screenScaleY = viewportRect.height / Math.max(1, canvasHeight);
+  renderer.battleDisplayCompensation = screenScaleX > 0 ? screenScaleY / screenScaleX : 1;
+
   /* CSS 尺寸位于已经缩放的 game-container 内，因此必须除以舞台缩放。 */
   canvas.style.setProperty('left', `${-displayLeft / Math.max(stageScaleX, 0.0001)}px`, 'important');
   canvas.style.setProperty('top', `${-displayTop / Math.max(stageScaleY, 0.0001)}px`, 'important');
@@ -53,6 +62,7 @@ function fitCanvasToViewport(view, root) {
     .map((value) => value.toFixed(1))
     .join(',');
   canvas.dataset.stageScale = `${stageScaleX.toFixed(5)},${stageScaleY.toFixed(5)}`;
+  canvas.dataset.displayCompensation = renderer.battleDisplayCompensation.toFixed(6);
   field.dataset.viewportCanvas = 'true';
   field.__battleView = view;
   if (container) container.__battleView = view;
@@ -79,12 +89,15 @@ export function installBattlefieldViewportCanvasFixV3() {
 
   window.__verifyBattlefieldViewportCanvasFixV3 = () => {
     const canvas = document.querySelector('#battle-canvas.battle-canvas-viewport-v3');
+    const view = canvas?.closest?.('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
     return {
       enabled: Boolean(canvas),
       rect: canvas?.getBoundingClientRect?.() ?? null,
       intrinsic: canvas ? `${canvas.width}x${canvas.height}` : null,
       viewportPadding: canvas?.dataset.viewportPadding ?? null,
       stageScale: canvas?.dataset.stageScale ?? null,
+      displayCompensation: view?.renderer?.battleDisplayCompensation ?? null,
     };
   };
 }
