@@ -21,7 +21,7 @@ test('PVP snapshots do not rebuild hand cooldown DOM or make the cooldown mask f
     battle.syncCooldownOverlay(root);
 
     const beforeButton = root.querySelector('#hand [data-hand-idx="0"]');
-    const beforeMask = beforeButton?.querySelector('.slot-cd-overlay');
+    const beforeMask = beforeButton?.querySelector('.slot-cd-mask');
     for (let index = 0; index < 12; index += 1) {
       socket.emitFixture('pvp:authority:snapshot', socket.getSnapshot());
     }
@@ -29,9 +29,10 @@ test('PVP snapshots do not rebuild hand cooldown DOM or make the cooldown mask f
     battle.syncCooldownOverlay(root);
 
     const afterButton = root.querySelector('#hand [data-hand-idx="0"]');
-    const afterMask = afterButton?.querySelector('.slot-cd-overlay');
+    const afterMask = afterButton?.querySelector('.slot-cd-mask');
     return {
       ok: true,
+      maskExists: Boolean(beforeMask && afterMask),
       sameButton: beforeButton === afterButton,
       sameMask: beforeMask === afterMask,
       cooling: afterButton?.classList.contains('state-cooling') ?? false,
@@ -40,6 +41,7 @@ test('PVP snapshots do not rebuild hand cooldown DOM or make the cooldown mask f
   });
 
   expect(result.ok).toBeTruthy();
+  expect(result.maskExists).toBeTruthy();
   expect(result.sameButton).toBeTruthy();
   expect(result.sameMask).toBeTruthy();
   expect(result.cooling).toBeTruthy();
