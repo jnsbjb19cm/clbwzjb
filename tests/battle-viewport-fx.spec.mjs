@@ -101,50 +101,67 @@ test('freeze is strong blue and poison is earth green while different DOT kinds 
   expect(result.swallow?.lastAudit?.dotKinds).toEqual(['swallow']);
 });
 
-test('mushroom attack frames are rebaked on a wide multi-column canvas without touching frame edges', async ({ page }) => {
+test('all confirmed edge-hit units are measured on 600px debug frames then compacted without touching runtime edges', async ({ page }) => {
   await openFixture(page);
 
-  const result = await page.evaluate(async () => {
-    const response = await fetch('/sprites/unit_anim/58.json', { cache: 'no-store' });
-    if (!response.ok) return { ok: false, status: response.status };
-    const meta = await response.json();
-    const attackEntries = Object.entries(meta.animations ?? {})
-      .filter(([key, animation]) => key === 'attacking' || key.startsWith('attack_') || animation?.isAttack);
-    const frames = attackEntries.flatMap(([, animation]) => animation.frames ?? []);
-    const margins = frames.map((frame) => ({
-      left: frame.bounds?.left ?? 0,
-      top: frame.bounds?.top ?? 0,
-      right: meta.frameW - 1 - (frame.bounds?.right ?? meta.frameW - 1),
-      bottom: meta.frameH - 1 - (frame.bounds?.bottom ?? meta.frameH - 1),
-    }));
-    return {
-      ok: true,
-      frameW: meta.frameW,
-      frameH: meta.frameH,
-      sheetLayout: meta.sheetLayout,
-      attackFrames: frames.length,
-      minMargin: margins.length
-        ? Math.min(...margins.flatMap((margin) => [margin.left, margin.top, margin.right, margin.bottom]))
-        : -1,
-    };
+  const results = await page.evaluate(async () => {
+    const ids = [7, 23, 34, 41, 58, 62, 75, 101];
+    const output = [];
+    for (const id of ids) {
+      const response = await fetch(`/sprites/unit_anim/${id}.json`, { cache: 'no-store' });
+      if (!response.ok) {
+        output.push({ id, ok: false, status: response.status });
+        continue;
+      }
+      const meta = await response.json();
+      const frames = Object.values(meta.animations ?? {}).flatMap((animation) => animation.frames ?? []);
+      const margins = frames
+        .filter((frame) => frame.bounds)
+        .map((frame) => ({
+          left: frame.bounds.left,
+          top: frame.bounds.top,
+          right: meta.frameW - 1 - frame.bounds.right,
+          bottom: meta.frameH - 1 - frame.bounds.bottom,
+        }));
+      output.push({
+        id,
+        ok: true,
+        frameW: meta.frameW,
+        frameH: meta.frameH,
+        compactedFrom: meta.compactedFrom ?? null,
+        sheetLayout: meta.sheetLayout,
+        frameCount: frames.length,
+        minMargin: margins.length
+          ? Math.min(...margins.flatMap((margin) => [margin.left, margin.top, margin.right, margin.bottom]))
+          : -1,
+      });
+    }
+    return output;
   });
 
-  expect(result.ok).toBeTruthy();
-  expect(result.frameW).toBeGreaterThanOrEqual(600);
-  expect(result.frameH).toBeGreaterThanOrEqual(600);
-  expect(result.sheetLayout?.mode).toBe('columns');
-  expect(result.attackFrames).toBeGreaterThan(0);
-  expect(result.minMargin).toBeGreaterThan(2);
+  expect(results).toHaveLength(8);
+  for (const result of results) {
+    expect(result.ok, `res=${result.id}`).toBeTruthy();
+    expect(result.compactedFrom?.frameW, `res=${result.id} debug source`).toBe(600);
+    expect(result.frameW, `res=${result.id} runtime frame`).toBeGreaterThanOrEqual(256);
+    expect(result.frameW, `res=${result.id} runtime frame`).toBeLessThan(600);
+    expect(result.frameH).toBe(result.frameW);
+    expect(result.sheetLayout?.mode).toBe('columns');
+    expect(result.frameCount).toBeGreaterThan(0);
+    expect(result.minMargin, `res=${result.id} safe margin`).toBeGreaterThan(3);
+  }
 });
 
-test('attack renderer recognizes hp attack aliases and no longer clamps to the logical grid', async ({ page }) => {
+test('attack renderer recognizes hp aliases and fly-shoe first special without logical-grid clamps', async ({ page }) => {
   await openFixture(page);
   const result = await page.evaluate(() => window.__verifyUnitAnimationViewportFinal?.());
   expect(result?.enabled).toBeTruthy();
   expect(result?.fullSourceFrameForAttacks).toBeTruthy();
+  expect(result?.fullSourceFrameForFirstSpecial).toBeTruthy();
   expect(result?.scaleUsesUniformBounds).toBeTruthy();
   expect(result?.logicalGridClampRemoved).toBeTruthy();
   expect(result?.recognizesHpAttackState).toBeTruthy();
   expect(result?.recognizesAttackAlias).toBeTruthy();
+  expect(result?.recognizesFlyShoeFirstSpecial).toBeTruthy();
   expect(result?.ignoresIdleFallback).toBeTruthy();
 });
