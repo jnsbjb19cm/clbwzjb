@@ -21,11 +21,6 @@ function queueAttackRelease(engine, action) {
   }
 }
 
-/**
- * 动画资源尚未 preload 完成时，完整动画时长可以继续用 3.5s 兜底防止动作被截断，
- * 但“伤害出手帧”不能跟着拖到 3.5*0.42≈1.47s。
- * 首击统一使用很短、确定的出手兜底；资源 ready 后仍严格按真实 releaseFrame。
- */
 function resolveAttackReleaseDelay(unit) {
   if (!unitAnimPlayer.hasAnim(unit?.res)) return UNLOADED_ATTACK_RELEASE_FALLBACK;
   return Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
@@ -35,7 +30,6 @@ function resolveReleasedAttack(engine, action) {
   const unit = engine.units.find((candidate) => candidate.uid === action.sourceUid && candidate.alive);
   if (!unit) return;
 
-  // 直接作用类攻击：出手音已由 tryAttack 播(蘑菇仙人 58.mp3)，此处只播命中音(b58.mp3)
   if (action.directStrike === 'all') {
     audio.playSfx('sound/effect/fire/b58.mp3', { tier: 'combat' });
     const victims = engine.units.filter((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.());
@@ -84,7 +78,6 @@ function resolveReleasedAttack(engine, action) {
     const baseCol = unit.getBaseFracCol();
     const applied = engine.damageBase(action.targetBase, action.damage);
     if (applied > 0) {
-      // 基地位于 12x5 网格外；命中特效必须保留真实基地坐标，交给全视口 Canvas 绘制。
       engine.spawnImpactFx(action.lane, baseCol, applied, unit.res);
       engine.spawnFloat(action.lane, baseCol, -applied);
     }
@@ -110,15 +103,12 @@ function resolveReleasedAttack(engine, action) {
       hitCol: action.hitCol,
       resolveCol: action.hitCol,
     });
-    // 小麦/超级小麦：连续吐出2个(仅首发触发，第二发不再触发)
     if ((getCardTraits(unit.cardId) || {}).shots === 2 && !action._isSecondShot) {
       queueAttackRelease(engine, { ...action, _isSecondShot: true, at: action.at + 0.22 });
     }
     return;
   }
 
-  // 近战目标在起手时已经通过距离/阻挡校验并锁定；动作期间目标继续移动不能取消本次出手。
-  // 出手帧只确认它仍然存活且没有跨路，随后按起手时记录的伤害结算。
   if (!target || target.lane !== action.targetLane) return;
 
   engine.resolveMeleeImpact(unit, target, action.damage);
@@ -139,10 +129,21 @@ export function installBattleAttackTimingFix() {
   };
 
   /*
-   * 蘑菇仙人有独立的帧20法阵 / 帧34伤害节奏。正常浏览器路径已预载时继续严格按骨骼帧；
-   * 但首次资源尚未 ready 时不能把 3.5s“完整动画兜底”误当成出手时长，否则第一次攻击会
-   * 比后续攻击慢一秒以上。这里只在 metadata 尚未 ready 的首击把事件收敛到稳定短兜底。
+   * 飞鞋怪(23)的 secondAttackStatus 是“首次接触/首次攻击”一次性特殊动作。
+   * 核心 BattleEngine 原来分别用 _firstContactStun 和 _firstAttackDone 两个旗标：
+   * 接触时触发一次，随后第一次普通近战又会再次触发，造成“首次特效在之后又生效”。
+   * 这里让首次接触成功时同时消费普通攻击分支的首次旗标，后续攻击只能走 normal attacking。
    */
+  const originalTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
+  BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunExactlyOnce(unit) {
+    const result = originalTryFirstContactStun.call(this, unit);
+    if (result && Number(unit?.cardId) === 23) {
+      unit._firstAttackDone = true;
+      unit._firstStrikeSpecialDone = true;
+    }
+    return result;
+  };
+
   const originalTryMushroomAttack = BattleEngine.prototype.tryMushroomAttack;
   BattleEngine.prototype.tryMushroomAttack = function tryMushroomAttackWithStablePreloadFallback(unit) {
     const animReady = unitAnimPlayer.hasAnim(unit?.res);
@@ -162,10 +163,6 @@ export function installBattleAttackTimingFix() {
     return result;
   };
 
-  /*
-   * 自爆卡原来只改 HP / 飘字，没有真正的命中视觉；尤其炸基地时因为基地在网格外，
-   * 看起来像“到边界后特效消失”。在结算前记录真实受击点，成功自爆后补同源爆炸特效。
-   */
   const originalTrySuicideBomber = BattleEngine.prototype.trySuicideBomber;
   BattleEngine.prototype.trySuicideBomber = function trySuicideBomberWithImpactFx(unit) {
     const victims = this.findSuicideVictims?.(unit)?.map((victim) => ({
@@ -195,7 +192,6 @@ export function installBattleAttackTimingFix() {
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     if (unit.cardId === 58) return originalTryAttack.call(this, unit);
 
-    /* 三路/多段攻击继续走已有专用实现，避免改变其子弹数量。 */
     if (unit.atkRate === 3 || unit.cardId === 25) {
       return originalTryAttack.call(this, unit);
     }
@@ -203,7 +199,6 @@ export function installBattleAttackTimingFix() {
     unit.atkTimer -= TICK_INTERVAL;
     if (unit.atkTimer > 0) return false;
 
-    // 蘑菇仙人(全屏)/ 黑暗精灵(同行最远雷击)：直接作用敌方，无弹道
     if (unit.cardId === 46) {
       const hasEnemy = this.getEnemiesInLane(unit, unit.lane).length > 0;
       if (!hasEnemy) return false;
@@ -234,8 +229,6 @@ export function installBattleAttackTimingFix() {
 
     unit.atkTimer = Math.max(
       getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
-      // 动画长于攻速间隔时(如蘑菇仙人 80帧/8.33s)，间隔取动画完整时长，
-      // 否则动画每次攻击被重置，永远播不完("攻击动画不完全")。
       unitAnimPlayer.resolveAttackDuration(unit),
     );
     const damage = roundBattleAmount(
