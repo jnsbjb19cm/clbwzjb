@@ -20,6 +20,7 @@
     "verify:card-traits": "node scripts/verify-card-traits.mjs",
     "verify:card-specials": "node scripts/verify-card-specials.mjs",
     "verify:fly-shoe": "node scripts/verify-fly-shoe-regression.mjs",
+    "verify:melee-contact": "node scripts/verify-melee-contact-regression.mjs",
     "verify:card-balance": "node scripts/verify-card-balance.mjs",
     "verify:sounds": "node scripts/verify-sound-registry.mjs",
     "verify:functional-items": "node scripts/verify-functional-items.mjs",
