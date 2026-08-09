@@ -22,6 +22,8 @@ globalThis.performance = globalThis.performance ?? { now: () => 0 };
 const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleEngine.js')));
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
+const { installBattleMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMushroomProjectileFinal.js')));
+installBattleMushroomProjectileFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
