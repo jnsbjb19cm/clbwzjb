@@ -34,9 +34,10 @@ function applyHandAvailability(view, root) {
         badge.className = 'slot-state-badge';
         button.appendChild(badge);
       }
-      badge.textContent = String(Math.ceil(cooldown));
-      badge.setAttribute('aria-label', `冷却剩余${Math.ceil(cooldown)}秒`);
-      button.title = `${card.name}：冷却剩余 ${Math.ceil(cooldown)} 秒`;
+      const seconds = String(Math.ceil(cooldown));
+      if (badge.textContent !== seconds) badge.textContent = seconds;
+      badge.setAttribute('aria-label', `冷却剩余${seconds}秒`);
+      button.title = `${card.name}：冷却剩余 ${seconds} 秒`;
     } else {
       badge?.remove();
       if (resourceLow) {
@@ -53,6 +54,29 @@ export function installBattleHandAvailabilityFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
+  /*
+   * 手牌 DOM 只能在“结构状态”变化时重建。
+   * 旧 getHandKey 把 sunlight / food 放进 key；资源自然回复会导致每 100ms 左右整排
+   * hand.innerHTML 被重建，刚由 syncCooldownOverlay 创建的冷却液面随即被销毁再创建，
+   * 视觉上就是卡槽冷却不断闪烁，也制造额外布局/图片节点开销。
+   *
+   * 资源是否够用已经由 applyHandAvailability 在 fast-ui tick 中原地更新 class，
+   * 不需要为资源数字变化重建手牌。
+   */
+  const originalGetHandKey = BattleView.prototype.getHandKey;
+  BattleView.prototype.getHandKey = function getStableHandKey() {
+    if (!this.engine?.deck) return originalGetHandKey.call(this);
+    const cooldownPhase = this.engine.deck
+      .map((_, index) => `${index}:${(Number(this.engine.cooldowns?.[index]) || 0) > 0 ? 1 : 0}`)
+      .join('|');
+    return [
+      this.engine.selectedHandIndex ?? -1,
+      this.engine.placingActive ? 1 : 0,
+      this.engine.status ?? 'playing',
+      cooldownPhase,
+    ].join('|');
+  };
+
   const previousSyncCooldown = BattleView.prototype.syncCooldownOverlay;
   BattleView.prototype.syncCooldownOverlay = function syncCooldownWithDistinctStates(root) {
     const result = previousSyncCooldown.call(this, root);
@@ -67,10 +91,16 @@ export function installBattleHandAvailabilityFinal() {
     return result;
   };
 
-  window.__verifyBattleHandAvailabilityFinal = () => ({
-    enabled: true,
-    cooling: document.querySelectorAll('#hand .deck-slot.state-cooling').length,
-    resourceLow: document.querySelectorAll('#hand .deck-slot.state-resource-low').length,
-    ready: document.querySelectorAll('#hand .deck-slot.state-ready').length,
-  });
+  window.__verifyBattleHandAvailabilityFinal = () => {
+    const hand = document.querySelector('#hand');
+    const first = hand?.querySelector('[data-hand-idx="0"]');
+    return {
+      enabled: true,
+      stableResourceKey: true,
+      cooling: document.querySelectorAll('#hand .deck-slot.state-cooling').length,
+      resourceLow: document.querySelectorAll('#hand .deck-slot.state-resource-low').length,
+      ready: document.querySelectorAll('#hand .deck-slot.state-ready').length,
+      firstNode: first ?? null,
+    };
+  };
 }
