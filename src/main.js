@@ -84,6 +84,7 @@ import { installBattlefieldSkillTargetFinal } from './ui/BattlefieldSkillTargetF
 import { installBattlefieldCoordinateAuthorityFinal } from './ui/BattlefieldCoordinateAuthorityFinal.js';
 import { installBattleHandAvailabilityFinal } from './ui/BattleHandAvailabilityFinal.js';
 import { installBattlefieldTransformCompensationFinal } from './ui/BattlefieldTransformCompensationFinal.js';
+import { installProjectileViewportFinal } from './ui/ProjectileViewportFinal.js';
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
@@ -149,6 +150,7 @@ installBattlefieldSkillTargetFinal();
 installBattlefieldCoordinateAuthorityFinal();
 installBattleHandAvailabilityFinal();
 installBattlefieldTransformCompensationFinal();
+installProjectileViewportFinal();
 installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
 installPvpAuthoritySyncFinal();
