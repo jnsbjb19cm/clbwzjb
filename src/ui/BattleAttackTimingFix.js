@@ -188,6 +188,10 @@ export function installBattleAttackTimingFix() {
 
   const originalTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackAtAnimationRelease(unit) {
+    if (unit._forcedAnimState && this.time >= (unit._forcedAnimUntil ?? 0)) {
+      unit._forcedAnimState = null;
+      unit._forcedAnimUntil = 0;
+    }
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     if (unit.cardId === 58) return originalTryAttack.call(this, unit);
