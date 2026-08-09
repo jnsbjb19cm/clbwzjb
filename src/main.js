@@ -105,6 +105,7 @@ import { installBattleCardTraitFxFinal } from './ui/BattleCardTraitFxFinal.js';
 import { installBattleSkillInteractionFinal } from './ui/BattleSkillInteractionFinal.js';
 import { installBattleStatusFxPerformanceFinal } from './ui/BattleStatusFxPerformanceFinal.js';
 import { installBattleHealingFeedbackFinal } from './ui/BattleHealingFeedbackFinal.js';
+import { installBattleSkillVisualLifetimeFinal } from './ui/BattleSkillVisualLifetimeFinal.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -171,6 +172,7 @@ installBattleCardTraitFxFinal();
 installBattleSkillInteractionFinal();
 installBattleStatusFxPerformanceFinal();
 installBattleHealingFeedbackFinal();
+installBattleSkillVisualLifetimeFinal();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
