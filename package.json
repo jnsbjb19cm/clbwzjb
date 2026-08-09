@@ -8,7 +8,7 @@
     "sync:atlas": "node scripts/sync-atlas.mjs",
     "extract:sprites": "node scripts/extract-sprites.mjs",
     "bake:anims": "node scripts/bake-soldier-animations.mjs",
-    "bake:anims:wide": "node scripts/rebake-wide-unit-animations.mjs",
+    "bake:anims:wide": "node scripts/rebake-wide-unit-animations.mjs 58 23",
     "bake:anims:debug-wide": "node scripts/rebake-wide-unit-animations.mjs --all",
     "sync:background": "node scripts/sync-background.mjs",
     "extract:battle-ui": "node scripts/extract-battle-ui-parts.mjs",
