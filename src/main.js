@@ -108,6 +108,7 @@ import { installBattleHealingFeedbackFinal } from './ui/BattleHealingFeedbackFin
 import { installBattleSkillVisualLifetimeFinal } from './ui/BattleSkillVisualLifetimeFinal.js';
 import { installBattlefieldRuntimeCoordinateFinal } from './ui/BattlefieldRuntimeCoordinateFinal.js';
 import { installBattleImpactSafetyFinal } from './ui/BattleImpactSafetyFinal.js';
+import { installBattleUnitHaloFinal } from './ui/BattleUnitHaloFinal.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -177,6 +178,7 @@ installBattleHealingFeedbackFinal();
 installBattleSkillVisualLifetimeFinal();
 installBattlefieldRuntimeCoordinateFinal();
 installBattleImpactSafetyFinal();
+installBattleUnitHaloFinal();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
