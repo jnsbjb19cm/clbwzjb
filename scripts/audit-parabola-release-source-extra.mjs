@@ -122,3 +122,5 @@ for (const res of [20, 70, 82]) {
     }
   }
 }
+
+throw new Error('release audit complete — intentional diagnostic stop');
