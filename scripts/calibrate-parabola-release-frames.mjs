@@ -1,18 +1,15 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import {
+  PARABOLA_RELEASE_FRAME_BY_RES,
+  PARABOLA_RELEASE_SOURCE,
+  getParabolaReleaseFrame,
+} from '../src/battle/ParabolaReleaseCalibration.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cards = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/card.json'), 'utf8'));
 const animDir = path.join(ROOT, 'assets/sprites/unit_anim');
-
-// DragonBones attacking 源时间轴峰值（2026-08-10 审计）。
-const releaseFrames = new Map([
-  [9, 10],
-  [17, 9],
-  [54, 9],
-  [72, 13],
-]);
 
 const nameOf = (card) => String(card.card_name ?? card.name ?? '');
 const idOf = (card) => Number(card.card_id ?? card.id);
@@ -25,13 +22,20 @@ const attackKeys = (meta) => Object.keys(meta.animations ?? {}).filter((key) => 
 
 const parabolaCards = cards.filter(isParabola);
 const discovered = [...new Set(parabolaCards.map(resOf).filter(Number.isFinite))].sort((a, b) => a - b);
-const missing = discovered.filter((res) => !releaseFrames.has(res));
+const missing = discovered.filter((res) => getParabolaReleaseFrame(res) == null);
 if (missing.length) {
   throw new Error(`未标定的抛物线 res: ${missing.join(', ')}`);
 }
 
+const unused = Object.keys(PARABOLA_RELEASE_FRAME_BY_RES)
+  .map(Number)
+  .filter((res) => !discovered.includes(res));
+if (unused.length) {
+  throw new Error(`存在不再对应抛物线卡牌的出手标定 res: ${unused.join(', ')}`);
+}
+
 for (const res of discovered) {
-  const desired = releaseFrames.get(res);
+  const desired = getParabolaReleaseFrame(res);
   const jsonPath = path.join(animDir, `${res}.json`);
   if (!fs.existsSync(jsonPath)) throw new Error(`缺少抛物线动画元数据 res=${res}`);
   const meta = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
@@ -43,8 +47,8 @@ for (const res of discovered) {
     if (!anim?.frames?.length) continue;
     const value = Math.min(anim.frames.length - 1, desired);
     if (anim.releaseFrame !== value) { anim.releaseFrame = value; changed = true; }
-    if (anim.releaseSource !== 'dragonbones-throw-apex-20260810') {
-      anim.releaseSource = 'dragonbones-throw-apex-20260810';
+    if (anim.releaseSource !== PARABOLA_RELEASE_SOURCE) {
+      anim.releaseSource = PARABOLA_RELEASE_SOURCE;
       changed = true;
     }
   }
