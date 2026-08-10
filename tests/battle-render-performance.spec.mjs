@@ -210,7 +210,7 @@ test('targeted active skill can be released by real button click then real battl
     view.__stableSkillLoadoutKey = null;
     view.renderSkillPanel(view.viewRoot);
     return {
-      mp: view.engine.heroMp,
+      cooldown: view.engine.skills.cooldowns[500] ?? 0,
       fx: view.engine.skillFx.length,
     };
   });
@@ -238,14 +238,14 @@ test('targeted active skill can be released by real button click then real battl
       ?? document.querySelector('.game-container')?.__battleView;
     return {
       pending: view.engine.skills.pendingSkillId,
-      mp: view.engine.heroMp,
+      cooldown: view.engine.skills.cooldowns[500] ?? 0,
       fx: view.engine.skillFx.length,
       targetError: view.engine.skillTargetError,
     };
   });
 
   expect(after.pending).toBeNull();
-  expect(after.mp).toBeLessThan(before.mp);
+  expect(after.cooldown).toBeGreaterThan(before.cooldown);
   expect(after.fx).toBeGreaterThan(before.fx);
   expect(after.targetError).toBe('');
 });
