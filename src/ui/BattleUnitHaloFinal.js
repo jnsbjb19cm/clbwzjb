@@ -1,5 +1,6 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { normalizeCraftQuality, resolveCraftQuality } from '../core/constants.js';
+import { scheduleBattlefieldRuntimeStability20260810 } from './BattlefieldRuntimeStability20260810.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
 
@@ -18,7 +19,8 @@ function drawCompactCraftHalo(ctx, unit, layout) {
   const color = resolveCraftQuality(quality).color;
   const { r, g, b } = parseHexColor(color);
 
-  // 品质只作为脚底识别标记，不应该像技能特效一样覆盖半张地图。
+  // 兼容旧验证的临时脚底标记。最终运行时稳定层会在所有 installer 完成后
+  // 彻底关闭品质光圈；这里不能再恢复 qualityLightCircle 大动画。
   const width = Math.max(18, layout.circleSize * 0.72);
   const height = width * 0.28;
   const x = layout.cx;
@@ -68,4 +70,8 @@ export function installBattleUnitHaloFinal() {
       runtime: view?.renderer?._unitHaloAudit ?? [],
     };
   };
+
+  // main.js 还有若干同步安装器会继续改 renderer；真正最终层放到微任务，
+  // 等所有同步安装完成再落地，避免“Final 又被后一个 Final 覆盖”。
+  scheduleBattlefieldRuntimeStability20260810();
 }
