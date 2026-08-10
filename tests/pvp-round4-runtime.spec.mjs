@@ -98,7 +98,6 @@ test('authority projectiles interpolate without ever rendering backward on a sta
     const beforeStaleAudit = window.__verifyBattlefieldRuntimeStability20260810?.()
       ?.projectiles?.find((item) => item.id === 771)?.stableX ?? null;
 
-    // 模拟网络抖动/旧快照：权威位置比上一包更靠后。视觉弹体不能因此倒退。
     const stale = socket.getSnapshot();
     stale.projectiles = [makeProjectile(3)];
     socket.emitFixture('pvp:authority:snapshot', stale);
@@ -106,6 +105,7 @@ test('authority projectiles interpolate without ever rendering backward on a sta
     const stability = window.__verifyBattlefieldRuntimeStability20260810?.();
     const projectileAudit = stability?.projectiles?.find((item) => item.id === 771) ?? null;
     const verify = window.__verifyPvpAuthoritySyncFinal?.();
+    const lifetime = window.__verifyPvpAuthorityVisualLifetimeFinal?.();
     return {
       afterFirst,
       immediate,
@@ -115,6 +115,7 @@ test('authority projectiles interpolate without ever rendering backward on a sta
       rawAfterStaleX: projectileAudit?.rawX ?? null,
       stability,
       verify,
+      lifetime,
     };
   });
 
@@ -123,10 +124,66 @@ test('authority projectiles interpolate without ever rendering backward on a sta
   expect(result.between).toBeGreaterThan(result.immediate);
   expect(result.between).toBeLessThanOrEqual(8);
   expect(result.stability?.projectileMonotonicVisualX).toBeTruthy();
+  expect(result.lifetime?.projectileVisualDirectionMonotonic).toBeTruthy();
   expect(result.beforeStaleAudit).not.toBeNull();
   expect(result.afterStaleVisualX).not.toBeNull();
   expect(result.afterStaleVisualX).toBeGreaterThanOrEqual(result.beforeStaleAudit - 0.001);
   expect(result.verify.projectileExtrapolateSec).toBeCloseTo(0.12, 2);
   expect(result.verify.preservesVisualQueues).toBeTruthy();
   expect(result.verify.uiSyncInterval).toBeGreaterThanOrEqual(0.09);
+});
+
+test('authority mode ages deploy, impact and skill visuals without running local battle simulation', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const before = await page.evaluate(() => {
+    const view = window.__pvpFixtureBattle;
+    const engine = view.engine;
+    engine.deployEffects = [{ lane: 2, col: 2, life: 0.12, maxLife: 0.12, quality: 1 }];
+    engine.impactFx = [{ lane: 2, col: 4, life: 0.12, t: 0, res: null }];
+    engine.skillFx = [{
+      kind: 'aoe_damage',
+      lane: 2,
+      col: 5,
+      targetLane: 2,
+      targetCol: 5,
+      radius: 1,
+      skillId: 500,
+      t: 0,
+      duration: 0.12,
+      loop: false,
+      fullScreen: false,
+    }];
+    engine.skillEffects = engine.skillFx;
+    return {
+      deploy: engine.deployEffects.length,
+      impact: engine.impactFx.length,
+      skill: engine.skillFx.length,
+      pvp: engine.pvp,
+    };
+  });
+  expect(before.pvp).toBeTruthy();
+  expect(before.deploy).toBe(1);
+  expect(before.impact).toBe(1);
+  expect(before.skill).toBe(1);
+
+  await page.waitForTimeout(420);
+
+  const after = await page.evaluate(() => {
+    const view = window.__pvpFixtureBattle;
+    return {
+      deploy: view.engine.deployEffects.length,
+      impact: view.engine.impactFx.length,
+      skill: view.engine.skillFx.length,
+      verify: window.__verifyPvpAuthorityVisualLifetimeFinal?.(),
+    };
+  });
+  expect(after.verify?.enabled).toBeTruthy();
+  expect(after.verify?.agesVisualQueuesWithoutEngineTick).toBeTruthy();
+  expect(after.deploy).toBe(0);
+  expect(after.impact).toBe(0);
+  expect(after.skill).toBe(0);
 });
