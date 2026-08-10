@@ -4,7 +4,7 @@ test.afterEach(async ({ page }) => {
   await page.evaluate(() => window.__destroyPvpWildernessFixture?.());
 });
 
-test('frozen and slowed masks reuse the same offscreen canvas size', async ({ page }) => {
+test('frozen and slowed status rendering stays single-pass without offscreen unit redraws', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -29,16 +29,19 @@ test('frozen and slowed masks reuse the same offscreen canvas size', async ({ pa
     };
 
     renderer.drawStatusEffects(renderer.ctx, unit, engine, layout);
-    const first = window.__verifyBattleStatusFxPerformanceFinal?.();
+    const first = structuredClone(window.__verifyBattlefieldRuntimeStability20260810?.());
     renderer.drawStatusEffects(renderer.ctx, unit, engine, layout);
-    const second = window.__verifyBattleStatusFxPerformanceFinal?.();
+    const second = structuredClone(window.__verifyBattlefieldRuntimeStability20260810?.());
     return { first, second };
   });
 
   expect(result.first?.enabled).toBeTruthy();
-  expect(result.first?.resizesEveryFrame).toBeFalsy();
-  expect(result.first?.allocations).toBeGreaterThanOrEqual(1);
-  expect(result.second?.allocations).toBe(result.first.allocations);
-  expect(result.second?.reuses).toBeGreaterThan(result.first.reuses);
-  expect(result.second?.maxCachedSizesPerRenderer).toBe(16);
+  expect(result.first?.statusUsesSingleSpritePass).toBeTruthy();
+  expect(result.first?.statusOffscreenUnitRedraw).toBeFalsy();
+  expect(result.first?.status?.slowed).toBeTruthy();
+  expect(result.first?.status?.singleSpritePass).toBeTruthy();
+  expect(result.first?.status?.offscreenUnitRedraw).toBeFalsy();
+  expect(result.second?.status?.slowed).toBeTruthy();
+  expect(result.second?.status?.singleSpritePass).toBeTruthy();
+  expect(result.second?.status?.offscreenUnitRedraw).toBeFalsy();
 });
