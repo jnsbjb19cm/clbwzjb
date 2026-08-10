@@ -81,6 +81,7 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
       unitSize: window.__verifyBattlefieldUnitSizeFinal?.(),
       runtimeCoords: window.__verifyBattlefieldRuntimeCoordinateFinal?.(),
       halo: window.__verifyBattleUnitHaloFinal?.(),
+      stability: window.__verifyBattlefieldRuntimeStability20260810?.(),
     };
   });
 
@@ -89,10 +90,77 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
   expect(result.unitSize?.usesCachedDisplayCompensation).toBeTruthy();
   expect(result.runtimeCoords?.pureFieldMath).toBeTruthy();
   expect(result.halo?.animatedQualityLightCircle).toBeFalsy();
-  expect(result.halo?.compactFootMarker).toBeTruthy();
-  for (const halo of result.halo?.runtime ?? []) {
-    expect(halo.width).toBeLessThanOrEqual(halo.cellCircleSize * 0.73);
-  }
+  expect(result.stability?.enabled).toBeTruthy();
+  expect(result.stability?.persistentQualityHaloRemoved).toBeTruthy();
+  expect(result.stability?.duplicateMushroomBubbleRemoved).toBeTruthy();
+  expect(result.stability?.impactPlaybackRate).toBe(1);
+  expect(result.stability?.visibleGridReinstalledLast).toBeTruthy();
+});
+
+test('freeze/poison use one tinted unit pass and persistent quality green glow is gone', async ({ page }) => {
+  await enterBattle(page);
+  const result = await page.evaluate(async () => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
+    const { engine, renderer } = view;
+    engine.trainingMode = true;
+
+    engine.selectCard(0);
+    await engine.deploy(2, 2, 0);
+    engine.selectCard(0);
+    await engine.deploy(3, 2, 0);
+    const frozen = engine.units.at(-2);
+    const poisoned = engine.units.at(-1);
+    frozen.frozenUntil = engine.time + 5;
+    poisoned.dots = [{ kind: 'poison', dps: 3, every: 1, until: engine.time + 5 }];
+
+    const frozenLayout = renderer.computeUnitLayout(engine, frozen);
+    const poisonedLayout = renderer.computeUnitLayout(engine, poisoned);
+    const statusBefore = window.__verifyBattleStatusFxPerformanceFinal?.()?.maskCanvasAllocations ?? 0;
+
+    renderer.drawUnitSprite(renderer.ctx, engine, frozen, frozenLayout, { advanceClock: false });
+    renderer.drawStatusEffects(renderer.ctx, frozen, engine, frozenLayout);
+    const frozenAudit = window.__verifyBattlefieldRuntimeStability20260810?.()?.status;
+
+    renderer.drawUnitSprite(renderer.ctx, engine, poisoned, poisonedLayout, { advanceClock: false });
+    for (let i = 0; i < 20; i += 1) {
+      renderer.drawStatusEffects(renderer.ctx, poisoned, engine, poisonedLayout);
+    }
+    const poisonAudit = window.__verifyBattlefieldRuntimeStability20260810?.()?.status;
+    const statusAfter = window.__verifyBattleStatusFxPerformanceFinal?.()?.maskCanvasAllocations ?? 0;
+
+    const originalGradient = CanvasRenderingContext2D.prototype.createRadialGradient;
+    let radialGradients = 0;
+    CanvasRenderingContext2D.prototype.createRadialGradient = function countedGradient(...args) {
+      radialGradients += 1;
+      return originalGradient.apply(this, args);
+    };
+    try {
+      renderer.drawUnitHalo(renderer.ctx, poisoned, poisonedLayout);
+      renderer.drawDeployEffects(renderer.ctx, engine);
+    } finally {
+      CanvasRenderingContext2D.prototype.createRadialGradient = originalGradient;
+    }
+
+    return {
+      frozenAudit,
+      poisonAudit,
+      statusAllocDelta: statusAfter - statusBefore,
+      radialGradients,
+      stability: window.__verifyBattlefieldRuntimeStability20260810?.(),
+    };
+  });
+
+  expect(result.frozenAudit?.frozen).toBeTruthy();
+  expect(result.frozenAudit?.singleSpritePass).toBeTruthy();
+  expect(result.frozenAudit?.offscreenUnitRedraw).toBeFalsy();
+  expect(result.poisonAudit?.poisoned).toBeTruthy();
+  expect(result.poisonAudit?.singleSpritePass).toBeTruthy();
+  expect(result.poisonAudit?.palette?.frozen?.body).toBe('#2477dc');
+  expect(result.poisonAudit?.palette?.poisoned?.body).toBe('#66743a');
+  expect(result.statusAllocDelta).toBe(0);
+  expect(result.radialGradients).toBe(0);
+  expect(result.stability?.persistentQualityHaloRemoved).toBeTruthy();
 });
 
 test('long gameplay status does not leave its cast animation on the battlefield', async ({ page }) => {
