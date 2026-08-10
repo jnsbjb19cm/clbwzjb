@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import sharp from 'sharp';
 
@@ -69,8 +70,8 @@ function translateBounds(bounds, dx, dy, frameSize) {
 
 function placement(index, frameSize, totalFrames) {
   const rowsPerColumn = Math.max(1, Math.floor(MAX_SHEET_HEIGHT / frameSize));
-  const columns = Math.ceil(totalFrames / rowsPerColumn);
-  const rows = Math.min(totalFrames, rowsPerColumn);
+  const columns = Math.max(1, Math.ceil(totalFrames / rowsPerColumn));
+  const rows = Math.max(1, Math.min(totalFrames, rowsPerColumn));
   return {
     x: Math.floor(index / rowsPerColumn) * frameSize,
     y: (index % rowsPerColumn) * frameSize,
@@ -91,6 +92,10 @@ function cropRawRgba(source, sourceWidth, sourceHeight, left, top, size) {
     source.copy(output, row * rowBytes, sourceStart, sourceStart + rowBytes);
   }
   return output;
+}
+
+function rgbaHash(buffer) {
+  return createHash('sha1').update(buffer).digest('hex');
 }
 
 async function compactRes(res) {
@@ -118,9 +123,10 @@ async function compactRes(res) {
   if (!allFrames.length) return false;
 
   /*
-   * 600px Debug sheet 可能有上百帧。逐帧 sharp(pngPath).extract() 会重复解码同一张
-   * 4000x12000 级别 PNG 上百次，非常慢。这里整张 sheet 只解码一次为 RGBA，之后按行
-   * Buffer.copy 裁帧，再一次性 composite 回正式小图集。
+   * Debug sheet 可能有上百帧。整张图只解码一次；随后先把每个裁切帧做 SHA-1。
+   * 完全相同的 RGBA 帧只在正式图集中保存一次，但 animation.frames 仍保留原来的
+   * 帧数/顺序/时长，只让多个 frame.x/y 指向同一图块。这样减少 PNG 解码像素和显存，
+   * 不会删帧、提速或改变 DragonBones 动作节奏。
    */
   const decoded = await sharp(pngPath)
     .ensureAlpha()
@@ -132,9 +138,8 @@ async function compactRes(res) {
     throw new Error(`compact res=${res}: 期望 RGBA4，实际 channels=${decoded.info.channels}`);
   }
 
-  const firstPlacement = placement(0, plan.target, allFrames.length);
-  const composites = [];
-  let globalIndex = 0;
+  const uniqueFrames = [];
+  const uniqueByHash = new Map();
   for (const entry of allFrames) {
     const oldFrame = entry.frame;
     const sourceLeft = Math.round(Number(oldFrame.x) + plan.cropX);
@@ -147,19 +152,37 @@ async function compactRes(res) {
       sourceTop,
       plan.target,
     );
-    const pos = placement(globalIndex, plan.target, allFrames.length);
-    composites.push({
-      input: frameBuffer,
+    const hash = rgbaHash(frameBuffer);
+    const candidates = uniqueByHash.get(hash) ?? [];
+    let uniqueIndex = candidates.find((idx) => uniqueFrames[idx].buffer.equals(frameBuffer));
+    if (uniqueIndex == null) {
+      uniqueIndex = uniqueFrames.length;
+      uniqueFrames.push({ buffer: frameBuffer, hash });
+      candidates.push(uniqueIndex);
+      uniqueByHash.set(hash, candidates);
+    }
+    entry.uniqueIndex = uniqueIndex;
+  }
+
+  const uniqueCount = uniqueFrames.length;
+  const firstPlacement = placement(0, plan.target, uniqueCount);
+  const composites = uniqueFrames.map((entry, index) => {
+    const pos = placement(index, plan.target, uniqueCount);
+    return {
+      input: entry.buffer,
       raw: { width: plan.target, height: plan.target, channels: 4 },
       left: pos.x,
       top: pos.y,
-    });
+    };
+  });
+
+  for (const entry of allFrames) {
+    const pos = placement(entry.uniqueIndex, plan.target, uniqueCount);
     entry.frame.x = pos.x;
     entry.frame.y = pos.y;
     entry.frame.w = plan.target;
     entry.frame.h = plan.target;
     entry.frame.bounds = translateBounds(entry.frame.bounds, plan.cropX, plan.cropY, plan.target);
-    globalIndex += 1;
   }
 
   await sharp({
@@ -180,10 +203,12 @@ async function compactRes(res) {
   meta.uniformBounds = translateBounds(meta.uniformBounds, plan.cropX, plan.cropY, plan.target);
   meta.sheetLayout = {
     ...(meta.sheetLayout ?? {}),
-    mode: 'columns',
+    mode: 'columns-deduplicated',
     maxHeight: MAX_SHEET_HEIGHT,
     width: firstPlacement.width,
     height: firstPlacement.height,
+    frameReferences: allFrames.length,
+    uniqueFrames: uniqueCount,
   };
   if (Number.isFinite(Number(meta.footOpaqueInset))) {
     meta.footOpaqueInset = Math.max(0, Number(meta.footOpaqueInset));
@@ -214,8 +239,10 @@ async function compactRes(res) {
     throw new Error(`compact res=${res}: ${edgeHits.length} 帧仍贴近 ${plan.target}px 边界`);
   }
 
+  const saved = allFrames.length - uniqueCount;
   console.log(
     `  compact res=${res}: ${plan.sourceW}px debug → ${plan.target}px runtime, `
+      + `${allFrames.length} refs → ${uniqueCount} unique (dedupe ${saved}), `
       + `crop(${plan.cropX},${plan.cropY}), sheet ${firstPlacement.width}x${firstPlacement.height}`,
   );
   return true;
