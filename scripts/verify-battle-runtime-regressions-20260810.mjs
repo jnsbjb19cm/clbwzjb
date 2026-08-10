@@ -48,6 +48,44 @@ const root = path.resolve(__dirname, '..');
   );
 }
 
+// 1b) 抛物线必须是“高抛”，且弧高在发射时确定，不能因目标移动而突然塌陷/抬升。
+{
+  const projectile = new Projectile({
+    owner: 'player',
+    lane: 2,
+    startCol: 2,
+    hitLane: 2,
+    hitCol: 8,
+    damage: 10,
+    trajectory: 'parabola',
+    delay: 0,
+  });
+
+  let maxArc = 0;
+  while (!projectile.done) {
+    projectile.update(0.025);
+    maxArc = Math.max(maxArc, projectile.arcOffset);
+  }
+  assert.ok(maxArc >= 2.2, `parabola is too low: apex=${maxArc.toFixed(3)} cells`);
+
+  const tracked = new Projectile({
+    owner: 'player',
+    lane: 2,
+    startCol: 2,
+    hitLane: 2,
+    hitCol: 9,
+    damage: 10,
+    trajectory: 'parabola',
+    delay: 0,
+  });
+  tracked.update(0.2);
+  const launchArcHeight = tracked._arcHeight;
+  tracked.hitCol = 6;
+  tracked.update(0.05);
+  assert.ok(Number.isFinite(launchArcHeight), 'parabola must store a launch-time arc height');
+  assert.equal(tracked._arcHeight, launchArcHeight, 'retargeting must not change the stored arc height');
+}
+
 // 2) 持续状态/场地效果可以持续数秒，但“施法动画”只播放一次，不能残留循环到状态结束。
 {
   globalThis.window = globalThis;
