@@ -3,6 +3,19 @@ let pid = 0;
 /** 子弹飞行速度 */
 export const PROJECTILE_SPEED = 6;
 
+/**
+ * 高抛弹道高度在“发射时”确定，之后即使目标移动也不重新计算。
+ * 这样不会出现追踪目标时弧线突然塌陷/抬升；中程投掷至少抬高约 2.2 个格高。
+ */
+export function getProjectileArcHeight(startCol, hitCol) {
+  const start = Number(startCol);
+  const end = Number(hitCol);
+  const distance = Number.isFinite(start) && Number.isFinite(end)
+    ? Math.abs(end - start)
+    : 0;
+  return Math.min(4.2, Math.max(2.2, 1.72 + distance * 0.18));
+}
+
 export class Projectile {
   constructor({
     owner, lane, startCol, hitLane, hitCol, damage,
@@ -15,6 +28,8 @@ export class Projectile {
     this.owner = owner;
     this.lane = lane;
     this.startCol = startCol;
+    this.sourceCol = startCol;
+    this.sourceLane = lane;
     this.hitLane = hitLane;
     this.hitCol = hitCol;
     this.resolveCol = resolveCol ?? hitCol;
@@ -34,6 +49,9 @@ export class Projectile {
     this.x = startCol;
     this.y = lane;
     this.arcOffset = 0;
+    this._arcHeight = trajectory === 'parabola'
+      ? getProjectileArcHeight(startCol, hitCol)
+      : 0;
     this.attackPattern = attackPattern;
     this.attackerCol = attackerCol;
     this.attackerLane = attackerLane;
@@ -101,8 +119,11 @@ export class Projectile {
     this.progress = Math.min(1, this._travelledDistance / routeNow);
 
     if (this.trajectory === 'parabola') {
-      const arcH = Math.min(2.4, 0.9 + Math.abs(targetX - this.startCol) * 0.14);
-      this.arcOffset = Math.sin(this.progress * Math.PI) * arcH;
+      // _arcHeight 只在构造/发射时计算一次。追踪目标只改变落点，不改变弧线高度。
+      if (!(this._arcHeight > 0)) {
+        this._arcHeight = getProjectileArcHeight(this.startCol, targetX);
+      }
+      this.arcOffset = Math.sin(this.progress * Math.PI) * this._arcHeight;
     } else {
       this.arcOffset = 0;
     }
