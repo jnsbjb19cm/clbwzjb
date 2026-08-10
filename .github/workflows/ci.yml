@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -34,37 +34,11 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Verify legacy DragonBones package is unused
-        run: |
-          if grep -R -n --include='*.js' --include='*.mjs' --include='*.cjs' "dragonbones-runtime" src scripts server tests; then
-            echo "dragonbones-runtime is still imported and cannot be removed safely"
-            exit 1
-          fi
-
-      - name: Generate secure dependency graph for validation
-        run: |
-          npm pkg delete devDependencies.dragonbones-runtime
-          npm install --package-lock-only --ignore-scripts
-          npm audit fix --package-lock-only --ignore-scripts
-
       - name: Install dependencies
         run: npm ci
 
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=moderate
-
-      - name: Commit repaired dependency manifests
-        if: github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "Dependency manifests already clean"
-            exit 0
-          fi
-          git commit -m "fix: remove vulnerable unused DragonBones dependency"
-          git push origin HEAD:${GITHUB_REF_NAME}
 
       - name: Check JavaScript syntax
         run: node scripts/ci-syntax-check.mjs
