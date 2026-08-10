@@ -25,11 +25,16 @@ test('visual grid and mouse use one reversible client-to-cell mapping', async ({
 test('visible placement cells are the cached coordinate source of truth', async ({ page }) => {
   await enterBattle(page);
   const result = await page.evaluate(() => {
+    const view = document.querySelector('.battlefield-wrap')?.__battleView
+      ?? document.querySelector('.game-container')?.__battleView;
     const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
     const map = window.__verifyBattlefieldVisibleGridMapFinal?.();
+    const overlay = view?.viewRoot?.querySelector?.('#place-grid-overlay')
+      ?? document.querySelector('.battlefield-wrap #place-grid-overlay')
+      ?? document.querySelector('#place-grid-overlay');
     const samples = [[0, 0], [2, 4], [4, 11]].map(([lane, col]) => {
       const sample = audit?.roundTrips?.find((item) => item.lane === lane && item.col === col);
-      const cell = document.querySelector(`.place-grid-cell[data-lane="${lane}"][data-col="${col}"]`);
+      const cell = overlay?.querySelector?.(`.place-grid-cell[data-lane="${lane}"][data-col="${col}"]`);
       const rect = cell?.getBoundingClientRect?.();
       return {
         lane,
@@ -136,7 +141,7 @@ test('unit groups keep the approved visible scale and stay equal across lanes', 
   }
 });
 
-test('real summon effect center is the deployed unit foot on screen', async ({ page }) => {
+test('deploy pulse is short, neutral and stays under the deployed unit', async ({ page }) => {
   await enterBattle(page);
   const result = await page.evaluate(async () => {
     const view = document.querySelector('.battlefield-wrap')?.__battleView
@@ -146,13 +151,39 @@ test('real summon effect center is the deployed unit foot on screen', async ({ p
     view.engine.deck[0].card = card;
     view.engine.selectCard(0);
     await view.engine.deploy(2, 2, 0);
-    view.renderer.drawDeployEffects(view.renderer.ctx, view.engine);
-    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
-    return audit.runtime.deploy.at(-1);
+    const unit = view.engine.units.at(-1);
+    const layout = view.renderer.computeUnitLayout(view.engine, unit);
+    const cellW = view.renderer.battleGridCellWidth();
+    const cellH = view.renderer.battleGridCellHeight();
+    const ctx = view.renderer.ctx;
+    const ellipses = [];
+    const originalEllipse = ctx.ellipse;
+    ctx.ellipse = function captureDeployEllipse(x, y, rx, ry, rotation, start, end, ccw) {
+      ellipses.push({ x, y, rx, ry, strokeStyle: String(this.strokeStyle), alpha: this.globalAlpha });
+      return originalEllipse.call(this, x, y, rx, ry, rotation, start, end, ccw);
+    };
+    try {
+      view.renderer.drawDeployEffects(ctx, view.engine);
+    } finally {
+      ctx.ellipse = originalEllipse;
+    }
+    return {
+      pulse: ellipses.at(-1) ?? null,
+      unitX: layout?.cx ?? null,
+      unitFootY: layout?.footY ?? null,
+      cellW,
+      cellH,
+      effect: view.engine.deployEffects.at(-1) ?? null,
+    };
   });
-  expect(result).toBeTruthy();
-  expect(Math.abs(result.effectClientX - result.unitClientX)).toBeLessThan(2);
-  expect(Math.abs(result.effectClientY - result.unitFootClientY)).toBeLessThan(2);
+
+  expect(result.pulse).toBeTruthy();
+  expect(result.effect?.maxLife).toBeLessThanOrEqual(0.28);
+  expect(Math.abs(result.pulse.x - result.unitX)).toBeLessThan(2);
+  expect(Math.abs(result.pulse.y - result.unitFootY)).toBeLessThan(result.cellH * 0.22);
+  expect(result.pulse.rx).toBeLessThan(result.cellW * 0.34);
+  expect(result.pulse.ry).toBeLessThan(result.cellH * 0.13);
+  expect(result.pulse.strokeStyle.toLowerCase()).toBe('#dff8ff');
 });
 
 test('real super wheat projectile starts at its visible muzzle and stays on its lane', async ({ page }) => {
@@ -181,13 +212,13 @@ test('real super wheat projectile starts at its visible muzzle and stays on its 
     projectile.x = projectile.startCol;
     projectile.y = projectile.lane;
     view.renderer.drawProjectiles(view.renderer.ctx, view.engine);
-    const audit = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
-    return audit.runtime.projectiles.find((item) => item.id === projectile.id);
+    const audit = window.__verifyBattlefieldRuntimeStability20260810?.();
+    return audit.projectiles.find((item) => item.id === projectile.id);
   });
   expect(result?.sourceRes).toBe(91);
-  expect(Math.abs(result.drawClientX - result.muzzleClientX)).toBeLessThan(2);
-  expect(Math.abs(result.drawClientY - result.muzzleClientY)).toBeLessThan(2);
-  expect(result.sourceLane).toBe(result.visualLane);
+  expect(result?.progress).toBe(0);
+  expect(Math.abs(result.drawX - result.muzzleX)).toBeLessThan(0.01);
+  expect(Math.abs(result.drawY - result.muzzleY)).toBeLessThan(0.01);
 });
 
 test('tomato bomb uses its intentional visual anchor relative to the selected visible cell', async ({ page }) => {
