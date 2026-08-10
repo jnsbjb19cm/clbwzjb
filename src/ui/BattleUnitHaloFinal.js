@@ -1,5 +1,6 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { normalizeCraftQuality, resolveCraftQuality } from '../core/constants.js';
+import { installBattleMushroomFxCleanupFinal } from '../battle/BattleMushroomFxCleanupFinal.js';
 import { scheduleBattlefieldRuntimeStability20260810 } from './BattlefieldRuntimeStability20260810.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
@@ -59,6 +60,7 @@ export function installBattleUnitHaloFinal() {
   globalThis[PATCH_FLAG] = true;
 
   BattleRenderer.prototype.drawUnitHalo = drawCompactCraftHalo;
+  installBattleMushroomFxCleanupFinal();
 
   globalThis.__verifyBattleUnitHaloFinal = () => {
     const view = document.querySelector('.battlefield-wrap')?.__battleView
