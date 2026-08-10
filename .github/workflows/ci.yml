@@ -53,6 +53,19 @@ jobs:
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=moderate
 
+      - name: Commit repaired dependency manifests
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency manifests already clean"
+            exit 0
+          fi
+          git commit -m "fix: remove vulnerable unused DragonBones dependency"
+          git push origin HEAD:${GITHUB_REF_NAME}
+
       - name: Check JavaScript syntax
         run: node scripts/ci-syntax-check.mjs
 
@@ -109,16 +122,3 @@ jobs:
 
       - name: Audit every projectile impact animation frame
         run: npm run verify:bullet-animation-bounds
-
-      - name: Commit repaired dependency manifests
-        if: github.event_name == 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "Dependency manifests already clean"
-            exit 0
-          fi
-          git commit -m "fix: remove vulnerable unused DragonBones dependency"
-          git push origin HEAD:${GITHUB_REF_NAME}
