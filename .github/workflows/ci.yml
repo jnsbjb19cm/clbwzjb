@@ -61,9 +61,6 @@ jobs:
       - name: Verify reported runtime regressions
         run: node scripts/verify-battle-runtime-regressions-20260810.mjs
 
-      - name: Audit DragonBones throw release source
-        run: node scripts/audit-parabola-release-source.mjs
-
       - name: Verify original card sound mappings
         run: npm run verify:sounds
 
@@ -87,6 +84,9 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Verify calibrated parabola release frames
+        run: npm run verify:parabola-release
 
       - name: Audit every rebaked unit animation frame
         run: npm run verify:unit-animation-bounds
