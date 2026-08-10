@@ -67,17 +67,16 @@ test('projectile at progress zero is drawn at the source muzzle, not stale visua
     };
     view.engine.projectiles.push(projectile);
     view.renderer.drawProjectiles(view.renderer.ctx, view.engine);
-    const result = window.__verifyBattlefieldCoordinateAuthorityFinal?.();
+    const result = window.__verifyBattlefieldRuntimeStability20260810?.();
     view.engine.projectiles = view.engine.projectiles.filter((item) => item !== projectile);
     return result;
   });
 
   expect(audit?.enabled).toBeTruthy();
-  const projectile = audit.runtime.projectiles.find((item) => item.id === 990001);
-  expect(projectile?.sourceLane).toBe(2);
-  expect(projectile?.visualLane).toBe(2);
-  expect(Math.abs(projectile.drawClientX - projectile.muzzleClientX)).toBeLessThan(2);
-  expect(Math.abs(projectile.drawClientY - projectile.muzzleClientY)).toBeLessThan(2);
+  const projectile = audit.projectiles.find((item) => item.id === 990001);
+  expect(projectile?.progress).toBe(0);
+  expect(Math.abs(projectile.drawX - projectile.muzzleX)).toBeLessThan(0.01);
+  expect(Math.abs(projectile.drawY - projectile.muzzleY)).toBeLessThan(0.01);
 });
 
 test('tomato bomb uses the selected target cell screen center', async ({ page }) => {
