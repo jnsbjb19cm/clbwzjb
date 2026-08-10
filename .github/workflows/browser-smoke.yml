@@ -37,11 +37,14 @@ jobs:
       - name: Install project dependencies
         run: npm ci
 
-      - name: Build production bundle
-        run: npm run build
-
       - name: Install Playwright test runner
         run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+
+      - name: Audit browser-test dependency tree
+        run: npm audit --audit-level=high
+
+      - name: Build production bundle
+        run: npm run build
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
