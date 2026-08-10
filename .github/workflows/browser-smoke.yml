@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: browser-smoke-${{ github.workflow }}-${{ github.ref }}
@@ -34,14 +34,27 @@ jobs:
           node-version: 20
           cache: npm
 
-      - name: Install project dependencies
+      - name: Lock Playwright test dependency
+        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts @playwright/test@1.55.0
+
+      - name: Install locked dependencies
         run: npm ci
 
-      - name: Install Playwright test runner
-        run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+      - name: Audit locked dependency tree
+        run: npm audit --audit-level=moderate
 
-      - name: Audit browser-test dependency tree
-        run: npm audit --audit-level=high
+      - name: Commit locked Playwright dependency
+        if: github.event_name == 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "Playwright dependency is already locked"
+            exit 0
+          fi
+          git commit -m "test: lock Playwright test dependency"
+          git push origin HEAD:${GITHUB_REF_NAME}
 
       - name: Build production bundle
         run: npm run build
