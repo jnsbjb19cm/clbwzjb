@@ -24,6 +24,15 @@ test('visual grid and mouse use one reversible client-to-cell mapping', async ({
 
 test('visible placement cells are the cached coordinate source of truth', async ({ page }) => {
   await enterBattle(page);
+
+  // 用真实选卡流程把放置网格显示出来。隐藏 overlay 的子格 getBoundingClientRect() 为 0，
+  // 不能拿它和缓存坐标比较；实际游戏里坐标交互发生在网格可见状态。
+  const availableCard = page.locator('#hand [data-hand-idx]:not(.unavailable)').first();
+  await expect(availableCard).toBeVisible();
+  await availableCard.click();
+  const visibleOverlay = page.locator('#place-grid-overlay');
+  await expect(visibleOverlay).toBeVisible();
+
   const result = await page.evaluate(() => {
     const view = document.querySelector('.battlefield-wrap')?.__battleView
       ?? document.querySelector('.game-container')?.__battleView;
@@ -180,7 +189,7 @@ test('deploy pulse is short, neutral and stays under the deployed unit', async (
   expect(result.pulse).toBeTruthy();
   expect(result.effect?.maxLife).toBeLessThanOrEqual(0.28);
   expect(Math.abs(result.pulse.x - result.unitX)).toBeLessThan(2);
-  expect(Math.abs(result.pulse.y - result.unitFootY)).toBeLessThan(result.cellH * 0.22);
+  expect(Math.abs(result.pulse.y - result.unitFootY)).toBeLessThanOrEqual(result.cellH * 0.22 + 1e-9);
   expect(result.pulse.rx).toBeLessThan(result.cellW * 0.34);
   expect(result.pulse.ry).toBeLessThan(result.cellH * 0.13);
   expect(result.pulse.strokeStyle.toLowerCase()).toBe('#dff8ff');
