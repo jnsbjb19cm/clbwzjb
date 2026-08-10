@@ -53,7 +53,7 @@ test('half-window to fullscreen keeps both sides and battlefield inside viewport
   expect(result.right.left).toBeLessThan(result.viewport.width);
 });
 
-test('authority projectiles interpolate and extrapolate between 20Hz snapshots', async ({ page }) => {
+test('authority projectiles interpolate without ever rendering backward on a stale snapshot', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -95,14 +95,37 @@ test('authority projectiles interpolate and extrapolate between 20Hz snapshots',
     const immediate = view.engine.projectiles[0]?.x;
     await new Promise((resolve) => setTimeout(resolve, 35));
     const between = view.engine.projectiles[0]?.x;
+    const beforeStaleAudit = window.__verifyBattlefieldRuntimeStability20260810?.()
+      ?.projectiles?.find((item) => item.id === 771)?.stableX ?? null;
+
+    // 模拟网络抖动/旧快照：权威位置比上一包更靠后。视觉弹体不能因此倒退。
+    const stale = socket.getSnapshot();
+    stale.projectiles = [makeProjectile(3)];
+    socket.emitFixture('pvp:authority:snapshot', stale);
+    await new Promise((resolve) => setTimeout(resolve, 45));
+    const stability = window.__verifyBattlefieldRuntimeStability20260810?.();
+    const projectileAudit = stability?.projectiles?.find((item) => item.id === 771) ?? null;
     const verify = window.__verifyPvpAuthoritySyncFinal?.();
-    return { afterFirst, immediate, between, verify };
+    return {
+      afterFirst,
+      immediate,
+      between,
+      beforeStaleAudit,
+      afterStaleVisualX: projectileAudit?.stableX ?? null,
+      rawAfterStaleX: projectileAudit?.rawX ?? null,
+      stability,
+      verify,
+    };
   });
 
   expect(result.afterFirst).toBeGreaterThanOrEqual(1.9);
   expect(result.immediate).toBeLessThan(4);
   expect(result.between).toBeGreaterThan(result.immediate);
   expect(result.between).toBeLessThanOrEqual(8);
+  expect(result.stability?.projectileMonotonicVisualX).toBeTruthy();
+  expect(result.beforeStaleAudit).not.toBeNull();
+  expect(result.afterStaleVisualX).not.toBeNull();
+  expect(result.afterStaleVisualX).toBeGreaterThanOrEqual(result.beforeStaleAudit - 0.001);
   expect(result.verify.projectileExtrapolateSec).toBeCloseTo(0.12, 2);
   expect(result.verify.preservesVisualQueues).toBeTruthy();
   expect(result.verify.uiSyncInterval).toBeGreaterThanOrEqual(0.09);
