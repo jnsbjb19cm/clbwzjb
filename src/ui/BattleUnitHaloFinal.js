@@ -4,6 +4,7 @@ import { installBattleMushroomFxCleanupFinal } from '../battle/BattleMushroomFxC
 import { scheduleBattlefieldRuntimeStability20260810 } from './BattlefieldRuntimeStability20260810.js';
 import { schedulePvpAuthorityVisualLifetimeFinal } from './PvpAuthorityVisualLifetimeFinal.js';
 import { scheduleBattleFxAssetBudgetFinal } from './BattleFxAssetBudgetFinal.js';
+import { scheduleBattleAttackTimingCalibrationFinal } from './BattleAttackTimingCalibrationFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
 
@@ -80,4 +81,5 @@ export function installBattleUnitHaloFinal() {
   scheduleBattlefieldRuntimeStability20260810();
   schedulePvpAuthorityVisualLifetimeFinal();
   scheduleBattleFxAssetBudgetFinal();
+  scheduleBattleAttackTimingCalibrationFinal();
 }
