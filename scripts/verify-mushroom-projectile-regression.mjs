@@ -23,7 +23,9 @@ const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/Battl
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
 const { installBattleMushroomProjectileFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMushroomProjectileFinal.js')));
+const { installBattleMushroomFxCleanupFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleMushroomFxCleanupFinal.js')));
 installBattleMushroomProjectileFinal();
+installBattleMushroomFxCleanupFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
@@ -49,6 +51,11 @@ engine.units = [mushroom, targetA, targetB];
 const hpBeforeA = targetA.hp;
 const hpBeforeB = targetB.hp;
 assert.equal(engine.tryMushroomAttack(mushroom), true, '蘑菇仙人必须能发动特殊攻击');
+assert.equal(
+  engine.skillFx.some((fx) => fx?.kind === 'mushroom_bubble'),
+  false,
+  '蘑菇人物攻击帧已经自带法阵，禁止再创建重复的全屏 mushroom_bubble 绿/紫圈',
+);
 
 const toxicProjectiles = engine.projectiles.filter(
   (projectile) => Number(projectile.sourceRes) === 58 && projectile.visualOnly === true,
