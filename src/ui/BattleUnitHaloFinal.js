@@ -3,6 +3,7 @@ import { normalizeCraftQuality, resolveCraftQuality } from '../core/constants.js
 import { installBattleMushroomFxCleanupFinal } from '../battle/BattleMushroomFxCleanupFinal.js';
 import { scheduleBattlefieldRuntimeStability20260810 } from './BattlefieldRuntimeStability20260810.js';
 import { schedulePvpAuthorityVisualLifetimeFinal } from './PvpAuthorityVisualLifetimeFinal.js';
+import { scheduleBattleFxAssetBudgetFinal } from './BattleFxAssetBudgetFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
 
@@ -78,4 +79,5 @@ export function installBattleUnitHaloFinal() {
   // 等所有同步安装完成再落地，避免“Final 又被后一个 Final 覆盖”。
   scheduleBattlefieldRuntimeStability20260810();
   schedulePvpAuthorityVisualLifetimeFinal();
+  scheduleBattleFxAssetBudgetFinal();
 }
