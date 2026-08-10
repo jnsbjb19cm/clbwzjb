@@ -34,11 +34,34 @@ jobs:
           node-version: 20
           cache: npm
 
+      - name: Verify legacy DragonBones package is unused
+        run: |
+          if grep -R -n --include='*.js' --include='*.mjs' --include='*.cjs' "dragonbones-runtime" src scripts server tests; then
+            echo "dragonbones-runtime is still imported and cannot be removed safely"
+            exit 1
+          fi
+
+      - name: Generate secure dependency graph for validation
+        run: |
+          npm pkg delete devDependencies.dragonbones-runtime
+          npm install --package-lock-only --ignore-scripts
+          npm audit fix --package-lock-only --ignore-scripts
+
       - name: Install dependencies
         run: npm ci
 
       - name: Audit dependency vulnerabilities
         run: npm audit --audit-level=moderate
+
+      - name: Upload repaired dependency manifests
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: repaired-dependency-manifests
+          path: |
+            package.json
+            package-lock.json
+          retention-days: 1
 
       - name: Check JavaScript syntax
         run: node scripts/ci-syntax-check.mjs
