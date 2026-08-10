@@ -62,6 +62,38 @@ assert.ok(
 battle.engine._pendingAttackReleases = [];
 battle.engine.units = battle.engine.units.filter((unit) => unit.uid !== timingAttacker.uid);
 
+// 南瓜投手：权威服务器也必须使用 DragonBones 手臂/投掷层最高点 frame=10，
+// 不能因为服务端不加载 PNG/动画 JSON 就退回统一 0.22s。
+const thrower = new BattleUnit({
+  card: db.getById(9),
+  lane: 1,
+  col: 2,
+  team: 'player',
+});
+const throwTarget = new BattleUnit({
+  card: db.getById(2),
+  lane: 1,
+  col: 4,
+  team: 'enemy',
+});
+thrower.atkTimer = 0;
+battle.engine.units.push(thrower, throwTarget);
+const throwStartedAt = battle.engine.time;
+assert.equal(battle.engine.tryAttack(thrower), true, '南瓜投手必须开始高抛攻击');
+const throwRelease = battle.engine._pendingAttackReleases?.find((entry) => entry.sourceUid === thrower.uid);
+assert.ok(throwRelease, '南瓜投手必须排队权威出手事件');
+assert.equal(throwRelease.trajectory, 'parabola');
+assert.equal(throwRelease.releaseFrame, 10);
+assert.equal(throwRelease.releaseSource, 'dragonbones-throw-apex-20260810');
+assert.ok(
+  Math.abs(throwRelease.at - (throwStartedAt + 10 / 24)) < 1e-9,
+  `南瓜投手权威出手时间错误: ${throwRelease.at - throwStartedAt}s`,
+);
+battle.engine._pendingAttackReleases = (battle.engine._pendingAttackReleases ?? []).filter(
+  (entry) => entry.sourceUid !== thrower.uid,
+);
+battle.engine.units = battle.engine.units.filter((unit) => unit !== thrower && unit !== throwTarget);
+
 const cards = db.cards.filter((card) => !card.isActiveSkill?.() && Number(card.type) !== 4);
 const staticCard = cards.find((card) => Number(card.moveSpeed) === 0 && Number(card.cost) > 0 && Number(card.cost) <= 10);
 const movableCard = cards.find((card) => Number(card.moveSpeed) > 0 && Number(card.cost) > 0 && Number(card.cost) <= 10);
@@ -173,6 +205,7 @@ console.log('PVP combat polish verification passed:', {
   staticCard: staticCard.name,
   movableCard: movableCard.name,
   attackReleaseQueued: true,
+  calibratedThrowRelease: 10 / 24,
   redDeathSummons: redSlimeAfter - redSlimeBefore,
   players: snapshot.players.length,
   visualEvents: snapshot.visualEvents.length,
