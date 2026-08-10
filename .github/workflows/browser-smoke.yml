@@ -35,7 +35,7 @@ jobs:
           cache: npm
 
       - name: Lock Playwright test dependency
-        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts @playwright/test@1.55.0
+        run: npm install --save-dev --save-exact --package-lock-only --ignore-scripts @playwright/test@1.55.1
 
       - name: Install locked dependencies
         run: npm ci
@@ -53,7 +53,7 @@ jobs:
             echo "Playwright dependency is already locked"
             exit 0
           fi
-          git commit -m "test: lock Playwright test dependency"
+          git commit -m "test: lock secure Playwright dependency"
           git push origin HEAD:${GITHUB_REF_NAME}
 
       - name: Build production bundle
