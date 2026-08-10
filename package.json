@@ -46,7 +46,7 @@
     "build:sprites": "npm run sync:atlas && npm run bake:anims:wide && npm run bake:effects:wide && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev:prepare": "npm run build:data && npm run build:sprites",
     "dev": "vite",
-    "dev:client": "vite",
+    "dev:client": "node scripts/ensure-runtime-assets.mjs && vite",
     "dev:server": "node --watch server/index.js",
     "dev:all": "concurrently -k -n SERVER,CLIENT \"npm:dev:server\" \"npm:dev:client\"",
     "server": "node server/index.js",
