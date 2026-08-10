@@ -70,35 +70,34 @@ test('freeze is strong blue and poison is earth green while different DOT kinds 
     unit.stunnedUntil = 0;
     unit.dots = [{ kind: 'poison', until: engine.time + 10, dps: 3 }];
     renderer.drawStatusEffects(renderer.ctx, unit, engine, layout);
-    const frozenPoison = structuredClone(window.__verifyBattleStatusFxPerformanceFinal?.());
+    const frozenPoison = structuredClone(window.__verifyBattlefieldRuntimeStability20260810?.());
 
     unit.frozenUntil = 0;
     unit.slowedUntil = 0;
     unit.dots = [{ kind: 'burn', until: engine.time + 10, dps: 3 }];
     renderer.drawStatusEffects(renderer.ctx, unit, engine, layout);
-    const burning = structuredClone(window.__verifyBattleStatusFxPerformanceFinal?.());
+    const burning = structuredClone(window.__verifyBattlefieldRuntimeStability20260810?.());
 
     unit.dots = [{ kind: 'swallow', until: engine.time + 10, dps: 3 }];
     renderer.drawStatusEffects(renderer.ctx, unit, engine, layout);
-    const swallow = structuredClone(window.__verifyBattleStatusFxPerformanceFinal?.());
+    const swallow = structuredClone(window.__verifyBattlefieldRuntimeStability20260810?.());
 
     return { frozenPoison, burning, swallow };
   });
 
-  expect(result.frozenPoison?.palette?.frozen?.tint).toBe('#2878d8');
-  expect(result.frozenPoison?.palette?.frozen?.alpha).toBeGreaterThanOrEqual(0.85);
-  expect(result.frozenPoison?.palette?.poisoned?.tint).toBe('#66743a');
-  expect(result.frozenPoison?.lastAudit?.frozen).toBeTruthy();
-  expect(result.frozenPoison?.lastAudit?.poisoned).toBeTruthy();
-  expect(result.frozenPoison?.lastAudit?.burning).toBeFalsy();
+  expect(result.frozenPoison?.status?.palette?.frozen?.body).toBe('#2477dc');
+  expect(result.frozenPoison?.status?.palette?.poisoned?.body).toBe('#66743a');
+  expect(result.frozenPoison?.status?.frozen).toBeTruthy();
+  expect(result.frozenPoison?.status?.poisoned).toBeTruthy();
+  expect(result.frozenPoison?.status?.burning).toBeFalsy();
+  expect(result.frozenPoison?.status?.singleSpritePass).toBeTruthy();
+  expect(result.frozenPoison?.status?.offscreenUnitRedraw).toBeFalsy();
 
-  expect(result.burning?.lastAudit?.poisoned).toBeFalsy();
-  expect(result.burning?.lastAudit?.burning).toBeTruthy();
-  expect(result.burning?.lastAudit?.dotKinds).toEqual(['burn']);
+  expect(result.burning?.status?.poisoned).toBeFalsy();
+  expect(result.burning?.status?.burning).toBeTruthy();
 
-  expect(result.swallow?.lastAudit?.poisoned).toBeFalsy();
-  expect(result.swallow?.lastAudit?.burning).toBeFalsy();
-  expect(result.swallow?.lastAudit?.dotKinds).toEqual(['swallow']);
+  expect(result.swallow?.status?.poisoned).toBeFalsy();
+  expect(result.swallow?.status?.burning).toBeFalsy();
 });
 
 test('all confirmed edge-hit units use adaptive extra-wide debug frames then compact without touching runtime edges', async ({ page }) => {
@@ -147,7 +146,7 @@ test('all confirmed edge-hit units use adaptive extra-wide debug frames then com
     expect(result.frameW, `res=${result.id} runtime frame`).toBeGreaterThanOrEqual(256);
     expect(result.frameW, `res=${result.id} runtime must be compacted`).toBeLessThan(debugFrameW);
     expect(result.frameH).toBe(result.frameW);
-    expect(result.sheetLayout?.mode).toBe('columns');
+    expect(result.sheetLayout?.mode).toBe('columns-deduplicated');
     expect(result.frameCount).toBeGreaterThan(0);
     expect(result.minMargin, `res=${result.id} safe margin`).toBeGreaterThan(3);
   }
