@@ -35,6 +35,7 @@ function decorateBossBattle(view, snapshot = null) {
 
   const bossUid = Number((snapshot?.units ?? []).find((unit) => unit.boss)?.uid);
   const bossCardId = Number(snapshot?.boss?.cardId);
+  const bossData = (snapshot?.units ?? []).find((unit) => Number(unit.uid) === bossUid || unit.boss);
   const bossUnit = (view.engine?.units ?? []).find((unit) =>
     (bossUid && Number(unit.uid) === bossUid)
       || (bossCardId && Number(unit.cardId) === bossCardId && unit.team === 'enemy'));
@@ -42,6 +43,11 @@ function decorateBossBattle(view, snapshot = null) {
     bossUnit.name = bossName;
     bossUnit.isBoss = true;
     bossUnit.pvpBoss = true;
+    bossUnit.moveSpeed = 0;
+    bossUnit.__bossDisplayScale = Math.max(
+      1,
+      Number(bossData?.bossScale) || Number(snapshot?.boss?.displayScale) || 1.55,
+    );
   }
 
   document.body.classList.add('pvp-battle-active', 'boss-coop-active');
@@ -163,6 +169,11 @@ export function installBossCoopBridgeFinal() {
       title: document.querySelector('.coop-boss-battle .immersive-stage')?.textContent ?? null,
       authority: Boolean(battle?.__pvpAuthorityActive),
       unitName: bossUnit?.name ?? null,
+      unitCardId: Number(bossUnit?.cardId) || null,
+      unitLane: Number(bossUnit?.lane),
+      unitCol: Number(bossUnit?.col),
+      unitMovable: Boolean(bossUnit?.isMovable?.()),
+      unitDisplayScale: Number(bossUnit?.__bossDisplayScale) || 1,
     };
   };
 }
