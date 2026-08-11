@@ -223,12 +223,18 @@ const root = path.resolve(__dirname, '..');
   assert.ok(visualDuration < 3, `cast animation retained too long: ${visualDuration}s`);
 }
 
-// 3) 日常启动必须只启动客户端；资源烘焙应是显式准备/构建步骤，不能每次 dev:all 都重写动画。
+// 3) 日常启动不得无条件重烘焙全部资源，但无论用户用 `npm run dev` 还是
+// `npm run dev:client`，都必须先检查关键运行时动画是否还是旧窄画布。CI/build 会重烘焙，
+// 如果普通 dev 不检查，就会出现“自动测试全绿、用户本地蘑菇法阵仍然被 220px 源帧裁掉”。
 {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const dev = String(pkg.scripts?.dev ?? '');
   const client = String(pkg.scripts?.['dev:client'] ?? '');
+  assert.ok(dev, 'missing dev script');
   assert.ok(client, 'missing dev:client script');
-  assert.ok(!/bake:anims|build:sprites|extract:sprites/.test(client), `dev:client rewrites runtime assets: ${client}`);
+  assert.match(dev, /ensure-runtime-assets\.mjs/, `plain npm run dev can serve stale clipped animation assets: ${dev}`);
+  assert.match(client, /ensure-runtime-assets\.mjs/, `dev:client can serve stale clipped animation assets: ${client}`);
+  assert.ok(!/bake:anims|build:sprites|extract:sprites/.test(client), `dev:client unconditionally rewrites runtime assets: ${client}`);
 }
 
 console.log('battle runtime regressions 20260811: PASS');
