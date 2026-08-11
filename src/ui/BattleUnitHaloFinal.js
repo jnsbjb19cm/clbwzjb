@@ -22,7 +22,7 @@ function parseHexColor(hex) {
  * 战场品质底座：只在当前主 Canvas 画几何图形，不创建 radialGradient / 离屏 Canvas / DOM 读取。
  * 这样保留战斗热路径性能约束，同时恢复用户要求的“品质底座 + 品质闪烁”。
  */
-function drawCraftQualityPedestal(ctx, unit, layout) {
+export function drawCraftQualityPedestal(ctx, unit, layout) {
   if (!layout || layout.isDying) return;
   const quality = normalizeCraftQuality(unit?.craftQuality);
   const color = resolveCraftQuality(quality).color;
@@ -37,8 +37,6 @@ function drawCraftQualityPedestal(ctx, unit, layout) {
   const y = layout.footY + height * 0.08;
 
   ctx.save();
-
-  // 深色实体盘面，品质色负责外沿，不让亮色盖住角色脚部。
   ctx.beginPath();
   ctx.ellipse(x, y, width * 0.50, height * 0.50, 0, 0, Math.PI * 2);
   ctx.globalAlpha = 0.30 + quality * 0.035;
@@ -50,7 +48,6 @@ function drawCraftQualityPedestal(ctx, unit, layout) {
   ctx.lineWidth = quality >= 4 ? 2.2 : 1.5;
   ctx.stroke();
 
-  // 外环以几何缩放实现呼吸闪烁；不恢复旧 qualityLightCircle 大贴图动画。
   const pulse = 1 + shimmer * (quality >= 4 ? 0.10 : 0.055);
   ctx.beginPath();
   ctx.ellipse(x, y, width * 0.52 * pulse, height * 0.54 * pulse, 0, 0, Math.PI * 2);
@@ -108,13 +105,9 @@ export function installBattleUnitHaloFinal() {
     };
   };
 
-  // main.js 还有若干同步安装器会继续改 renderer；真正最终层放到微任务，
-  // 等所有同步安装完成再落地，避免“Final 又被后一个 Final 覆盖”。
   scheduleBattlefieldRuntimeStability20260810();
   schedulePvpAuthorityVisualLifetimeFinal();
   scheduleBattleFxAssetBudgetFinal();
   scheduleBattleAttackTimingCalibrationFinal();
-  // Projectile 必须最后安装：它覆盖旧 runtime 的 drawProjectiles，并在现有
-  // mushroom/updateProjectiles wrapper 外侧屏蔽普通弹的逐 tick retarget。
   scheduleProjectileLaunchOwnershipFinal();
 }
