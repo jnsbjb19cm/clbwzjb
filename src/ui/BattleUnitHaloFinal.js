@@ -19,8 +19,8 @@ function parseHexColor(hex) {
 }
 
 /**
- * 战场品质底座：只用当前主 Canvas 的 ellipse/gradient，不创建离屏画布、不读 DOM，
- * 保留之前性能修复，同时恢复用户要求的“品质底座 + 品质闪烁”。
+ * 战场品质底座：只在当前主 Canvas 画几何图形，不创建 radialGradient / 离屏 Canvas / DOM 读取。
+ * 这样保留战斗热路径性能约束，同时恢复用户要求的“品质底座 + 品质闪烁”。
  */
 function drawCraftQualityPedestal(ctx, unit, layout) {
   if (!layout || layout.isDying) return;
@@ -38,23 +38,19 @@ function drawCraftQualityPedestal(ctx, unit, layout) {
 
   ctx.save();
 
-  // 实体品质底座：中间保持较暗，避免盖住角色脚部；边缘明确显示品质颜色。
+  // 深色实体盘面，品质色负责外沿，不让亮色盖住角色脚部。
   ctx.beginPath();
-  ctx.ellipse(x, y, width * 0.5, height * 0.5, 0, 0, Math.PI * 2);
-  const pedestal = ctx.createRadialGradient(x, y, 0, x, y, width * 0.52);
-  pedestal.addColorStop(0, `rgba(${r},${g},${b},${0.22 + quality * 0.025})`);
-  pedestal.addColorStop(0.62, `rgba(${r},${g},${b},${0.34 + quality * 0.03})`);
-  pedestal.addColorStop(1, `rgba(${r},${g},${b},0.08)`);
-  ctx.fillStyle = pedestal;
-  ctx.globalAlpha = 0.88;
+  ctx.ellipse(x, y, width * 0.50, height * 0.50, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.30 + quality * 0.035;
+  ctx.fillStyle = `rgba(${Math.round(r * 0.50)},${Math.round(g * 0.50)},${Math.round(b * 0.50)},1)`;
   ctx.fill();
 
-  ctx.globalAlpha = 0.64 + shimmer * 0.22;
-  ctx.strokeStyle = `rgba(${r},${g},${b},0.96)`;
+  ctx.globalAlpha = 0.66 + shimmer * 0.22;
+  ctx.strokeStyle = `rgba(${r},${g},${b},0.98)`;
   ctx.lineWidth = quality >= 4 ? 2.2 : 1.5;
   ctx.stroke();
 
-  // 闪烁只画一圈轻量外环，不恢复旧 qualityLightCircle 大贴图动画。
+  // 外环以几何缩放实现呼吸闪烁；不恢复旧 qualityLightCircle 大贴图动画。
   const pulse = 1 + shimmer * (quality >= 4 ? 0.10 : 0.055);
   ctx.beginPath();
   ctx.ellipse(x, y, width * 0.52 * pulse, height * 0.54 * pulse, 0, 0, Math.PI * 2);
@@ -84,6 +80,7 @@ function drawCraftQualityPedestal(ctx, unit, layout) {
     cellCircleSize: layout.circleSize,
     qualityPedestal: true,
     qualityShimmer: true,
+    usesRadialGradient: false,
     usesOffscreenCanvas: false,
     animatedQualityLightCircle: false,
   });
@@ -103,6 +100,7 @@ export function installBattleUnitHaloFinal() {
       enabled: true,
       qualityPedestal: true,
       qualityShimmer: true,
+      usesRadialGradient: false,
       usesOffscreenCanvas: false,
       animatedQualityLightCircle: false,
       compactFootMarker: false,
