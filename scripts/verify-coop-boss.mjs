@@ -45,7 +45,6 @@ assert.equal(battle.bossUnit.maxHp, 5000, '简单难度BOSS生命应使用配置
 assert.equal(battle.bossUnit.atk, 22, '简单难度BOSS攻击应使用配置值');
 assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限波次');
 
-// 痴情的多特：剧毒巫师(75)，第四行第一列，不移动，并且是明显放大的特殊BOSS。
 assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师，不得再引用花生神射手18');
 assert.equal(battle.bossUnit.res, 75, '痴情的多特战场资源必须是剧毒巫师75');
 assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
@@ -76,7 +75,6 @@ battle.engine.units.push(fireDragon);
 battle.engine.applyCardHit(fireDragon, battle.bossUnit, 10, { ranged: false });
 assert.equal(bossHpBeforeDragon - battle.bossUnit.hp, 20, '多人BOSS中的火龙应叠加拥有者6+4点资源');
 
-// 所有打到“敌方基地”的伤害在BOSS模式都必须落到真实BOSS实体，而不是柱子/隐藏基地。
 const baseRouteBefore = battle.bossUnit.hp;
 const hiddenBaseBefore = battle.engine.enemyHeroHp;
 const routed = battle.engine.damageBase('enemy', 37);
@@ -84,13 +82,30 @@ assert.equal(routed, 37, 'BOSS damage route must return actual dealt damage');
 assert.equal(baseRouteBefore - battle.bossUnit.hp, 37, 'base-target damage must reduce BOSS hp');
 assert.notEqual(battle.engine.enemyHeroHp, hiddenBaseBefore - 37, 'hidden pillar/base hp must not absorb BOSS damage');
 
+// 跨行远程单位原本会把 BOSS 模式当成“打敌方柱子”。现在即使 chooseTarget 得到 base 协议，
+// release 时也必须把子弹真实终点改为 BOSS 的第四行第一列，命中特效跟着 BOSS 身体走。
+const ranged = new BattleUnit({ card: db.getById(1), lane: 0, col: 4, team: 'player' });
+ranged.uid = 910002;
+ranged.atkTimer = 0;
+battle.engine.units.push(ranged);
+assert.equal(battle.engine.tryAttack(ranged), true, 'cross-lane ranged card should schedule a BOSS/base attack');
+const bossShotAction = battle.engine._pendingAttackReleases?.find((item) => item.sourceUid === ranged.uid);
+assert.ok(bossShotAction?.targetBase === 'enemy', 'test precondition: initial target protocol should still be enemy base');
+battle.engine.time = Number(bossShotAction.at);
+battle.engine.tick(0);
+const bossShot = battle.engine.projectiles.find((projectile) => Number(projectile.sourceUid) === ranged.uid);
+assert.ok(bossShot, 'BOSS-routed ranged attack must create a projectile');
+assert.equal(Number(bossShot.targetUid), Number(battle.bossUnit.uid), 'projectile must target visible BOSS uid, not hidden base');
+assert.equal(Number(bossShot.hitLane), Number(battle.bossUnit.lane), 'projectile endpoint lane must be BOSS lane');
+assert.equal(Number(bossShot.hitCol), Number(battle.bossUnit.col), 'projectile endpoint col must be BOSS col');
+assert.equal(bossShot.targetBase, null, 'BOSS-routed projectile must not keep pillar/base target');
+
 battle.setSkillLoadout(1, [503, null, null, null, null, null], 100);
 const cast = battle.castSkill(1, { skillId: 503 });
 assert.equal(cast.team, 'blue');
 for (let i = 0; i < 30; i += 1) battle.tick(0.05);
 assert.ok(battle.bossUnit.frozenUntil > 0, '合作玩家的全屏冻结技能应作用于共享BOSS');
 
-// BOSS必须自己按时间轴出怪，而不是把普通PVE wave重新打开。
 const minionsBefore = battle.activeBossMinions().length;
 const spawnInterval = Number(battle.bossInfo.minionInterval) || 8;
 for (let t = 0; t < spawnInterval + 0.2; t += 0.1) battle.tick(0.1);
