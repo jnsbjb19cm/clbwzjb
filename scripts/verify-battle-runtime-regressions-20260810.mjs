@@ -5,11 +5,80 @@ import { fileURLToPath } from 'node:url';
 import { Projectile } from '../src/battle/Projectile.js';
 import { BattleSkillSystem } from '../src/systems/BattleSkillSystem.js';
 import { installBattleSkillVisualLifetimeFinal } from '../src/ui/BattleSkillVisualLifetimeFinal.js';
+import { isOverflowActionState } from '../src/ui/UnitAnimationViewportFinal.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 
-// 1) 追踪移动目标时，子弹只能沿发射方向前进，目标回走不能让弹体“回弹”。
+// 0) 单位动画的 source frame 不能再按“攻击状态白名单”决定是否允许越过人物框。
+// 法阵、武器、尾迹、飞行/受击/死亡等都可能超出人物 uniformBounds；任何状态都应
+// 使用完整源帧，uniformBounds 只负责人物尺寸和脚点锚定。
+{
+  const statesThatMayOverflow = [
+    'default',
+    'default_100',
+    'moving',
+    'stun',
+    'death',
+    'flying',
+    'toGround',
+    'jump',
+    'secondAttackStatus',
+    'attacking',
+    'attacking_100',
+    'attack_60',
+  ];
+  for (const state of statesThatMayOverflow) {
+    assert.equal(
+      isOverflowActionState(state),
+      true,
+      `animation state ${state} can still be cropped by character bounds`,
+    );
+  }
+}
+
+// 1) PvZ-style non-homing projectiles commit their flight path at launch.
+// Moving targets must not bend/rebuild the projectile route after it has left the attacker.
+{
+  const straight = new Projectile({
+    owner: 'player',
+    lane: 2,
+    startCol: 2,
+    hitLane: 2,
+    hitCol: 8,
+    damage: 10,
+    trajectory: 'straight',
+    delay: 0,
+  });
+  straight.update(0.15);
+  straight.hitCol = 10;
+  straight.hitLane = 3;
+  for (let i = 0; i < 200 && !straight.done; i += 1) straight.update(0.025);
+  assert.ok(straight.done, 'straight projectile did not complete');
+  assert.ok(Math.abs(straight.x - 8) < 1e-6, `straight projectile chased moved target to x=${straight.x}`);
+  assert.ok(Math.abs(straight.y - 2) < 1e-6, `straight projectile changed lane to y=${straight.y}`);
+
+  const lob = new Projectile({
+    owner: 'player',
+    lane: 1,
+    startCol: 2,
+    hitLane: 1,
+    hitCol: 8,
+    damage: 10,
+    trajectory: 'parabola',
+    delay: 0,
+  });
+  lob.update(0.15);
+  lob.hitCol = 5;
+  lob.hitLane = 3;
+  for (let i = 0; i < 200 && !lob.done; i += 1) lob.update(0.025);
+  assert.ok(lob.done, 'lobbed projectile did not complete');
+  assert.ok(Math.abs(lob.x - 8) < 1e-6, `lobbed projectile retargeted to x=${lob.x}`);
+  assert.ok(Math.abs(lob.y - 1) < 1e-6, `lobbed projectile retargeted to y=${lob.y}`);
+  assert.equal(lob.arcOffset, 0, 'lobbed projectile must land with zero height');
+}
+
+// 1b) 即使外部代码误写 hitCol，飞行中的视觉前进方向也绝不能倒退。
 {
   const projectile = new Projectile({
     owner: 'player',
@@ -48,7 +117,7 @@ const root = path.resolve(__dirname, '..');
   );
 }
 
-// 1b) 抛物线必须是“高抛”，且弧高在发射时确定，不能因目标移动而突然塌陷/抬升。
+// 1c) 抛物线必须是“高抛”，且弧高在发射时确定，不能因目标移动而突然塌陷/抬升。
 {
   const projectile = new Projectile({
     owner: 'player',
@@ -115,4 +184,4 @@ const root = path.resolve(__dirname, '..');
   assert.ok(!/bake:anims|build:sprites|extract:sprites/.test(client), `dev:client rewrites runtime assets: ${client}`);
 }
 
-console.log('battle runtime regressions 20260810: PASS');
+console.log('battle runtime regressions 20260811: PASS');
