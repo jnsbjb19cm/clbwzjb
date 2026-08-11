@@ -146,16 +146,27 @@ export class CoopBossBattle {
     this.visualEventSeq = 0;
     this.bossSpecialTimer = 0;
     this.bossSpecialCount = 0;
+    this.bossMinionTimer = 0;
+    this.bossMinionCount = 0;
     this.spawnBoss();
+    this.installBossDamageRoute();
   }
 
   spawnBoss() {
     const card = this.db.getById(Number(this.bossInfo.cardId));
     if (!card) throw new Error(`BOSS卡牌${this.bossInfo.cardId}不存在`);
-    const unit = new BattleUnit({ card, lane: 2, col: 10, team: 'enemy' });
+    const lane = Math.max(0, Math.min(4, Math.floor(Number(this.bossInfo.lane ?? 2))));
+    const col = Math.max(0, Math.min(11, Number(this.bossInfo.col ?? 10)));
+    const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
     unit.uid = ++this.uidSeq;
     unit.isBoss = true;
     unit.pvpBoss = true;
+    unit.bossScale = Math.max(1, Number(this.bossInfo.displayScale) || 1.5);
+    if (this.bossInfo.immobile !== false) {
+      unit.moveSpeed = 0;
+      unit._bossImmobile = true;
+      unit.attackingBase = false;
+    }
     unit.maxHp = Math.max(1, round2(Number(this.bossInfo.hp) * this.difficultyMult));
     unit.baseMaxHp = unit.maxHp;
     unit.hp = unit.maxHp;
@@ -165,6 +176,80 @@ export class CoopBossBattle {
     this.engine.units.push(unit);
     this.engine.initUnitSpawnFade?.(unit);
     this.syncBossHud();
+  }
+
+  installBossDamageRoute() {
+    const originalDamageBase = this.engine.damageBase.bind(this.engine);
+    this.engine.damageBase = (side, amount) => {
+      const damage = Math.max(0, round2(amount));
+      const boss = this.bossUnit;
+      if (side === 'enemy' && damage > 0 && boss?.alive) {
+        const dealt = round2(boss.takeDamage(damage, this.engine.time));
+        if (dealt > 0) {
+          this.engine.spawnImpactFx?.(boss.lane, boss.col, dealt, boss.res);
+          this.engine.spawnFloat?.(boss.lane, boss.col, -dealt);
+          this.engine.pushLog?.(`【${boss.name}】-${dealt} HP`);
+        }
+        this.syncBossHud();
+        return dealt;
+      }
+      return originalDamageBase(side, damage);
+    };
+  }
+
+  activeBossMinions() {
+    return this.engine.units.filter((unit) =>
+      unit.alive && unit.team === 'enemy' && unit.pvpBossMinion === true);
+  }
+
+  spawnBossMinion() {
+    if (!this.bossUnit?.alive) return null;
+    const cardIds = Array.isArray(this.bossInfo.minionCardIds)
+      ? this.bossInfo.minionCardIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+    if (!cardIds.length) return null;
+    const cap = Math.max(1, Math.floor(Number(this.bossInfo.minionCap) || 6));
+    if (this.activeBossMinions().length >= cap) return null;
+
+    const cardId = cardIds[this.bossMinionCount % cardIds.length];
+    const card = this.db.getById(cardId);
+    if (!card) return null;
+    const lane = this.bossMinionCount % 5;
+    const col = Math.max(0, Math.min(11, Number(this.bossInfo.minionSpawnCol ?? 10)));
+    const unit = new BattleUnit({ card, lane, col, team: 'enemy' });
+    unit.uid = ++this.uidSeq;
+    unit.pvpBossMinion = true;
+    unit.pvpOwnerUserId = null;
+    // BOSS 难度也影响召唤物，但不让小怪属性膨胀到盖过 BOSS 本体。
+    const minionMult = 1 + Math.max(0, this.difficultyMult - 1) * 0.5;
+    unit.maxHp = Math.max(1, round2(unit.maxHp * minionMult));
+    unit.baseMaxHp = unit.maxHp;
+    unit.hp = unit.maxHp;
+    unit.atk = Math.max(1, round2(unit.atk * minionMult));
+    this.engine.units.push(unit);
+    this.engine.initUnitSpawnFade?.(unit);
+    this.engine.pushDeployEffect?.(lane, col, Math.max(1, Number(unit.craftQuality) || 1));
+    this.engine.pushLog?.(`【${this.bossInfo.name}】召唤 ${card.name}`);
+    this.bossMinionCount += 1;
+    this.pushVisualEvent({
+      kind: 'boss-summon',
+      team: 'red',
+      skillId: 0,
+      effectKind: 'boss-summon',
+      target: { lane, col },
+      duration: 0.8,
+    });
+    return unit;
+  }
+
+  tickBossMinions(dt) {
+    if (!this.bossUnit?.alive) return;
+    const interval = Math.max(3, Number(this.bossInfo.minionInterval) || 8);
+    this.bossMinionTimer += Math.max(0, Number(dt) || 0);
+    while (this.bossMinionTimer + 1e-9 >= interval) {
+      this.bossMinionTimer -= interval;
+      this.spawnBossMinion();
+    }
   }
 
   syncBossHud() {
@@ -419,13 +504,14 @@ export class CoopBossBattle {
   tick(dt) {
     if (this.status !== 'playing') return;
     const step = Math.max(0, Number(dt) || 0);
-    // 玩家攻击到地图外“敌方基地”的伤害不应绕过 BOSS；每步先放置不可破坏的隐藏基地。
+    // 敌方“基地”只是命中入口；damageBase(enemy) 已被重定向到真实 BOSS 实体。
     this.engine.enemyHeroHp = HIDDEN_ENEMY_BASE_HP;
     this.engine.enemyHeroMaxHp = HIDDEN_ENEMY_BASE_HP;
     this.engine.status = 'playing';
     this.engine.tick(step);
     this.tickPlayerStates(step);
     this.tickResources(step);
+    this.tickBossMinions(step);
 
     this.bossSpecialTimer += step;
     const interval = Math.max(5, Number(this.bossInfo.cd) || 10);
@@ -479,6 +565,8 @@ export class CoopBossBattle {
       burrowTargetCol: unit._burrowTargetCol ?? null,
       attackingBase: Boolean(unit.attackingBase),
       boss: Boolean(unit.isBoss || unit.pvpBoss),
+      bossScale: unit.isBoss || unit.pvpBoss ? Math.max(1, Number(unit.bossScale) || Number(this.bossInfo.displayScale) || 1.5) : 1,
+      bossMinion: Boolean(unit.pvpBossMinion),
     };
   }
 
@@ -499,6 +587,9 @@ export class CoopBossBattle {
         hp: round2(this.bossUnit?.hp ?? 0),
         maxHp: round2(this.bossUnit?.maxHp ?? 1),
         atk: round2(this.bossUnit?.atk ?? 0),
+        lane: Number(this.bossUnit?.lane ?? this.bossInfo.lane ?? 2),
+        col: Number(this.bossUnit?.col ?? this.bossInfo.col ?? 10),
+        displayScale: Math.max(1, Number(this.bossInfo.displayScale) || 1.5),
       },
       heroHp: {
         blue: round2(this.engine.heroHp),
@@ -510,7 +601,7 @@ export class CoopBossBattle {
       visualEvents: this.visualEvents.filter(
         (event) => now - Number(event.startedAt || 0) <= Math.max(5, Number(event.duration || 0) + 1),
       ),
-      coopBossVersion: 'coop-boss-v1',
+      coopBossVersion: 'coop-boss-v2',
     };
   }
 }
