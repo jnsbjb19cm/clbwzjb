@@ -101,6 +101,7 @@ export function installBattleUnitHaloFinal() {
       usesOffscreenCanvas: false,
       animatedQualityLightCircle: false,
       compactFootMarker: false,
+      finalRendererReasserted: BattleRenderer.prototype.drawUnitHalo === drawCraftQualityPedestal,
       runtime: view?.renderer?._unitHaloAudit ?? [],
     };
   };
@@ -110,4 +111,10 @@ export function installBattleUnitHaloFinal() {
   scheduleBattleFxAssetBudgetFinal();
   scheduleBattleAttackTimingCalibrationFinal();
   scheduleProjectileLaunchOwnershipFinal();
+
+  // RuntimeStability 会在自己的微任务里移除旧的大型品质光圈；等这些“旧 final”全安装完，
+  // 再把新的轻量品质底座作为真正最终 drawUnitHalo 放回去，避免再次被后装补丁清空。
+  queueMicrotask(() => {
+    BattleRenderer.prototype.drawUnitHalo = drawCraftQualityPedestal;
+  });
 }
