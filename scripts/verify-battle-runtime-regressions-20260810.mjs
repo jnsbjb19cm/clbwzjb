@@ -98,7 +98,8 @@ const root = path.resolve(__dirname, '..');
   assert.equal(lob.arcOffset, 0, 'lobbed projectile must land with zero height');
 }
 
-// 1a) 直线弹是固定速度，不允许因快照/目标位置变化而加速、减速或反向。
+// 1a) 直线弹是固定速度，不允许因快照/目标位置变化而加速、减速或反向；
+// 子弹素材自身的播放时钟也必须跟随真实离膛时间推进。
 {
   const projectile = new Projectile({
     owner: 'player',
@@ -117,6 +118,7 @@ const root = path.resolve(__dirname, '..');
   const secondStep = projectile.x - startX - firstStep;
   assert.ok(Math.abs(firstStep - PROJECTILE_SPEED * 0.1) < 1e-9, `straight projectile speed drifted: ${firstStep}`);
   assert.ok(Math.abs(secondStep - firstStep) < 1e-9, `straight projectile step changed: ${firstStep} -> ${secondStep}`);
+  assert.ok(Math.abs(projectile.flightT - 0.2) < 1e-9, `projectile sprite clock stopped: ${projectile.flightT}`);
 }
 
 // 1b) 即使外部代码误写 hitCol，飞行中的视觉前进方向也绝不能倒退。
