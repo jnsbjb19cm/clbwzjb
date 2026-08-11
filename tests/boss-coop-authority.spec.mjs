@@ -22,7 +22,8 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(audit?.boss?.hp).toBe(5000);
   expect(audit?.boss?.cardId).toBe(75);
   expect(audit?.boss?.lane).toBe(3);
-  expect(audit?.boss?.col).toBe(0);
+  expect(audit?.boss?.col).toBe(11);
+  expect(audit?.boss?.commanderOnly).toBeTruthy();
   expect(audit?.boss?.displayScale).toBeGreaterThanOrEqual(2);
   expect(audit?.bossUnits).toBe(1);
   expect(audit?.players).toBe(2);
@@ -30,7 +31,7 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(audit?.title).toContain('痴情的多特：简单');
   expect(audit?.bridge?.unitCardId).toBe(75);
   expect(audit?.bridge?.unitLane).toBe(3);
-  expect(audit?.bridge?.unitCol).toBe(0);
+  expect(audit?.bridge?.unitCol).toBe(11);
   expect(audit?.bridge?.unitMovable).toBeFalsy();
   expect(audit?.bridge?.unitDisplayScale).toBeGreaterThanOrEqual(2);
 
@@ -72,7 +73,7 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(sharedBossUpdate.hasDamageFloat).toBeTruthy();
   expect(sharedBossUpdate.bossCardId).toBe(75);
   expect(sharedBossUpdate.bossLane).toBe(3);
-  expect(sharedBossUpdate.bossCol).toBe(0);
+  expect(sharedBossUpdate.bossCol).toBe(11);
   expect(sharedBossUpdate.bossScale).toBeGreaterThanOrEqual(2);
 
   const presentation = await page.evaluate(async () => {
