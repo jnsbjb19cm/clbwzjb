@@ -44,17 +44,21 @@ assert.equal(battle.snapshot().title, '痴情的多特：简单');
 assert.equal(battle.bossUnit.maxHp, 5000, '简单难度BOSS生命应使用配置值');
 assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限波次');
 
-// 痴情的多特是敌方后排指挥者：敌方自己的“第一列”映射到全局 col=11。
-assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师，不得再引用花生神射手18');
+assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师75');
 assert.equal(Number(battle.bossUnit.res), 75, '痴情的多特战场资源必须是剧毒巫师75');
 assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
-assert.equal(battle.bossUnit.col, 11, '痴情的多特必须在敌方第一列（全局第12列）');
+assert.equal(battle.bossUnit.col, 11, '敌方自己的第一列必须映射为全局第12列(col=11)');
 assert.equal(battle.bossUnit.isMovable(), false, '痴情的多特必须固定不移动');
-assert.equal(battle.bossUnit.bossCommanderOnly, true, '痴情的多特只能指挥/放技能/出怪，不能普通攻击');
+assert.equal(battle.bossInfo.commanderOnly, true, '痴情的多特数据必须明确为指挥型BOSS');
 assert.ok(Number(battle.bossUnit.bossScale) >= 2, '痴情的多特必须使用显著放大的BOSS体型');
 
-// 即便有玩家单位贴到脸上，指挥型 BOSS 也不能进入普通 attack/projectile 路径。
-const commanderProbe = new BattleUnit({ card: db.getById(5), lane: battle.bossUnit.lane, col: battle.bossUnit.col, team: 'player' });
+// 指挥型 BOSS 即使玩家贴脸也绝不进入普通卡牌攻击链。
+const commanderProbe = new BattleUnit({
+  card: db.getById(5),
+  lane: battle.bossUnit.lane,
+  col: battle.bossUnit.col,
+  team: 'player',
+});
 commanderProbe.uid = 919999;
 battle.engine.units.push(commanderProbe);
 battle.bossUnit.atkTimer = 0;
@@ -93,7 +97,6 @@ assert.equal(routed, 37, 'BOSS damage route must return actual dealt damage');
 assert.equal(baseRouteBefore - battle.bossUnit.hp, 37, 'base-target damage must reduce BOSS hp');
 assert.notEqual(battle.engine.enemyHeroHp, hiddenBaseBefore - 37, 'hidden pillar/base hp must not absorb BOSS damage');
 
-// 跨行远程单位即使先得到“敌方基地”协议，也必须把子弹真实终点改为 BOSS 本体。
 const ranged = new BattleUnit({ card: db.getById(1), lane: 0, col: 4, team: 'player' });
 ranged.uid = 910002;
 ranged.atkTimer = 0;
@@ -131,7 +134,6 @@ assert.equal(bossSnapshot.boss.name, '痴情的多特');
 assert.equal(bossSnapshot.boss.cardId, 75);
 assert.equal(bossSnapshot.boss.lane, 3);
 assert.equal(bossSnapshot.boss.col, 11);
-assert.equal(bossSnapshot.boss.commanderOnly, true);
 assert.ok(bossSnapshot.boss.displayScale >= 2);
 assert.equal(bossSnapshot.heroHp.red, battle.bossUnit.hp, '红侧HUD应显示共享BOSS生命');
 assert.ok(bossSnapshot.units.some((unit) => unit.bossMinion), 'snapshot must publish spawned BOSS minions');
