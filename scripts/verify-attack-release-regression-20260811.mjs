@@ -38,8 +38,10 @@ const { BattleEngine } = await import(pathToFileURL(join(ROOT, 'src/battle/Battl
 const { BattleUnit } = await import(pathToFileURL(join(ROOT, 'src/battle/BattleUnit.js')));
 const { Card } = await import(pathToFileURL(join(ROOT, 'src/core/Card.js')));
 const { unitAnimPlayer } = await import(pathToFileURL(join(ROOT, 'src/battle/UnitAnimPlayer.js')));
+const { installProjectileImpactAlignmentFinal } = await import(pathToFileURL(join(ROOT, 'src/battle/ProjectileImpactAlignmentFinal.js')));
 const { installBattleAttackTimingFix } = await import(pathToFileURL(join(ROOT, 'src/ui/BattleAttackTimingFix.js')));
 installBattleAttackTimingFix();
+installProjectileImpactAlignmentFinal();
 
 const rawCards = require(join(ROOT, 'src/data/card.json'));
 class FakeDb {
@@ -67,8 +69,6 @@ assert.equal(engine._pendingAttackReleases?.length, 1, 'attack timing layer must
 const releaseAt = Number(engine._pendingAttackReleases[0].at);
 assert.ok(releaseAt > engine.time, 'test precondition: release frame must be in the future');
 
-// Jump to the exact animation release instant. The timing layer has already waited for the
-// release frame, so fireProjectile must not impose a second copy of the same delay.
 engine.time = releaseAt;
 shooter.atkTimer = 999;
 engine.tick(0);
@@ -79,9 +79,6 @@ assert.equal(projectile.delay, 0, `projectile waited twice for release frame: re
 assert.equal(projectile.launched, true, 'projectile must be visible immediately once the animation release frame is reached');
 assert.equal(projectile.progress, 0, 'projectile must begin at the muzzle at release time');
 
-// Visual continuity contract: the projectile must disappear exactly where the impact FX appears.
-// getProjectileHitFrac intentionally aims at the front edge of the target cell, so an impact
-// placed later at target.col creates a visible jump from the terminal flight point to cell center.
 const terminalCol = Number(projectile.resolveCol ?? projectile.hitCol);
 const terminalLane = Number(projectile.hitLane);
 for (let i = 0; i < 200 && engine.projectiles.length; i += 1) {
@@ -98,5 +95,6 @@ assert.ok(
   Math.abs(Number(impact.lane) - terminalLane) < 1e-6,
   `impact must stay on projectile terminal lane; terminal=${terminalLane}, impact=${impact.lane}`,
 );
+assert.equal(impact.__projectileTerminalAligned, true, 'impact FX must be marked as terminal-aligned');
 
 console.log('attack release regression 20260811: PASS');
