@@ -46,7 +46,7 @@ assert.equal(battle.bossUnit.atk, 22, '简单难度BOSS攻击应使用配置值'
 assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限波次');
 
 assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师，不得再引用花生神射手18');
-assert.equal(battle.bossUnit.res, 75, '痴情的多特战场资源必须是剧毒巫师75');
+assert.equal(Number(battle.bossUnit.res), 75, '痴情的多特战场资源必须是剧毒巫师75');
 assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
 assert.equal(battle.bossUnit.col, 0, '痴情的多特必须在第一列');
 assert.equal(battle.bossUnit.isMovable(), false, '痴情的多特必须固定不移动');
@@ -82,8 +82,7 @@ assert.equal(routed, 37, 'BOSS damage route must return actual dealt damage');
 assert.equal(baseRouteBefore - battle.bossUnit.hp, 37, 'base-target damage must reduce BOSS hp');
 assert.notEqual(battle.engine.enemyHeroHp, hiddenBaseBefore - 37, 'hidden pillar/base hp must not absorb BOSS damage');
 
-// 跨行远程单位原本会把 BOSS 模式当成“打敌方柱子”。现在即使 chooseTarget 得到 base 协议，
-// release 时也必须把子弹真实终点改为 BOSS 的第四行第一列，命中特效跟着 BOSS 身体走。
+// 跨行远程单位原本会把 BOSS 模式当成“打敌方柱子”。现在即使 chooseTarget 得到 base 协议，n// release 时也必须把子弹真实终点改为 BOSS 的第四行第一列，命中特效跟着 BOSS 身体走。
 const ranged = new BattleUnit({ card: db.getById(1), lane: 0, col: 4, team: 'player' });
 ranged.uid = 910002;
 ranged.atkTimer = 0;
