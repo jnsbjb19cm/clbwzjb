@@ -1,13 +1,26 @@
 import {
+  CELL_H,
   FIELD_W,
+  cellCenterY,
   colFracToX,
-  laneFracToY,
 } from '../battle/BattleConfig.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { SpriteAtlas } from '../core/SpriteAtlas.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.projectileViewportFinal');
 const CACTUS_BULLET_RES = new Set([4, 25]);
+
+function finite(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function laneCenterY(fracLane, arcOffset = 0) {
+  const lane = finite(fracLane);
+  const y0 = cellCenterY(0);
+  const laneStep = cellCenterY(1) - y0;
+  return y0 + lane * laneStep - finite(arcOffset) * CELL_H;
+}
 
 function isOutsideLogicalField(projectile) {
   const x = colFracToX(Number(projectile?.x));
@@ -17,10 +30,9 @@ function isOutsideLogicalField(projectile) {
 function drawOutsideProjectile(renderer, ctx, p) {
   if (!p?.launched) return;
   const drawX = colFracToX(Number(p.x));
-  const drawY = laneFracToY(Number(p.y), Number(p.arcOffset) || 0);
+  const drawY = laneCenterY(Number(p.y), Number(p.arcOffset) || 0);
   if (!Number.isFinite(drawX) || !Number.isFinite(drawY)) return;
 
-  // 和核心 renderer 使用相同 Bullet{res}/yidong 动画，只去掉 FIELD_W clamp。
   if (p.sourceRes != null) {
     const pack = renderer.bulletAnims.get(String(p.sourceRes));
     if (pack?.meta?.animations?.yidong) {
@@ -50,10 +62,13 @@ function drawOutsideProjectile(renderer, ctx, p) {
     if (bulletRes != null && CACTUS_BULLET_RES.has(bulletRes) && p.trajectory === 'straight') {
       angle = p.owner === 'player' ? 0 : Math.PI;
     } else {
-      angle = Math.atan2(
-        Number(p.hitCol) - Number(p.startCol),
-        (Number(p.hitLane) - Number(p.lane)) * 0.35,
-      );
+      const startX = colFracToX(finite(p.startCol));
+      const startY = laneCenterY(finite(p.lane));
+      const targetX = colFracToX(finite(p.hitCol, p.x));
+      const targetY = laneCenterY(finite(p.hitLane, p.y));
+      // Canvas rotate 使用 atan2(deltaY, deltaX)。旧实现把列差放进 atan2 的 y 参数，
+      // 同行直线弹甚至会被旋转 90°，与真实飞行方向不一致。
+      angle = Math.atan2(targetY - startY, targetX - startX);
     }
     ctx.translate(drawX, drawY);
     ctx.rotate(Number.isFinite(angle) ? angle : 0);
@@ -62,7 +77,6 @@ function drawOutsideProjectile(renderer, ctx, p) {
     return;
   }
 
-  // 首帧资源尚未 ready 时也必须沿真实坐标显示，而不是消失/贴在网格边缘。
   ctx.beginPath();
   ctx.arc(drawX, drawY, 8, 0, Math.PI * 2);
   ctx.fillStyle = p.color ?? '#f8fafc';
@@ -85,7 +99,6 @@ export function installProjectileViewportFinal() {
       (isOutsideLogicalField(projectile) ? outside : inside).push(projectile);
     }
 
-    // 网格内完全沿用原 renderer；只有真正越过 12x5 FIELD 的弹道由本补丁接管。
     if (outside.length === 0) return previousDrawProjectiles.call(this, ctx, engine);
 
     const original = engine.projectiles;
@@ -102,5 +115,7 @@ export function installProjectileViewportFinal() {
     enabled: true,
     logicalGridIsNotProjectileClip: true,
     fullViewportCoordinates: true,
+    laneUsesCellCenters: true,
+    projectileRotationUsesRealFlightVector: true,
   });
 }
