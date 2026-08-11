@@ -248,6 +248,7 @@ function installLaunchOwnedRenderer() {
         id: projectile.id,
         owner: projectile.owner,
         trajectory: projectile.trajectory,
+        sourceRes: projectile.sourceRes ?? null,
         rawX: finite(projectile.x),
         stableX: visual.x,
         progress,
@@ -263,6 +264,10 @@ function installLaunchOwnedRenderer() {
         liveSourcePositionIgnored: true,
       });
     }
+
+    // 兼容既有诊断/回归入口：最终 renderer 已取代旧 RuntimeStability 的 projectile draw，
+    // 但旧 verifier 仍是公开测试缝。镜像同一份最终 audit，避免出现“实际绘制正确、诊断字段空”的假红。
+    this._runtimeStabilityProjectileAudit = this._launchOwnedProjectileAudit;
   };
 }
 
