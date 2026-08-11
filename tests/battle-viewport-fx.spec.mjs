@@ -152,10 +152,11 @@ test('all confirmed edge-hit units use adaptive extra-wide debug frames then com
   }
 });
 
-test('attack renderer recognizes hp aliases and fly-shoe first special without logical-grid clamps', async ({ page }) => {
+test('unit renderer keeps every state on full source frames without logical-grid clamps', async ({ page }) => {
   await openFixture(page);
   const result = await page.evaluate(() => window.__verifyUnitAnimationViewportFinal?.());
   expect(result?.enabled).toBeTruthy();
+  expect(result?.fullSourceFrameForAllStates).toBeTruthy();
   expect(result?.fullSourceFrameForAttacks).toBeTruthy();
   expect(result?.fullSourceFrameForFirstSpecial).toBeTruthy();
   expect(result?.scaleUsesUniformBounds).toBeTruthy();
@@ -163,5 +164,7 @@ test('attack renderer recognizes hp aliases and fly-shoe first special without l
   expect(result?.recognizesHpAttackState).toBeTruthy();
   expect(result?.recognizesAttackAlias).toBeTruthy();
   expect(result?.recognizesFlyShoeFirstSpecial).toBeTruthy();
-  expect(result?.ignoresIdleFallback).toBeTruthy();
+  expect(result?.supportsIdleOverflow).toBeTruthy();
+  expect(result?.supportsMovingOverflow).toBeTruthy();
+  expect(result?.supportsDeathOverflow).toBeTruthy();
 });
