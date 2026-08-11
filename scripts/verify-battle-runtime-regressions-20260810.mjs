@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Projectile } from '../src/battle/Projectile.js';
+import { Projectile, PROJECTILE_SPEED } from '../src/battle/Projectile.js';
 import { isOverflowAnimationState } from '../src/battle/AnimationViewportPolicy.js';
 import { BattleSkillSystem } from '../src/systems/BattleSkillSystem.js';
 import { installBattleSkillVisualLifetimeFinal } from '../src/ui/BattleSkillVisualLifetimeFinal.js';
@@ -35,6 +35,26 @@ const root = path.resolve(__dirname, '..');
       `animation state ${state} can still be cropped by character bounds`,
     );
   }
+
+  // 不只测手写状态名：把当前全部卡牌烘焙动画的真实 state key 都扫一遍，
+  // 以后新卡/新状态一旦重新引入“只有攻击允许越界”的白名单，CI 会直接红。
+  const unitAnimDir = path.join(root, 'assets', 'sprites', 'unit_anim');
+  const files = fs.existsSync(unitAnimDir)
+    ? fs.readdirSync(unitAnimDir).filter((name) => name.endsWith('.json'))
+    : [];
+  let checkedStates = 0;
+  for (const file of files) {
+    const meta = JSON.parse(fs.readFileSync(path.join(unitAnimDir, file), 'utf8'));
+    for (const state of Object.keys(meta?.animations ?? {})) {
+      checkedStates += 1;
+      assert.equal(
+        isOverflowAnimationState(state),
+        true,
+        `unit animation ${file}:${state} is not full-source-frame safe`,
+      );
+    }
+  }
+  assert.ok(checkedStates > 0, 'unit animation state audit did not inspect any baked card state');
 }
 
 // 1) PvZ-style non-homing projectiles commit their flight path at launch.
@@ -78,6 +98,27 @@ const root = path.resolve(__dirname, '..');
   assert.equal(lob.arcOffset, 0, 'lobbed projectile must land with zero height');
 }
 
+// 1a) 直线弹是固定速度，不允许因快照/目标位置变化而加速、减速或反向。
+{
+  const projectile = new Projectile({
+    owner: 'player',
+    lane: 2,
+    startCol: 1,
+    hitLane: 2,
+    hitCol: 7,
+    damage: 10,
+    trajectory: 'straight',
+    delay: 0,
+  });
+  const startX = projectile.x;
+  projectile.update(0.1);
+  const firstStep = projectile.x - startX;
+  projectile.update(0.1);
+  const secondStep = projectile.x - startX - firstStep;
+  assert.ok(Math.abs(firstStep - PROJECTILE_SPEED * 0.1) < 1e-9, `straight projectile speed drifted: ${firstStep}`);
+  assert.ok(Math.abs(secondStep - firstStep) < 1e-9, `straight projectile step changed: ${firstStep} -> ${secondStep}`);
+}
+
 // 1b) 即使外部代码误写 hitCol，飞行中的视觉前进方向也绝不能倒退。
 {
   const projectile = new Projectile({
@@ -117,7 +158,7 @@ const root = path.resolve(__dirname, '..');
   );
 }
 
-// 1c) 抛物线必须是“高抛”，且弧高在发射时确定，不能因目标移动而突然塌陷/抬升。
+// 1c) 抛物线必须是“高抛”，且弧高/重力解在发射时确定，不能因目标移动突然塌陷/抬升。
 {
   const projectile = new Projectile({
     owner: 'player',
@@ -136,6 +177,8 @@ const root = path.resolve(__dirname, '..');
     maxArc = Math.max(maxArc, projectile.arcOffset);
   }
   assert.ok(maxArc >= 2.2, `parabola is too low: apex=${maxArc.toFixed(3)} cells`);
+  assert.ok(projectile._arcVelocity > 0, 'lobbed projectile must have positive launch z velocity');
+  assert.ok(projectile._arcAcceleration < 0, 'lobbed projectile must have downward constant gravity');
 
   const tracked = new Projectile({
     owner: 'player',
@@ -149,10 +192,12 @@ const root = path.resolve(__dirname, '..');
   });
   tracked.update(0.2);
   const launchArcHeight = tracked._arcHeight;
+  const launchGravity = tracked._arcAcceleration;
   tracked.hitCol = 6;
   tracked.update(0.05);
   assert.ok(Number.isFinite(launchArcHeight), 'parabola must store a launch-time arc height');
   assert.equal(tracked._arcHeight, launchArcHeight, 'retargeting must not change the stored arc height');
+  assert.equal(tracked._arcAcceleration, launchGravity, 'retargeting must not rebuild projectile gravity');
 }
 
 // 2) 持续状态/场地效果可以持续数秒，但“施法动画”只播放一次，不能残留循环到状态结束。
