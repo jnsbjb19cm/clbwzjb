@@ -7,29 +7,25 @@ import {
   FOOT_ANCHOR_RES,
   resNum,
 } from '../battle/unitDisplayTuning.js';
+import {
+  isAttackAnimationState,
+  isOverflowAnimationState,
+} from '../battle/AnimationViewportPolicy.js';
 import { installBattlefieldVisibleGridMapFinal } from './BattlefieldVisibleGridMapFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.unitAnimationViewportFinal');
 const ACTION_MIN_FRAME_RATE = 24;
 
-function isAttackVisualState(state) {
-  const key = String(state ?? '');
-  return key === 'attacking'
-    || key.startsWith('attacking_')
-    || key.startsWith('attack_');
-}
-
-// Exported for the regression harness. This does not change runtime behaviour;
-// it lets the test exercise the exact state gate that decides whether a frame
-// may escape the character bounds.
 export function isOverflowActionState(state) {
-  const key = String(state ?? '');
-  return isAttackVisualState(key)
-    || key === 'secondAttackStatus';
+  return isOverflowAnimationState(state);
 }
 
-function actionFrameRate(anim) {
-  return Math.max(ACTION_MIN_FRAME_RATE, Number(anim?.frameRate) || 12);
+function frameRateForState(anim, state) {
+  const nativeRate = Math.max(1, Number(anim?.frameRate) || 12);
+  if (isAttackAnimationState(state) || state === 'secondAttackStatus') {
+    return Math.max(ACTION_MIN_FRAME_RATE, nativeRate);
+  }
+  return nativeRate;
 }
 
 function footFracFor(pack, state) {
@@ -48,13 +44,16 @@ function footFracFor(pack, state) {
 }
 
 /**
- * 攻击/首次特殊攻击的可见区域与人物缩放区域必须解耦：
- * - source/draw bounds：完整源帧，保证法杖、法阵、飞鞋怪首次攻击等不再被人物框裁掉；
- * - scale bounds：仍然使用 uniformBounds，人物本体尺寸不会因为大 Debug/安全画布而缩小；
- * - 坐标：允许出现负的 FIELD 坐标。真正裁剪边界是整个战斗视口 Canvas，
- *   12x5 网格的 x=0/y=0 不再是视觉裁剪边界。
+ * 所有单位动画统一采用“完整 source frame + 稳定人物锚点”。
+ *
+ * 过去只有 attacking / secondAttackStatus 走完整源帧；default、moving、stun、death
+ * 等状态仍会把 uniformBounds / per-frame bounds 当 source clip，于是同一张卡只要某个状态
+ * 的法阵、武器、尾迹或肢体越过人物本体边界，就会出现矩形切断。
+ *
+ * 现在 uniformBounds 只负责人物本体缩放和脚点锚定；真正绘制永远取完整 frame。
+ * 这样不是给蘑菇仙人加特判，而是把所有卡牌的裁切策略统一掉。
  */
-function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
+function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
   flipX = false,
   footY = null,
   advanceClock = true,
@@ -62,7 +61,7 @@ function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, b
   const anim = pack?.meta?.animations?.[state];
   if (!anim?.frames?.length) return false;
 
-  const frameRate = actionFrameRate(anim);
+  const frameRate = frameRateForState(anim, state);
   const frameDuration = 1 / frameRate;
   const clockKey = `${unit.uid}:${state}`;
   let clock = player.clocks.get(clockKey) ?? 0;
@@ -70,8 +69,16 @@ function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, b
   if (advanceClock) {
     const now = Number(engine?.time) || 0;
     const previous = player.lastDrawTimes.get(unit.uid);
-    const delta = previous == null ? 0 : Math.max(0, now - previous);
+    let delta = previous == null ? 0 : Math.max(0, now - previous);
     player.lastDrawTimes.set(unit.uid, now);
+
+    // 保留 UnitAnimPlayer 原本的死亡可见时长校准：full-source 修复不能改变死亡节奏。
+    if (state === 'death' && unit._deathAnimStartedAt != null && unit._deathUntil) {
+      const visibleDuration = Math.max(0.001, unit._deathUntil - unit._deathAnimStartedAt);
+      const sourceDuration = Math.max(0.001, anim.frames.length / frameRate);
+      delta *= sourceDuration / visibleDuration;
+    }
+
     clock += delta;
     player.clocks.set(clockKey, clock);
   }
@@ -100,7 +107,6 @@ function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, b
 
   const stableLeft = boxX + (boxW - scaleW * scale) / 2;
   const stableTop = boxY + (boxH - scaleH * scale) / 2;
-
   const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
   const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;
   let dx = stableLeft - sourceBodyLeft * scale;
@@ -152,6 +158,8 @@ function drawOverflowActionFrame(player, ctx, unit, engine, pack, state, boxX, b
     frameIndex,
     frameW,
     frameH,
+    sourceW: frameW,
+    sourceH: frameH,
     scaleBounds: { ...scaleBounds },
     dx,
     dy,
@@ -167,7 +175,7 @@ export function installUnitAnimationViewportFinal() {
   globalThis[PATCH_FLAG] = true;
 
   const originalDraw = unitAnimPlayer.draw.bind(unitAnimPlayer);
-  unitAnimPlayer.draw = function drawOverflowAwareAction(
+  unitAnimPlayer.draw = function drawViewportSafeFullFrame(
     ctx,
     unit,
     engine,
@@ -182,11 +190,11 @@ export function installUnitAnimationViewportFinal() {
     if (!pack) return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
 
     const picked = this.pickDrawState(pack, unit, engine);
-    if (!picked?.state || !isOverflowActionState(picked.state)) {
+    if (!picked?.state || !isOverflowAnimationState(picked.state)) {
       return originalDraw(ctx, unit, engine, boxX, boxY, boxW, boxH, options);
     }
 
-    return drawOverflowActionFrame(
+    return drawFullSourceFrame(
       this,
       ctx,
       unit,
@@ -201,21 +209,24 @@ export function installUnitAnimationViewportFinal() {
     );
   };
 
-  // 这个 installer 在 main.js 中最后执行；可见网格映射必须在全部旧 renderer
-  // patch 之后安装，才能成为单位/子弹/技能/命中/鼠标的最终坐标来源。
+  // 最终可见网格映射必须在全部旧 renderer patch 后安装；完整 source frame 可以越过
+  // 12x5 逻辑格，但真正裁剪边界仍然只是整个战斗 viewport canvas。
   installBattlefieldVisibleGridMapFinal();
 
   window.__verifyUnitAnimationViewportFinal = () => ({
     enabled: true,
     attackMinFrameRate: ACTION_MIN_FRAME_RATE,
+    fullSourceFrameForAllStates: true,
     fullSourceFrameForAttacks: true,
     fullSourceFrameForFirstSpecial: true,
     scaleUsesUniformBounds: true,
     logicalGridClampRemoved: true,
-    recognizesHpAttackState: isAttackVisualState('attacking_100'),
-    recognizesAttackAlias: isAttackVisualState('attack_60'),
-    recognizesFlyShoeFirstSpecial: isOverflowActionState('secondAttackStatus'),
-    ignoresIdleFallback: !isOverflowActionState('default_100'),
+    recognizesHpAttackState: isAttackAnimationState('attacking_100'),
+    recognizesAttackAlias: isAttackAnimationState('attack_60'),
+    recognizesFlyShoeFirstSpecial: isOverflowAnimationState('secondAttackStatus'),
+    supportsIdleOverflow: isOverflowAnimationState('default_100'),
+    supportsMovingOverflow: isOverflowAnimationState('moving'),
+    supportsDeathOverflow: isOverflowAnimationState('death'),
     lastAttack: unitAnimPlayer.__viewportAttackAudit ?? null,
   });
 }
