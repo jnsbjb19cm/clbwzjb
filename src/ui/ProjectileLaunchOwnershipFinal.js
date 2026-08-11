@@ -27,6 +27,12 @@ function clamp01(value) {
   return Math.max(0, Math.min(1, finite(value)));
 }
 
+function numericResourceId(value) {
+  if (value == null || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : value;
+}
+
 function isExplicitTrackingProjectile(projectile) {
   // 普通 straight/parabola 一律不追踪。
   // 黑暗精灵等“穿透直击”仍允许保留 targetUid 用于结算，但视觉路线仍由发射时路径决定。
@@ -248,7 +254,7 @@ function installLaunchOwnedRenderer() {
         id: projectile.id,
         owner: projectile.owner,
         trajectory: projectile.trajectory,
-        sourceRes: projectile.sourceRes ?? null,
+        sourceRes: numericResourceId(projectile.sourceRes),
         rawX: finite(projectile.x),
         stableX: visual.x,
         progress,
