@@ -26,6 +26,22 @@ function resolveAttackReleaseDelay(unit) {
   return Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
 }
 
+/**
+ * BattleAttackTimingFix 已经把攻击等到了 release frame，不能再让 BattleEngine.fireProjectile
+ * 按同一 releaseFrame 给 Projectile 加第二遍 delay。否则远程卡会出现“动作已经出手，子弹仍
+ * 原地等 0.2~0.7 秒”的明显延迟。
+ */
+function fireProjectileAtReleasedFrame(engine, unit, target, damage, opts = {}) {
+  const before = engine.projectiles.length;
+  engine.fireProjectile(unit, target, damage, opts);
+  for (let index = before; index < engine.projectiles.length; index += 1) {
+    const projectile = engine.projectiles[index];
+    if (Number(projectile?.sourceUid) !== Number(unit?.uid)) continue;
+    projectile.delay = 0;
+    projectile.launched = true;
+  }
+}
+
 function resolveReleasedAttack(engine, action) {
   const unit = engine.units.find((candidate) => candidate.uid === action.sourceUid && candidate.alive);
   if (!unit) return;
@@ -57,7 +73,8 @@ function resolveReleasedAttack(engine, action) {
   if (action.targetBase) {
     if (action.ranged) {
       unit._skipNextAttackAnimation = true;
-      engine.fireProjectile(
+      fireProjectileAtReleasedFrame(
+        engine,
         unit,
         {
           _isBase: true,
@@ -96,7 +113,7 @@ function resolveReleasedAttack(engine, action) {
       team: unit.team === 'player' ? 'enemy' : 'player',
     };
     unit._skipNextAttackAnimation = true;
-    engine.fireProjectile(unit, projectileTarget, action.damage, {
+    fireProjectileAtReleasedFrame(engine, unit, projectileTarget, action.damage, {
       trajectory: action.trajectory,
       targetUid: action.targetUid,
       hitLane: action.targetLane,
@@ -129,10 +146,10 @@ export function installBattleAttackTimingFix() {
   };
 
   /*
-   * 飞鞋怪(23)的 secondAttackStatus 是“首次接触/首次攻击”一次性特殊动作。
-   * 核心 BattleEngine 原来分别用 _firstContactStun 和 _firstAttackDone 两个旗标：
-   * 接触时触发一次，随后第一次普通近战又会再次触发，造成“首次特效在之后又生效”。
-   * 这里让首次接触成功时同时消费普通攻击分支的首次旗标，后续攻击只能走 normal attacking。
+   * 飞鞋怪(23)首次接触的完整顺序必须是：
+   * 特殊音效/secondAttackStatus → 特殊动作播完 → 普通攻击动画 → 普通攻击音效/结算。
+   * 首次接触成功时同时消费旧的重复特殊旗标；普通 tryAttack 在特殊窗口结束前被挡住，
+   * 从根上避免“特殊效果已经结算，但特殊动画被同 tick 普通攻击盖掉”。
    */
   const originalTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
   BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunExactlyOnce(unit) {
@@ -140,6 +157,11 @@ export function installBattleAttackTimingFix() {
     if (result && Number(unit?.cardId) === 23) {
       unit._firstAttackDone = true;
       unit._firstStrikeSpecialDone = true;
+      unit._flyShoeSpecialUntil = Math.max(
+        Number(unit._flyShoeSpecialUntil) || 0,
+        Number(unit._forcedAnimUntil) || this.time,
+      );
+      unit._flyShoeNormalAttackPending = true;
     }
     return result;
   };
@@ -195,6 +217,18 @@ export function installBattleAttackTimingFix() {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     if (unit.cardId === 58) return originalTryAttack.call(this, unit);
+
+    if (Number(unit.cardId) === 23 && unit._firstContactStun) {
+      const specialUntil = Math.max(
+        Number(unit._flyShoeSpecialUntil) || 0,
+        unit._forcedAnimState === 'secondAttackStatus' ? Number(unit._forcedAnimUntil) || 0 : 0,
+      );
+      if (this.time + 1e-6 < specialUntil) return false;
+      if (unit._flyShoeNormalAttackPending) {
+        unit._flyShoeNormalAttackPending = false;
+        unit.atkTimer = 0;
+      }
+    }
 
     if (unit.atkRate === 3 || unit.cardId === 25) {
       return originalTryAttack.call(this, unit);
