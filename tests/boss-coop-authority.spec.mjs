@@ -20,10 +20,19 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(audit?.boss?.name).toBe('痴情的多特');
   expect(audit?.boss?.difficulty).toBe('简单');
   expect(audit?.boss?.hp).toBe(5000);
+  expect(audit?.boss?.cardId).toBe(75);
+  expect(audit?.boss?.lane).toBe(3);
+  expect(audit?.boss?.col).toBe(0);
+  expect(audit?.boss?.displayScale).toBeGreaterThanOrEqual(2);
   expect(audit?.bossUnits).toBe(1);
   expect(audit?.players).toBe(2);
   expect(audit?.wave).toBe(0);
   expect(audit?.title).toContain('痴情的多特：简单');
+  expect(audit?.bridge?.unitCardId).toBe(75);
+  expect(audit?.bridge?.unitLane).toBe(3);
+  expect(audit?.bridge?.unitCol).toBe(0);
+  expect(audit?.bridge?.unitMovable).toBeFalsy();
+  expect(audit?.bridge?.unitDisplayScale).toBeGreaterThanOrEqual(2);
 
   await expect(page.locator('.coop-boss-battle')).toBeVisible();
   await expect(page.locator('.coop-boss-battle .immersive-stage')).toContainText('痴情的多特：简单');
@@ -53,11 +62,53 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
       floats,
       hasDamageFloat: floats.some((value) => value === -100),
       localBattleTick: battle.engine.battleTick,
+      bossCardId: Number(boss?.cardId),
+      bossLane: Number(boss?.lane),
+      bossCol: Number(boss?.col),
+      bossScale: Number(boss?.__bossDisplayScale),
     };
   });
   expect(sharedBossUpdate.bossHp).toBe(4900);
   expect(sharedBossUpdate.enemyHudHp).toBe(4900);
   expect(sharedBossUpdate.hasDamageFloat).toBeTruthy();
+  expect(sharedBossUpdate.bossCardId).toBe(75);
+  expect(sharedBossUpdate.bossLane).toBe(3);
+  expect(sharedBossUpdate.bossCol).toBe(0);
+  expect(sharedBossUpdate.bossScale).toBeGreaterThanOrEqual(2);
+
+  const presentation = await page.evaluate(async () => {
+    const socket = window.__bossCoopFixtureSocket;
+    const battle = window.__bossCoopFixtureBattle;
+    await socket.emitAck('pvp:authority:cast-skill', { skillId: 503 });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const playerBubble = [...document.querySelectorAll('.battle-skill-speech-bubble')]
+      .find((node) => node.dataset.skillCaster === 'left');
+
+    socket.emitBossSkill(539);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const bossBubble = [...document.querySelectorAll('.battle-skill-speech-bubble')]
+      .find((node) => node.dataset.skillCaster === 'boss');
+
+    socket.spawnMinion(5, 0, 10);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const minion = battle.engine.units.find((unit) => Number(unit.cardId) === 5 && unit.team === 'enemy');
+    return {
+      playerText: playerBubble?.textContent ?? '',
+      playerCaster: playerBubble?.dataset.skillCaster ?? null,
+      bossText: bossBubble?.textContent ?? '',
+      bossCaster: bossBubble?.dataset.skillCaster ?? null,
+      minionPresent: Boolean(minion),
+      audit: window.__verifyBattlePresentationCompletion20260811?.(),
+    };
+  });
+  expect(presentation.playerText.length).toBeGreaterThan(0);
+  expect(presentation.playerCaster).toBe('left');
+  expect(presentation.bossText.length).toBeGreaterThan(0);
+  expect(presentation.bossCaster).toBe('boss');
+  expect(presentation.minionPresent).toBeTruthy();
+  expect(presentation.audit?.skillSpeechBubbles).toBeTruthy();
+  expect(presentation.audit?.bossSkillAnchorAtBoss).toBeTruthy();
+  expect(presentation.audit?.bossScale?.length).toBeGreaterThan(0);
 
   const beforeTick = sharedBossUpdate.localBattleTick;
   await page.waitForTimeout(350);
