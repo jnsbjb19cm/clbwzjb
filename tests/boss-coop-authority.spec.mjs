@@ -43,7 +43,6 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
     const battle = window.__bossCoopFixtureBattle;
     const socket = window.__bossCoopFixtureSocket;
     const snapshot = socket.getSnapshot();
-    snapshot.seq = 99001;
     snapshot.t += 0.05;
     snapshot.boss.hp = 4900;
     snapshot.heroHp.red = 4900;
