@@ -23,14 +23,15 @@ function bossSocketStub() {
     maxMp: 100,
     cooldowns: {},
   };
+  const visualEvents = [];
   const units = [
     {
       uid: 700001,
-      cardId: 18,
-      res: 18,
+      cardId: 75,
+      res: 75,
       team: 'enemy',
-      lane: 2,
-      col: 10,
+      lane: 3,
+      col: 0,
       hp: 5000,
       maxHp: 5000,
       atk: 22,
@@ -38,6 +39,7 @@ function bossSocketStub() {
       animState: 'default',
       attackingBase: false,
       boss: true,
+      bossScale: 2.05,
       velocityCol: 0,
       velocityLane: 0,
       attackToken: 0,
@@ -51,7 +53,7 @@ function bossSocketStub() {
   };
   const snapshot = () => ({
     mode: 'boss',
-    protocol: 'server-authoritative-boss-v1',
+    protocol: 'server-authoritative-boss-v2',
     seq: ++seq,
     serverNow: Date.now(),
     viewerUserId: 1,
@@ -64,10 +66,13 @@ function bossSocketStub() {
       id: 'boss_dot',
       name: '痴情的多特',
       difficulty: '简单',
-      cardId: 18,
+      cardId: 75,
       hp: units[0].hp,
       maxHp: 5000,
       atk: 22,
+      lane: 3,
+      col: 0,
+      displayScale: 2.05,
     },
     heroHp: { blue: 3000, red: units[0].hp },
     heroMaxHp: { blue: 3000, red: 5000 },
@@ -85,8 +90,8 @@ function bossSocketStub() {
     ],
     units: units.map((unit) => ({ ...unit })),
     projectiles: [],
-    visualEvents: [],
-    coopBossVersion: 'coop-boss-v1',
+    visualEvents: visualEvents.map((event) => ({ ...event })),
+    coopBossVersion: 'coop-boss-v2',
   });
 
   return {
@@ -126,6 +131,8 @@ function bossSocketStub() {
           velocityCol: 0,
           velocityLane: 0,
           attackToken: 0,
+          jumpToken: 0,
+          forcedToken: 0,
         });
         const next = snapshot();
         emitLocal('pvp:authority:snapshot', next);
@@ -134,6 +141,7 @@ function bossSocketStub() {
       if (event === 'pvp:authority:cast-skill') {
         const result = {
           id: ++seq,
+          kind: 'skill',
           userId: 1,
           team: 'blue',
           skillId: Number(payload.skillId),
@@ -141,6 +149,7 @@ function bossSocketStub() {
           startedAt: seq / 20,
           duration: 1,
         };
+        visualEvents.push(result);
         emitLocal('pvp:authority:skill-cast', result);
         return { result, snapshot: snapshot() };
       }
@@ -148,6 +157,46 @@ function bossSocketStub() {
     },
     emitFixture(event, payload) {
       emitLocal(event, payload);
+    },
+    emitBossSkill(skillId = 539) {
+      const result = {
+        id: ++seq,
+        kind: 'boss-skill',
+        userId: null,
+        team: 'red',
+        skillId: Number(skillId),
+        startedAt: seq / 20,
+        duration: 1,
+      };
+      visualEvents.push(result);
+      emitLocal('pvp:authority:snapshot', snapshot());
+      return result;
+    },
+    spawnMinion(cardId = 5, lane = 0, col = 10) {
+      units.push({
+        uid: 700000 + units.length + 1,
+        cardId: Number(cardId),
+        res: Number(cardId),
+        team: 'enemy',
+        lane,
+        col,
+        hp: 100,
+        maxHp: 100,
+        atk: 10,
+        state: 'moving',
+        animState: 'moving',
+        attackingBase: false,
+        boss: false,
+        bossMinion: true,
+        velocityCol: -0.2,
+        velocityLane: 0,
+        attackToken: 0,
+        jumpToken: 0,
+        forcedToken: 0,
+      });
+      const next = snapshot();
+      emitLocal('pvp:authority:snapshot', next);
+      return next;
     },
     getSnapshot() {
       return snapshot();
@@ -206,10 +255,11 @@ export function installBossCoopDiagnostics() {
     await new Promise((resolve) => setTimeout(resolve, 80));
     return {
       bridge: window.__verifyBossCoopBridgeFinal?.(),
+      presentation: window.__verifyBattlePresentationCompletion20260811?.(),
       authorityActive: Boolean(battle.__pvpAuthorityActive),
       mode: battle.__pvpLatestSnapshot?.mode ?? null,
       boss: battle.__pvpLatestSnapshot?.boss ?? null,
-      bossUnits: battle.engine.units.filter((unit) => unit.pvpBoss || unit.isBoss || unit.cardId === 18).length,
+      bossUnits: battle.engine.units.filter((unit) => unit.pvpBoss || unit.isBoss || unit.cardId === 75).length,
       players: document.querySelectorAll('.coop-boss-battle .pvp-column-player').length,
       wave: battle.engine.waveNumber,
       title: document.querySelector('.coop-boss-battle .immersive-stage')?.textContent ?? null,
