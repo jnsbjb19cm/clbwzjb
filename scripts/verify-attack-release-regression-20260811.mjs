@@ -79,4 +79,24 @@ assert.equal(projectile.delay, 0, `projectile waited twice for release frame: re
 assert.equal(projectile.launched, true, 'projectile must be visible immediately once the animation release frame is reached');
 assert.equal(projectile.progress, 0, 'projectile must begin at the muzzle at release time');
 
+// Visual continuity contract: the projectile must disappear exactly where the impact FX appears.
+// getProjectileHitFrac intentionally aims at the front edge of the target cell, so an impact
+// placed later at target.col creates a visible jump from the terminal flight point to cell center.
+const terminalCol = Number(projectile.resolveCol ?? projectile.hitCol);
+const terminalLane = Number(projectile.hitLane);
+for (let i = 0; i < 200 && engine.projectiles.length; i += 1) {
+  engine.updateProjectiles(0.02);
+}
+assert.equal(engine.projectiles.length, 0, 'projectile must eventually resolve its impact');
+const impact = engine.impactFx.at(-1);
+assert.ok(impact, 'resolved projectile must create an impact effect');
+assert.ok(
+  Math.abs(Number(impact.col) - terminalCol) < 1e-6,
+  `impact must stay on projectile terminal col; terminal=${terminalCol}, impact=${impact.col}`,
+);
+assert.ok(
+  Math.abs(Number(impact.lane) - terminalLane) < 1e-6,
+  `impact must stay on projectile terminal lane; terminal=${terminalLane}, impact=${impact.lane}`,
+);
+
 console.log('attack release regression 20260811: PASS');
