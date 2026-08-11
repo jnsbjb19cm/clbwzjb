@@ -2,6 +2,7 @@ import {
   isEffectivelyFlying,
   unitAnimPlayer,
 } from '../battle/UnitAnimPlayer.js';
+import { installProjectileImpactAlignmentFinal } from '../battle/ProjectileImpactAlignmentFinal.js';
 import {
   drawOffsetYForUnit,
   FOOT_ANCHOR_RES,
@@ -43,20 +44,39 @@ function footFracFor(pack, state) {
   return bounds ? (bounds.bottom + 1) / frameH : 0.88;
 }
 
-function transformedDestination(ctx, dx, dy, dw, dh) {
+function canvasLogicalViewport(ctx) {
+  const canvasW = Number(ctx?.canvas?.width) || 0;
+  const canvasH = Number(ctx?.canvas?.height) || 0;
   const matrix = ctx?.getTransform?.();
-  const a = Number(matrix?.a);
-  const d = Number(matrix?.d);
-  const e = Number(matrix?.e);
-  const f = Number(matrix?.f);
-  const sx = Number.isFinite(a) ? a : 1;
-  const sy = Number.isFinite(d) ? d : 1;
-  const tx = Number.isFinite(e) ? e : 0;
-  const ty = Number.isFinite(f) ? f : 0;
-  const x1 = dx * sx + tx;
-  const x2 = (dx + dw) * sx + tx;
-  const y1 = dy * sy + ty;
-  const y2 = (dy + dh) * sy + ty;
+  const sx = Number(matrix?.a);
+  const sy = Number(matrix?.d);
+  const tx = Number(matrix?.e);
+  const ty = Number(matrix?.f);
+  const a = Number.isFinite(sx) && sx > 0 ? sx : 1;
+  const d = Number.isFinite(sy) && sy > 0 ? sy : 1;
+  const e = Number.isFinite(tx) ? tx : 0;
+  const f = Number.isFinite(ty) ? ty : 0;
+  return {
+    left: -e / a,
+    top: -f / d,
+    right: (canvasW - e) / a,
+    bottom: (canvasH - f) / d,
+    width: canvasW / a,
+    height: canvasH / d,
+    canvasW,
+    canvasH,
+    a,
+    d,
+    e,
+    f,
+  };
+}
+
+function transformedDestination(viewport, dx, dy, dw, dh) {
+  const x1 = dx * viewport.a + viewport.e;
+  const x2 = (dx + dw) * viewport.a + viewport.e;
+  const y1 = dy * viewport.d + viewport.f;
+  const y2 = (dy + dh) * viewport.d + viewport.f;
   return {
     left: Math.min(x1, x2),
     right: Math.max(x1, x2),
@@ -66,8 +86,12 @@ function transformedDestination(ctx, dx, dy, dw, dh) {
 }
 
 /**
- * 所有单位动画统一采用“完整 source frame + 稳定人物锚点”。
- * uniformBounds 只负责人物本体缩放和脚点锚定；真正绘制永远取完整 frame。
+ * 完整 source frame 必须同时满足两个条件：
+ * 1) 不再拿人物 uniformBounds 当 source clip；
+ * 2) 展开后的 destination rectangle 也不能跑出真正 canvas viewport。
+ *
+ * 第二点是此前回归遗漏的地方：蘑菇法阵虽然已经存在于完整 source frame，
+ * 但仍按人物本体尺寸放大，靠右/靠下时 destination 超出 canvas 后照样被截断。
  */
 function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
   flipX = false,
@@ -118,28 +142,57 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   const flying = isEffectivelyFlying(unit);
   const boost = Number(pack.meta.scaleBoost) || 1.12;
   const margin = flying ? 0.94 : 0.98;
-  const scale = Math.min(boxW / scaleW, boxH / scaleH) * margin * boost;
-
-  const stableLeft = boxX + (boxW - scaleW * scale) / 2;
-  const stableTop = boxY + (boxH - scaleH * scale) / 2;
-  const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
-  const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;
-  let dx = stableLeft - sourceBodyLeft * scale;
-  let dy = stableTop - scaleBounds.top * scale;
+  let scale = Math.min(boxW / scaleW, boxH / scaleH) * margin * boost;
 
   const footAnchored = FOOT_ANCHOR_RES.has(resNum(unit));
   const offsetY = drawOffsetYForUnit(unit, boxH, { footAnchored, flying });
   const footPad = Number(pack.meta.footOpaqueInset) || 0;
-  dy += offsetY;
-  if (footY != null) {
-    dy = footY
-      - footFracFor(pack, state) * frameH * scale
-      + offsetY
-      + footPad * scale;
+  const mirroredBoundsLeft = frameW - 1 - scaleBounds.right;
+  const sourceBodyLeft = flipX ? mirroredBoundsLeft : scaleBounds.left;
+
+  const placeAtScale = (nextScale) => {
+    const stableLeft = boxX + (boxW - scaleW * nextScale) / 2;
+    const stableTop = boxY + (boxH - scaleH * nextScale) / 2;
+    let nextDx = stableLeft - sourceBodyLeft * nextScale;
+    let nextDy = stableTop - scaleBounds.top * nextScale + offsetY;
+    if (footY != null) {
+      nextDy = footY
+        - footFracFor(pack, state) * frameH * nextScale
+        + offsetY
+        + footPad * nextScale;
+    }
+    return { dx: nextDx, dy: nextDy };
+  };
+
+  const viewport = canvasLogicalViewport(ctx);
+  let { dx, dy } = placeAtScale(scale);
+  let dw = frameW * scale;
+  let dh = frameH * scale;
+
+  // 如果完整帧本身比 viewport 更大，先等比缩小；一般卡牌不会触发，主要防极端大动作。
+  const fit = Math.min(
+    1,
+    viewport.width > 0 ? viewport.width / Math.max(1, dw) : 1,
+    viewport.height > 0 ? viewport.height / Math.max(1, dh) : 1,
+  );
+  if (fit < 0.999999) {
+    scale *= fit;
+    ({ dx, dy } = placeAtScale(scale));
+    dw = frameW * scale;
+    dh = frameH * scale;
   }
 
   if (!Number.isFinite(dx)) dx = boxX;
   if (!Number.isFinite(dy)) dy = boxY;
+
+  // 完整帧靠边时整体向 viewport 内平移，人物脚点只在“否则会被 canvas 裁切”时让位。
+  // 这比缩 source rect 安全：法阵/武器/尾迹仍保留完整像素。
+  if (viewport.right > viewport.left && dw <= viewport.width + 1e-6) {
+    dx = Math.max(viewport.left, Math.min(viewport.right - dw, dx));
+  }
+  if (viewport.bottom > viewport.top && dh <= viewport.height + 1e-6) {
+    dy = Math.max(viewport.top, Math.min(viewport.bottom - dh, dy));
+  }
 
   let alpha = 1;
   if (unit._spawnFadeDur) {
@@ -153,16 +206,12 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
 
   const srcX = frame.x;
   const srcY = frame.y;
-  const dw = frameW * scale;
-  const dh = frameH * scale;
-  const screenDest = transformedDestination(ctx, dx, dy, dw, dh);
-  const canvasW = Number(ctx?.canvas?.width) || 0;
-  const canvasH = Number(ctx?.canvas?.height) || 0;
-  const viewportContainsDestination = canvasW > 0 && canvasH > 0
+  const screenDest = transformedDestination(viewport, dx, dy, dw, dh);
+  const viewportContainsDestination = viewport.canvasW > 0 && viewport.canvasH > 0
     && screenDest.left >= -0.5
     && screenDest.top >= -0.5
-    && screenDest.right <= canvasW + 0.5
-    && screenDest.bottom <= canvasH + 0.5;
+    && screenDest.right <= viewport.canvasW + 0.5
+    && screenDest.bottom <= viewport.canvasH + 0.5;
 
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -191,8 +240,8 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     flipX,
     usesFullSourceFrame: true,
     clampsToLogicalGrid: false,
-    canvasW,
-    canvasH,
+    canvasW: viewport.canvasW,
+    canvasH: viewport.canvasH,
     screenDest,
     viewportContainsDestination,
   };
@@ -202,6 +251,8 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
 export function installUnitAnimationViewportFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
+
+  installProjectileImpactAlignmentFinal();
 
   const originalDraw = unitAnimPlayer.draw.bind(unitAnimPlayer);
   unitAnimPlayer.draw = function drawViewportSafeFullFrame(
@@ -248,6 +299,7 @@ export function installUnitAnimationViewportFinal() {
     fullSourceFrameForFirstSpecial: true,
     scaleUsesUniformBounds: true,
     logicalGridClampRemoved: true,
+    viewportDestinationContainment: true,
     recognizesHpAttackState: isAttackAnimationState('attacking_100'),
     recognizesAttackAlias: isAttackAnimationState('attack_60'),
     recognizesFlyShoeFirstSpecial: isOverflowAnimationState('secondAttackStatus'),
