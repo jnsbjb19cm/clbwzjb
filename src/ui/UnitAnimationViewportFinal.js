@@ -19,7 +19,10 @@ function isAttackVisualState(state) {
     || key.startsWith('attack_');
 }
 
-function isOverflowActionState(state) {
+// Exported for the regression harness. This does not change runtime behaviour;
+// it lets the test exercise the exact state gate that decides whether a frame
+// may escape the character bounds.
+export function isOverflowActionState(state) {
   const key = String(state ?? '');
   return isAttackVisualState(key)
     || key === 'secondAttackStatus';
