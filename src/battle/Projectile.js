@@ -1,7 +1,16 @@
 let pid = 0;
 
-/** 子弹飞行速度 */
+/** 子弹平面飞行速度（格/秒） */
 export const PROJECTILE_SPEED = 6;
+
+function finite(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function clamp01(value) {
+  return Math.max(0, Math.min(1, finite(value)));
+}
 
 /**
  * 高抛弹道高度在“发射时”确定，之后即使目标移动也不重新计算。
@@ -16,6 +25,17 @@ export function getProjectileArcHeight(startCol, hitCol) {
   return Math.min(4.2, Math.max(2.2, 1.72 + distance * 0.18));
 }
 
+/**
+ * 普通直线弹 / 抛物线弹采用“发射后自主飞行”的模型：
+ *
+ * - start/end 在构造时锁定；外部后来改 hitCol/hitLane 不会重建已经飞出的轨迹；
+ * - straight：固定平面速度积分；
+ * - parabola：固定平面速度 + 独立 z 初速度/重力，逐 dt 积分出真正二次抛物线；
+ * - 只有明确的 homing 类弹道以后才应该拥有追踪逻辑，不能让所有远程弹默认追踪。
+ *
+ * 这个状态划分对应经典 PvZ 实现中“普通运动 / lobbed / homing 分开处理”的思路，
+ * 但这里使用项目自己的连续 dt 和格坐标实现。
+ */
 export class Projectile {
   constructor({
     owner, lane, startCol, hitLane, hitCol, damage,
@@ -49,9 +69,6 @@ export class Projectile {
     this.x = startCol;
     this.y = lane;
     this.arcOffset = 0;
-    this._arcHeight = trajectory === 'parabola'
-      ? getProjectileArcHeight(startCol, hitCol)
-      : 0;
     this.attackPattern = attackPattern;
     this.attackerCol = attackerCol;
     this.attackerLane = attackerLane;
@@ -59,11 +76,37 @@ export class Projectile {
     this.pierce = pierce;
     this.collidedUnit = null;
     this._travelledDistance = 0;
+
+    // ── immutable launch solution ──
+    this.flightStartCol = finite(startCol);
+    this.flightStartLane = finite(lane);
+    this.flightEndCol = finite(hitCol, this.flightStartCol);
+    this.flightEndLane = finite(hitLane, this.flightStartLane);
+    const dx = this.flightEndCol - this.flightStartCol;
+    const dy = this.flightEndLane - this.flightStartLane;
+    this._flightDistance = Math.hypot(dx, dy);
+    this._flightDuration = this._flightDistance > 1e-6
+      ? this._flightDistance / PROJECTILE_SPEED
+      : 0;
+    this._flightElapsed = 0;
+    this._flightVx = this._flightDuration > 0 ? dx / this._flightDuration : 0;
+    this._flightVy = this._flightDuration > 0 ? dy / this._flightDuration : 0;
+
+    this._arcHeight = trajectory === 'parabola'
+      ? getProjectileArcHeight(this.flightStartCol, this.flightEndCol)
+      : 0;
+    this._arcVelocity = trajectory === 'parabola' && this._flightDuration > 0
+      ? (4 * this._arcHeight) / this._flightDuration
+      : 0;
+    this._arcAcceleration = trajectory === 'parabola' && this._flightDuration > 0
+      ? (-8 * this._arcHeight) / (this._flightDuration * this._flightDuration)
+      : 0;
   }
 
   update(dt) {
     if (this.done) return;
-    let travelDt = dt;
+    let travelDt = Math.max(0, finite(dt));
+
     if (this.delay > 0) {
       if (travelDt <= this.delay) {
         this.delay -= travelDt;
@@ -74,63 +117,43 @@ export class Projectile {
       this.launched = true;
     }
 
-    const targetX = Number(this.hitCol);
-    const targetY = Number(this.hitLane);
-    const currentX = Number(this.x);
-    const currentY = Number(this.y);
-    if (![targetX, targetY, currentX, currentY].every(Number.isFinite)) {
-      this.done = true;
-      return;
-    }
+    if (!this.launched) this.launched = true;
 
-    // 追踪移动目标时必须从“当前位置”增量逼近当前目标，绝不能再次用
-    // startCol + (newTarget-startCol)*oldProgress 重建位置；后者会在目标回走时
-    // 把已经飞出去的子弹向后拉，产生肉眼可见的回弹。
-    const ownerDir = this.owner === 'enemy' ? -1 : 1;
-    const remainingForward = ownerDir * (targetX - currentX);
-    if (remainingForward <= 1e-6 && Math.abs(targetY - currentY) <= 0.08) {
-      // 目标已经移动到弹体身后/弹体已经到达目标前沿：在当前位置结束，
-      // 命中结算仍通过 targetUid/resolveProjectileHit 找真实目标。
+    if (!(this._flightDuration > 1e-6)) {
+      this.x = this.flightEndCol;
+      this.y = this.flightEndLane;
       this.progress = 1;
-      this.done = true;
       this.arcOffset = 0;
+      this.done = true;
       return;
     }
 
-    const dx = targetX - currentX;
-    const dy = targetY - currentY;
-    const remaining = Math.max(0.000001, Math.hypot(dx, dy));
-    const step = Math.max(0, travelDt * PROJECTILE_SPEED);
-    const ratio = Math.min(1, step / remaining);
-    let nextX = currentX + dx * ratio;
-    let nextY = currentY + dy * ratio;
+    this._flightElapsed = Math.min(
+      this._flightDuration,
+      this._flightElapsed + travelDt,
+    );
+    const t = this._flightElapsed;
+    const progress = clamp01(t / this._flightDuration);
 
-    // 水平方向永远只能沿发射方前进；跨路仍允许 y 朝当前目标路线平滑追踪。
-    nextX = this.owner === 'enemy'
-      ? Math.min(currentX, nextX)
-      : Math.max(currentX, nextX);
-
-    this.x = nextX;
-    this.y = nextY;
-    const moved = Math.hypot(this.x - currentX, this.y - currentY);
-    this._travelledDistance += moved;
-    const remainingAfter = Math.hypot(targetX - this.x, targetY - this.y);
-    const routeNow = Math.max(0.000001, this._travelledDistance + remainingAfter);
-    this.progress = Math.min(1, this._travelledDistance / routeNow);
+    // 平面位置只由发射时解出的速度决定，绝不再读取可变 hitCol/hitLane。
+    this.x = this.flightStartCol + this._flightVx * t;
+    this.y = this.flightStartLane + this._flightVy * t;
+    this.progress = progress;
+    this._travelledDistance = this._flightDistance * progress;
 
     if (this.trajectory === 'parabola') {
-      // _arcHeight 只在构造/发射时计算一次。追踪目标只改变落点，不改变弧线高度。
-      if (!(this._arcHeight > 0)) {
-        this._arcHeight = getProjectileArcHeight(this.startCol, targetX);
-      }
-      this.arcOffset = Math.sin(this.progress * Math.PI) * this._arcHeight;
+      // z(t)=v0*t+1/2*a*t²；v0=4h/T，a=-8h/T²，顶点恰好在 T/2、高度 h。
+      this.arcOffset = Math.max(
+        0,
+        this._arcVelocity * t + 0.5 * this._arcAcceleration * t * t,
+      );
     } else {
       this.arcOffset = 0;
     }
 
-    if (ratio >= 1 || remainingAfter <= 1e-5) {
-      this.x = targetX;
-      this.y = targetY;
+    if (progress >= 1 - 1e-9) {
+      this.x = this.flightEndCol;
+      this.y = this.flightEndLane;
       this.progress = 1;
       this.arcOffset = 0;
       this.done = true;
