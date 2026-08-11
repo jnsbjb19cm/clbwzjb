@@ -2,8 +2,8 @@
  * BOSS 挑战数据(悲伤密林 · BOSS试炼)。
  * 供：世界地图、战斗大厅创建 BOSS 房间、服务端多人 BOSS 对战共用。
  *
- * BOSS 的战场位置/体型/出怪参数也放在这里，避免服务端和客户端各自硬编码一份。
- * lane/col 为 0-based；例如“第四行第一列”就是 lane=3,col=0。
+ * lane/col 使用全局 0-based 战场坐标：玩家侧 0..4，中间 5..6，敌方侧 7..11。
+ * 因此“敌方第四行第一列”（以敌方基地向战场方向数第一列）= lane=3,col=11。
  */
 export const BOSS_LIST = [
   {
@@ -19,10 +19,11 @@ export const BOSS_LIST = [
     cd: 14,
     img: '剧毒巫师',
     lane: 3,
-    col: 0,
+    col: 11,
     immobile: true,
+    commanderOnly: true,
     displayScale: 2.05,
-    // 出怪是独立 BOSS 机制；先使用基础近战小怪轮换，后续可直接从数据表扩充。
+    // 出怪是独立 BOSS 机制；多特本体不普通攻击，只负责指挥、技能和召怪。
     minionCardIds: [5, 6, 7],
     minionInterval: 8,
     minionSpawnCol: 10,
