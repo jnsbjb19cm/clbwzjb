@@ -18,33 +18,60 @@ function parseHexColor(hex) {
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-function drawCompactCraftHalo(ctx, unit, layout) {
+/**
+ * 战场品质底座：只用当前主 Canvas 的 ellipse/gradient，不创建离屏画布、不读 DOM，
+ * 保留之前性能修复，同时恢复用户要求的“品质底座 + 品质闪烁”。
+ */
+function drawCraftQualityPedestal(ctx, unit, layout) {
   if (!layout || layout.isDying) return;
   const quality = normalizeCraftQuality(unit?.craftQuality);
   const color = resolveCraftQuality(quality).color;
   const { r, g, b } = parseHexColor(color);
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const phase = (now / 1000 + (Number(unit?.uid) || 0) * 0.071) * Math.PI * 2;
+  const shimmer = 0.5 + 0.5 * Math.sin(phase * (0.72 + quality * 0.08));
 
-  // 兼容旧验证的临时脚底标记。最终运行时稳定层会在所有 installer 完成后
-  // 彻底关闭品质光圈；这里不能再恢复 qualityLightCircle 大动画。
-  const width = Math.max(18, layout.circleSize * 0.72);
+  const width = Math.max(30, layout.circleSize * (0.88 + quality * 0.035));
   const height = width * 0.28;
   const x = layout.cx;
-  const y = layout.footY + height * 0.05;
+  const y = layout.footY + height * 0.08;
 
   ctx.save();
-  ctx.globalAlpha = quality >= 4 ? 0.42 : 0.30;
+
+  // 实体品质底座：中间保持较暗，避免盖住角色脚部；边缘明确显示品质颜色。
   ctx.beginPath();
   ctx.ellipse(x, y, width * 0.5, height * 0.5, 0, 0, Math.PI * 2);
-  const gradient = ctx.createRadialGradient(x, y, 0, x, y, width * 0.5);
-  gradient.addColorStop(0, `rgba(${r},${g},${b},0.42)`);
-  gradient.addColorStop(0.7, `rgba(${r},${g},${b},0.18)`);
-  gradient.addColorStop(1, `rgba(${r},${g},${b},0)`);
-  ctx.fillStyle = gradient;
+  const pedestal = ctx.createRadialGradient(x, y, 0, x, y, width * 0.52);
+  pedestal.addColorStop(0, `rgba(${r},${g},${b},${0.22 + quality * 0.025})`);
+  pedestal.addColorStop(0.62, `rgba(${r},${g},${b},${0.34 + quality * 0.03})`);
+  pedestal.addColorStop(1, `rgba(${r},${g},${b},0.08)`);
+  ctx.fillStyle = pedestal;
+  ctx.globalAlpha = 0.88;
   ctx.fill();
-  ctx.globalAlpha = quality >= 4 ? 0.48 : 0.34;
-  ctx.strokeStyle = `rgba(${r},${g},${b},0.75)`;
-  ctx.lineWidth = 1;
+
+  ctx.globalAlpha = 0.64 + shimmer * 0.22;
+  ctx.strokeStyle = `rgba(${r},${g},${b},0.96)`;
+  ctx.lineWidth = quality >= 4 ? 2.2 : 1.5;
   ctx.stroke();
+
+  // 闪烁只画一圈轻量外环，不恢复旧 qualityLightCircle 大贴图动画。
+  const pulse = 1 + shimmer * (quality >= 4 ? 0.10 : 0.055);
+  ctx.beginPath();
+  ctx.ellipse(x, y, width * 0.52 * pulse, height * 0.54 * pulse, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = (quality >= 4 ? 0.16 : 0.08) + shimmer * (quality >= 4 ? 0.22 : 0.10);
+  ctx.strokeStyle = `rgba(${r},${g},${b},1)`;
+  ctx.lineWidth = quality >= 4 ? 2 : 1;
+  ctx.stroke();
+
+  if (quality >= 4) {
+    const sparkleX = x + Math.cos(phase) * width * 0.34;
+    const sparkleY = y + Math.sin(phase) * height * 0.34;
+    ctx.beginPath();
+    ctx.arc(sparkleX, sparkleY, 1.4 + shimmer * 1.2, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.34 + shimmer * 0.54;
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
   ctx.restore();
 
   this._unitHaloAudit ??= [];
@@ -55,6 +82,9 @@ function drawCompactCraftHalo(ctx, unit, layout) {
     width,
     height,
     cellCircleSize: layout.circleSize,
+    qualityPedestal: true,
+    qualityShimmer: true,
+    usesOffscreenCanvas: false,
     animatedQualityLightCircle: false,
   });
 }
@@ -63,7 +93,7 @@ export function installBattleUnitHaloFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  BattleRenderer.prototype.drawUnitHalo = drawCompactCraftHalo;
+  BattleRenderer.prototype.drawUnitHalo = drawCraftQualityPedestal;
   installBattleMushroomFxCleanupFinal();
 
   globalThis.__verifyBattleUnitHaloFinal = () => {
@@ -71,8 +101,11 @@ export function installBattleUnitHaloFinal() {
       ?? document.querySelector('.game-container')?.__battleView;
     return {
       enabled: true,
+      qualityPedestal: true,
+      qualityShimmer: true,
+      usesOffscreenCanvas: false,
       animatedQualityLightCircle: false,
-      compactFootMarker: true,
+      compactFootMarker: false,
       runtime: view?.renderer?._unitHaloAudit ?? [],
     };
   };
