@@ -119,6 +119,10 @@ export class Projectile {
 
     if (!this.launched) this.launched = true;
 
+    // flightT 是子弹素材 yidong 动画的独立播放时钟；延迟阶段不走，真正离膛后才推进。
+    // 物理路线改为 launch-owned 后仍必须保留这个时间轴，否则位置正确但子弹贴图会停帧。
+    this.flightT += travelDt;
+
     if (!(this._flightDuration > 1e-6)) {
       this.x = this.flightEndCol;
       this.y = this.flightEndLane;
