@@ -111,6 +111,7 @@ import { installBattleSkillPositionFinal } from './ui/BattleSkillPositionFinal.j
 import { installBattleImpactSafetyFinal } from './ui/BattleImpactSafetyFinal.js';
 import { installBattleUnitHaloFinal } from './ui/BattleUnitHaloFinal.js';
 import { installUnitAnimationViewportFinal } from './ui/UnitAnimationViewportFinal.js';
+import { installBattlePresentationCompletion20260811 } from './ui/BattlePresentationCompletion20260811.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -183,6 +184,7 @@ installBattleSkillPositionFinal();
 installBattleImpactSafetyFinal();
 installBattleUnitHaloFinal();
 installUnitAnimationViewportFinal();
+installBattlePresentationCompletion20260811();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
