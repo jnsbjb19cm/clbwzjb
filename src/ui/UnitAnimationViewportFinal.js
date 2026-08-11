@@ -43,15 +43,31 @@ function footFracFor(pack, state) {
   return bounds ? (bounds.bottom + 1) / frameH : 0.88;
 }
 
+function transformedDestination(ctx, dx, dy, dw, dh) {
+  const matrix = ctx?.getTransform?.();
+  const a = Number(matrix?.a);
+  const d = Number(matrix?.d);
+  const e = Number(matrix?.e);
+  const f = Number(matrix?.f);
+  const sx = Number.isFinite(a) ? a : 1;
+  const sy = Number.isFinite(d) ? d : 1;
+  const tx = Number.isFinite(e) ? e : 0;
+  const ty = Number.isFinite(f) ? f : 0;
+  const x1 = dx * sx + tx;
+  const x2 = (dx + dw) * sx + tx;
+  const y1 = dy * sy + ty;
+  const y2 = (dy + dh) * sy + ty;
+  return {
+    left: Math.min(x1, x2),
+    right: Math.max(x1, x2),
+    top: Math.min(y1, y2),
+    bottom: Math.max(y1, y2),
+  };
+}
+
 /**
  * 所有单位动画统一采用“完整 source frame + 稳定人物锚点”。
- *
- * 过去只有 attacking / secondAttackStatus 走完整源帧；default、moving、stun、death
- * 等状态仍会把 uniformBounds / per-frame bounds 当 source clip，于是同一张卡只要某个状态
- * 的法阵、武器、尾迹或肢体越过人物本体边界，就会出现矩形切断。
- *
- * 现在 uniformBounds 只负责人物本体缩放和脚点锚定；真正绘制永远取完整 frame。
- * 这样不是给蘑菇仙人加特判，而是把所有卡牌的裁切策略统一掉。
+ * uniformBounds 只负责人物本体缩放和脚点锚定；真正绘制永远取完整 frame。
  */
 function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY, boxW, boxH, {
   flipX = false,
@@ -72,7 +88,6 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     let delta = previous == null ? 0 : Math.max(0, now - previous);
     player.lastDrawTimes.set(unit.uid, now);
 
-    // 保留 UnitAnimPlayer 原本的死亡可见时长校准：full-source 修复不能改变死亡节奏。
     if (state === 'death' && unit._deathAnimStartedAt != null && unit._deathUntil) {
       const visibleDuration = Math.max(0.001, unit._deathUntil - unit._deathAnimStartedAt);
       const sourceDuration = Math.max(0.001, anim.frames.length / frameRate);
@@ -140,6 +155,14 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   const srcY = frame.y;
   const dw = frameW * scale;
   const dh = frameH * scale;
+  const screenDest = transformedDestination(ctx, dx, dy, dw, dh);
+  const canvasW = Number(ctx?.canvas?.width) || 0;
+  const canvasH = Number(ctx?.canvas?.height) || 0;
+  const viewportContainsDestination = canvasW > 0 && canvasH > 0
+    && screenDest.left >= -0.5
+    && screenDest.top >= -0.5
+    && screenDest.right <= canvasW + 0.5
+    && screenDest.bottom <= canvasH + 0.5;
 
   ctx.save();
   ctx.globalAlpha *= alpha;
@@ -163,9 +186,15 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     scaleBounds: { ...scaleBounds },
     dx,
     dy,
+    dw,
+    dh,
     flipX,
     usesFullSourceFrame: true,
     clampsToLogicalGrid: false,
+    canvasW,
+    canvasH,
+    screenDest,
+    viewportContainsDestination,
   };
   return true;
 }
@@ -209,8 +238,6 @@ export function installUnitAnimationViewportFinal() {
     );
   };
 
-  // 最终可见网格映射必须在全部旧 renderer patch 后安装；完整 source frame 可以越过
-  // 12x5 逻辑格，但真正裁剪边界仍然只是整个战斗 viewport canvas。
   installBattlefieldVisibleGridMapFinal();
 
   window.__verifyUnitAnimationViewportFinal = () => ({
