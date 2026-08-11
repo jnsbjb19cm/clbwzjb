@@ -49,6 +49,9 @@ jobs:
       - name: Verify fly-shoe first-contact special
         run: npm run verify:fly-shoe
 
+      - name: Verify projectile appears at the animation release frame
+        run: node scripts/verify-attack-release-regression-20260811.mjs
+
       - name: Verify range-one melee contact
         run: npm run verify:melee-contact
 
