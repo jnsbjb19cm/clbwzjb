@@ -5,6 +5,7 @@ import { scheduleBattlefieldRuntimeStability20260810 } from './BattlefieldRuntim
 import { schedulePvpAuthorityVisualLifetimeFinal } from './PvpAuthorityVisualLifetimeFinal.js';
 import { scheduleBattleFxAssetBudgetFinal } from './BattleFxAssetBudgetFinal.js';
 import { scheduleBattleAttackTimingCalibrationFinal } from './BattleAttackTimingCalibrationFinal.js';
+import { scheduleProjectileLaunchOwnershipFinal } from './ProjectileLaunchOwnershipFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
 
@@ -82,4 +83,7 @@ export function installBattleUnitHaloFinal() {
   schedulePvpAuthorityVisualLifetimeFinal();
   scheduleBattleFxAssetBudgetFinal();
   scheduleBattleAttackTimingCalibrationFinal();
+  // Projectile 必须最后安装：它覆盖旧 runtime 的 drawProjectiles，并在现有
+  // mushroom/updateProjectiles wrapper 外侧屏蔽普通弹的逐 tick retarget。
+  scheduleProjectileLaunchOwnershipFinal();
 }
