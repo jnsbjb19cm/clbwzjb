@@ -42,15 +42,26 @@ assert.equal(battle.teamOf(1), 'blue');
 assert.equal(battle.teamOf(2), 'blue');
 assert.equal(battle.snapshot().title, '痴情的多特：简单');
 assert.equal(battle.bossUnit.maxHp, 5000, '简单难度BOSS生命应使用配置值');
-assert.equal(battle.bossUnit.atk, 22, '简单难度BOSS攻击应使用配置值');
 assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限波次');
 
+// 痴情的多特是敌方后排指挥者：敌方自己的“第一列”映射到全局 col=11。
 assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师，不得再引用花生神射手18');
 assert.equal(Number(battle.bossUnit.res), 75, '痴情的多特战场资源必须是剧毒巫师75');
 assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
-assert.equal(battle.bossUnit.col, 0, '痴情的多特必须在第一列');
+assert.equal(battle.bossUnit.col, 11, '痴情的多特必须在敌方第一列（全局第12列）');
 assert.equal(battle.bossUnit.isMovable(), false, '痴情的多特必须固定不移动');
+assert.equal(battle.bossUnit.bossCommanderOnly, true, '痴情的多特只能指挥/放技能/出怪，不能普通攻击');
 assert.ok(Number(battle.bossUnit.bossScale) >= 2, '痴情的多特必须使用显著放大的BOSS体型');
+
+// 即便有玩家单位贴到脸上，指挥型 BOSS 也不能进入普通 attack/projectile 路径。
+const commanderProbe = new BattleUnit({ card: db.getById(5), lane: battle.bossUnit.lane, col: battle.bossUnit.col, team: 'player' });
+commanderProbe.uid = 919999;
+battle.engine.units.push(commanderProbe);
+battle.bossUnit.atkTimer = 0;
+const projectileCountBeforeCommanderProbe = battle.engine.projectiles.length;
+assert.equal(battle.engine.tryAttack(battle.bossUnit), false, '痴情的多特不得执行普通攻击');
+assert.equal(battle.engine.projectiles.length, projectileCountBeforeCommanderProbe, '痴情的多特不得发射普通攻击子弹');
+battle.engine.units = battle.engine.units.filter((unit) => unit.uid !== commanderProbe.uid);
 
 const beforeP1 = battle.publicResources(1);
 const beforeP2 = battle.publicResources(2);
@@ -82,7 +93,7 @@ assert.equal(routed, 37, 'BOSS damage route must return actual dealt damage');
 assert.equal(baseRouteBefore - battle.bossUnit.hp, 37, 'base-target damage must reduce BOSS hp');
 assert.notEqual(battle.engine.enemyHeroHp, hiddenBaseBefore - 37, 'hidden pillar/base hp must not absorb BOSS damage');
 
-// 跨行远程单位原本会把 BOSS 模式当成“打敌方柱子”。现在即使 chooseTarget 得到 base 协议，n// release 时也必须把子弹真实终点改为 BOSS 的第四行第一列，命中特效跟着 BOSS 身体走。
+// 跨行远程单位即使先得到“敌方基地”协议，也必须把子弹真实终点改为 BOSS 本体。
 const ranged = new BattleUnit({ card: db.getById(1), lane: 0, col: 4, team: 'player' });
 ranged.uid = 910002;
 ranged.atkTimer = 0;
@@ -119,7 +130,8 @@ assert.equal(bossSnapshot.players.length, 2);
 assert.equal(bossSnapshot.boss.name, '痴情的多特');
 assert.equal(bossSnapshot.boss.cardId, 75);
 assert.equal(bossSnapshot.boss.lane, 3);
-assert.equal(bossSnapshot.boss.col, 0);
+assert.equal(bossSnapshot.boss.col, 11);
+assert.equal(bossSnapshot.boss.commanderOnly, true);
 assert.ok(bossSnapshot.boss.displayScale >= 2);
 assert.equal(bossSnapshot.heroHp.red, battle.bossUnit.hp, '红侧HUD应显示共享BOSS生命');
 assert.ok(bossSnapshot.units.some((unit) => unit.bossMinion), 'snapshot must publish spawned BOSS minions');
