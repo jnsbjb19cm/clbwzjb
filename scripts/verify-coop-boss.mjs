@@ -45,6 +45,14 @@ assert.equal(battle.bossUnit.maxHp, 5000, '简单难度BOSS生命应使用配置
 assert.equal(battle.bossUnit.atk, 22, '简单难度BOSS攻击应使用配置值');
 assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限波次');
 
+// 痴情的多特：剧毒巫师(75)，第四行第一列，不移动，并且是明显放大的特殊BOSS。
+assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师，不得再引用花生神射手18');
+assert.equal(battle.bossUnit.res, 75, '痴情的多特战场资源必须是剧毒巫师75');
+assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
+assert.equal(battle.bossUnit.col, 0, '痴情的多特必须在第一列');
+assert.equal(battle.bossUnit.isMovable(), false, '痴情的多特必须固定不移动');
+assert.ok(Number(battle.bossUnit.bossScale) >= 2, '痴情的多特必须使用显著放大的BOSS体型');
+
 const beforeP1 = battle.publicResources(1);
 const beforeP2 = battle.publicResources(2);
 battle.deploy(1, { cardId: 1, lane: 1, col: 4 });
@@ -67,7 +75,14 @@ const bossHpBeforeDragon = battle.bossUnit.hp;
 battle.engine.units.push(fireDragon);
 battle.engine.applyCardHit(fireDragon, battle.bossUnit, 10, { ranged: false });
 assert.equal(bossHpBeforeDragon - battle.bossUnit.hp, 20, '多人BOSS中的火龙应叠加拥有者6+4点资源');
-assert.deepEqual(battle.publicResources(1), battle.publicResources(1), '资源型特殊功能不能串到其他玩家');
+
+// 所有打到“敌方基地”的伤害在BOSS模式都必须落到真实BOSS实体，而不是柱子/隐藏基地。
+const baseRouteBefore = battle.bossUnit.hp;
+const hiddenBaseBefore = battle.engine.enemyHeroHp;
+const routed = battle.engine.damageBase('enemy', 37);
+assert.equal(routed, 37, 'BOSS damage route must return actual dealt damage');
+assert.equal(baseRouteBefore - battle.bossUnit.hp, 37, 'base-target damage must reduce BOSS hp');
+assert.notEqual(battle.engine.enemyHeroHp, hiddenBaseBefore - 37, 'hidden pillar/base hp must not absorb BOSS damage');
 
 battle.setSkillLoadout(1, [503, null, null, null, null, null], 100);
 const cast = battle.castSkill(1, { skillId: 503 });
@@ -75,11 +90,25 @@ assert.equal(cast.team, 'blue');
 for (let i = 0; i < 30; i += 1) battle.tick(0.05);
 assert.ok(battle.bossUnit.frozenUntil > 0, '合作玩家的全屏冻结技能应作用于共享BOSS');
 
+// BOSS必须自己按时间轴出怪，而不是把普通PVE wave重新打开。
+const minionsBefore = battle.activeBossMinions().length;
+const spawnInterval = Number(battle.bossInfo.minionInterval) || 8;
+for (let t = 0; t < spawnInterval + 0.2; t += 0.1) battle.tick(0.1);
+const minionsAfter = battle.activeBossMinions();
+assert.ok(minionsAfter.length > minionsBefore, 'BOSS minion timer must summon at least one enemy unit');
+assert.ok(minionsAfter.every((unit) => unit.team === 'enemy' && unit.pvpBossMinion), 'spawned BOSS minions must be authoritative enemy units');
+assert.equal(battle.engine.wave.done, true, 'BOSS minion system must stay independent from normal PVE waves');
+
 const bossSnapshot = battle.snapshot();
 assert.equal(bossSnapshot.mode, 'boss');
 assert.equal(bossSnapshot.players.length, 2);
 assert.equal(bossSnapshot.boss.name, '痴情的多特');
+assert.equal(bossSnapshot.boss.cardId, 75);
+assert.equal(bossSnapshot.boss.lane, 3);
+assert.equal(bossSnapshot.boss.col, 0);
+assert.ok(bossSnapshot.boss.displayScale >= 2);
 assert.equal(bossSnapshot.heroHp.red, battle.bossUnit.hp, '红侧HUD应显示共享BOSS生命');
+assert.ok(bossSnapshot.units.some((unit) => unit.bossMinion), 'snapshot must publish spawned BOSS minions');
 
 battle.bossUnit.takeDamage(battle.bossUnit.hp, battle.engine.time);
 battle.engine.onUnitDeath(battle.bossUnit);
