@@ -26,11 +26,6 @@ function resolveAttackReleaseDelay(unit) {
   return Math.max(0.035, unitAnimPlayer.resolveAttackReleaseDelay(unit));
 }
 
-/**
- * BattleAttackTimingFix 已经把攻击等到了 release frame，不能再让 BattleEngine.fireProjectile
- * 按同一 releaseFrame 给 Projectile 加第二遍 delay。否则远程卡会出现“动作已经出手，子弹仍
- * 原地等 0.2~0.7 秒”的明显延迟。
- */
 function fireProjectileAtReleasedFrame(engine, unit, target, damage, opts = {}) {
   const before = engine.projectiles.length;
   engine.fireProjectile(unit, target, damage, opts);
@@ -40,6 +35,12 @@ function fireProjectileAtReleasedFrame(engine, unit, target, damage, opts = {}) 
     projectile.delay = 0;
     projectile.launched = true;
   }
+}
+
+function activeCoopBoss(engine) {
+  if (!engine?.coopBoss) return null;
+  return (engine.units ?? []).find((candidate) =>
+    candidate?.alive && candidate.team === 'enemy' && (candidate.isBoss || candidate.pvpBoss)) ?? null;
 }
 
 function resolveReleasedAttack(engine, action) {
@@ -69,6 +70,27 @@ function resolveReleasedAttack(engine, action) {
   }
 
   audio.playAttack(unit.cardId, unit);
+
+  // BOSS 模式里“敌方基地/柱子”只是旧目标协议的占位符。真正的伤害、子弹终点和
+  // 命中特效都必须落在可见 BOSS 实体上，不能出现 BOSS 扣血但柱子爆特效的假命中。
+  const bossTarget = action.targetBase === 'enemy' ? activeCoopBoss(engine) : null;
+  if (bossTarget) {
+    if (action.ranged) {
+      unit._skipNextAttackAnimation = true;
+      fireProjectileAtReleasedFrame(engine, unit, bossTarget, action.damage, {
+        trajectory: action.trajectory,
+        targetUid: bossTarget.uid,
+        hitLane: bossTarget.lane,
+        hitCol: bossTarget.col,
+        resolveCol: bossTarget.col,
+      });
+      return;
+    }
+    const applied = engine.applyCardHit(unit, bossTarget, action.damage, { ranged: false });
+    const dealt = Number(applied) || action.damage;
+    engine.spawnImpactFx(bossTarget.lane, bossTarget.col, dealt, unit.res);
+    return;
+  }
 
   if (action.targetBase) {
     if (action.ranged) {
@@ -145,12 +167,6 @@ export function installBattleAttackTimingFix() {
     return originalTriggerAttack(unit, engine, duration);
   };
 
-  /*
-   * 飞鞋怪(23)首次接触的完整顺序必须是：
-   * 特殊音效/secondAttackStatus → 特殊动作播完 → 普通攻击动画 → 普通攻击音效/结算。
-   * 首次接触成功时同时消费旧的重复特殊旗标；普通 tryAttack 在特殊窗口结束前被挡住，
-   * 从根上避免“特殊效果已经结算，但特殊动画被同 tick 普通攻击盖掉”。
-   */
   const originalTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
   BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunExactlyOnce(unit) {
     const result = originalTryFirstContactStun.call(this, unit);
