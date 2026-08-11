@@ -53,7 +53,7 @@ test('half-window to fullscreen keeps both sides and battlefield inside viewport
   expect(result.right.left).toBeLessThan(result.viewport.width);
 });
 
-test('authority projectiles interpolate without ever rendering backward on a stale snapshot', async ({ page }) => {
+test('authority projectile final draw never moves backward after projectile and source corrections', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -62,6 +62,14 @@ test('authority projectiles interpolate without ever rendering backward on a sta
   const result = await page.evaluate(async () => {
     const socket = window.__pvpFixtureSocket;
     const view = window.__pvpFixtureBattle;
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    await socket.emitAck('pvp:authority:deploy', { cardId: 1, lane: 2, col: 1 });
+    await sleep(70);
+    const deployed = socket.getSnapshot();
+    const sourceData = [...(deployed.units ?? [])].reverse().find((unit) => !unit.neutral && Number(unit.cardId) === 1);
+    const sourceUid = Number(sourceData?.uid);
+
     const makeProjectile = (x) => ({
       id: 771,
       owner: 'player',
@@ -74,63 +82,116 @@ test('authority projectiles interpolate without ever rendering backward on a sta
       resolveCol: 8,
       damage: 10,
       trajectory: 'straight',
-      sourceUid: 100,
-      sourceRes: 7,
+      sourceUid,
+      sourceRes: 1,
       attackerCol: 1,
       attackerLane: 2,
       launched: true,
-      progress: x / 8,
-      flightT: x / 5,
+      progress: Math.max(0, Math.min(1, (x - 1) / 7)),
+      flightT: Math.max(0, (x - 1) / 6),
     });
 
-    const first = socket.getSnapshot();
+    const sourceAt = (snapshot, col) => {
+      const unit = (snapshot.units ?? []).find((item) => Number(item.uid) === sourceUid);
+      if (unit) {
+        unit.col = col;
+        unit.lane = 2;
+        unit.state = 'attacking';
+        unit.animState = 'attacking';
+        unit.attackToken = 1;
+        unit.animUntil = Number(snapshot.t || 0) + 2;
+      }
+      return snapshot;
+    };
+
+    const first = sourceAt(socket.getSnapshot(), 1);
     first.projectiles = [makeProjectile(2)];
     socket.emitFixture('pvp:authority:snapshot', first);
-    await new Promise((resolve) => setTimeout(resolve, 45));
-    const afterFirst = view.engine.projectiles[0]?.x;
+    await sleep(55);
 
-    const second = socket.getSnapshot();
+    const second = sourceAt(socket.getSnapshot(), 1);
     second.projectiles = [makeProjectile(4)];
     socket.emitFixture('pvp:authority:snapshot', second);
-    const immediate = view.engine.projectiles[0]?.x;
-    await new Promise((resolve) => setTimeout(resolve, 35));
-    const between = view.engine.projectiles[0]?.x;
-    const beforeStaleAudit = window.__verifyBattlefieldRuntimeStability20260810?.()
-      ?.projectiles?.find((item) => item.id === 771)?.stableX ?? null;
+    await sleep(55);
+    const before = window.__verifyProjectileLaunchOwnershipFinal?.();
+    const beforeAudit = before?.projectiles?.find((item) => item.id === 771) ?? null;
 
-    const stale = socket.getSnapshot();
-    stale.projectiles = [makeProjectile(3)];
-    socket.emitFixture('pvp:authority:snapshot', stale);
-    await new Promise((resolve) => setTimeout(resolve, 45));
-    const stability = window.__verifyBattlefieldRuntimeStability20260810?.();
-    const projectileAudit = stability?.projectiles?.find((item) => item.id === 771) ?? null;
+    // 同时制造两种旧实现会“回弹”的输入：
+    // 1) 新 seq 快照把 projectile raw x 从 4 拉回 3；
+    // 2) 发射者被服务器大幅纠正到发射点后方。
+    // 最终屏幕 drawX 仍必须单调向前。
+    const correction = sourceAt(socket.getSnapshot(), -2);
+    correction.projectiles = [makeProjectile(3)];
+    socket.emitFixture('pvp:authority:snapshot', correction);
+    await sleep(70);
+
+    const motion = window.__verifyProjectileLaunchOwnershipFinal?.();
+    const afterAudit = motion?.projectiles?.find((item) => item.id === 771) ?? null;
     const verify = window.__verifyPvpAuthoritySyncFinal?.();
     const lifetime = window.__verifyPvpAuthorityVisualLifetimeFinal?.();
     return {
-      afterFirst,
-      immediate,
-      between,
-      beforeStaleAudit,
-      afterStaleVisualX: projectileAudit?.stableX ?? null,
-      rawAfterStaleX: projectileAudit?.rawX ?? null,
-      stability,
+      sourceUid,
+      beforeAudit,
+      afterAudit,
+      motion,
       verify,
       lifetime,
+      rawEngineX: view.engine.projectiles[0]?.x ?? null,
     };
   });
 
-  expect(result.afterFirst).toBeGreaterThanOrEqual(1.9);
-  expect(result.immediate).toBeLessThan(4);
-  expect(result.between).toBeGreaterThan(result.immediate);
-  expect(result.between).toBeLessThanOrEqual(8);
-  expect(result.stability?.projectileMonotonicVisualX).toBeTruthy();
+  expect(Number.isFinite(result.sourceUid)).toBeTruthy();
+  expect(result.motion?.enabled).toBeTruthy();
+  expect(result.motion?.straightLaunchPathLocked).toBeTruthy();
+  expect(result.motion?.normalTargetRetargetDisabled).toBeTruthy();
+  expect(result.motion?.liveAttackerPositionIgnoredAfterLaunch).toBeTruthy();
+  expect(result.motion?.finalDrawXDirectionMonotonic).toBeTruthy();
+  expect(result.beforeAudit?.drawX).not.toBeNull();
+  expect(result.afterAudit?.drawX).not.toBeNull();
+  expect(result.afterAudit.drawX).toBeGreaterThanOrEqual(result.beforeAudit.drawX - 0.001);
+  expect(result.afterAudit.endCol).toBe(8);
+  expect(result.afterAudit.liveSourcePositionIgnored).toBeTruthy();
   expect(result.lifetime?.projectileVisualDirectionMonotonic).toBeTruthy();
-  expect(result.beforeStaleAudit).not.toBeNull();
-  expect(result.afterStaleVisualX).not.toBeNull();
-  expect(result.afterStaleVisualX).toBeGreaterThanOrEqual(result.beforeStaleAudit - 0.001);
   expect(result.verify.projectileExtrapolateSec).toBeCloseTo(0.12, 2);
   expect(result.verify.preservesVisualQueues).toBeTruthy();
   expect(result.verify.uiSyncInterval).toBeGreaterThanOrEqual(0.09);
+});
+
+test('mushroom and every animation state use full source frames instead of character-bound clipping', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const result = await page.evaluate(async () => {
+    const socket = window.__pvpFixtureSocket;
+    await socket.emitAck('pvp:authority:deploy', { cardId: 58, lane: 4, col: 11 });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    const snapshot = socket.getSnapshot();
+    const mushroom = [...(snapshot.units ?? [])].reverse().find(
+      (unit) => !unit.neutral && Number(unit.cardId) === 58,
+    );
+    if (mushroom) {
+      mushroom.state = 'attacking';
+      mushroom.animState = 'attacking';
+      mushroom.attackToken = 1;
+      mushroom.animUntil = Number(snapshot.t || 0) + 2;
+    }
+    socket.emitFixture('pvp:authority:snapshot', snapshot);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    return window.__verifyUnitAnimationViewportFinal?.() ?? null;
+  });
+
+  expect(result?.enabled).toBeTruthy();
+  expect(result?.fullSourceFrameForAllStates).toBeTruthy();
+  expect(result?.supportsIdleOverflow).toBeTruthy();
+  expect(result?.supportsMovingOverflow).toBeTruthy();
+  expect(result?.supportsDeathOverflow).toBeTruthy();
+  expect(result?.lastAttack?.usesFullSourceFrame).toBeTruthy();
+  expect(result?.lastAttack?.sourceW).toBe(result?.lastAttack?.frameW);
+  expect(result?.lastAttack?.sourceH).toBe(result?.lastAttack?.frameH);
+  expect(result?.lastAttack?.clampsToLogicalGrid).toBeFalsy();
 });
 
 test('authority mode ages deploy, impact and skill visuals without running local battle simulation', async ({ page }) => {
