@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Projectile } from '../src/battle/Projectile.js';
+import { isOverflowAnimationState } from '../src/battle/AnimationViewportPolicy.js';
 import { BattleSkillSystem } from '../src/systems/BattleSkillSystem.js';
 import { installBattleSkillVisualLifetimeFinal } from '../src/ui/BattleSkillVisualLifetimeFinal.js';
-import { isOverflowActionState } from '../src/ui/UnitAnimationViewportFinal.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -30,7 +30,7 @@ const root = path.resolve(__dirname, '..');
   ];
   for (const state of statesThatMayOverflow) {
     assert.equal(
-      isOverflowActionState(state),
+      isOverflowAnimationState(state),
       true,
       `animation state ${state} can still be cropped by character bounds`,
     );
