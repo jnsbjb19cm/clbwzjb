@@ -5,6 +5,7 @@ const { BattleEngine } = await import('../../src/battle/BattleEngine.js');
 const { installBattleAttackTimingFix } = await import('../../src/ui/BattleAttackTimingFix.js');
 const { installBattleRound3Rules } = await import('../../src/battle/BattleRound3Rules.js');
 const { installProjectileImpactAlignmentFinal } = await import('../../src/battle/ProjectileImpactAlignmentFinal.js');
+const { CoopBossBattle } = await import('./CoopBossBattle.js');
 const { installBattlePlacementRound3 } = await import('./BattlePlacementRound3.js');
 const { installPvpProjectileReleaseCalibrationFinal } = await import('./PvpProjectileReleaseCalibrationFinal.js');
 
@@ -14,11 +15,25 @@ const COMMANDER_PATCH_FLAG = Symbol.for('clbwzzz.bossCommanderOnlyFinal');
 function installBossCommanderOnlyRule() {
   if (globalThis[COMMANDER_PATCH_FLAG]) return;
   globalThis[COMMANDER_PATCH_FLAG] = true;
+
+  const previousSpawnBoss = CoopBossBattle.prototype.spawnBoss;
+  CoopBossBattle.prototype.spawnBoss = function spawnBossWithCommanderContract(...args) {
+    const result = previousSpawnBoss.apply(this, args);
+    const unit = this.bossUnit;
+    if (unit && this.bossInfo?.commanderOnly === true) {
+      unit.bossCommanderOnly = true;
+      unit.atk = 0;
+      unit.atkSpeed = 0;
+      unit.atkTimer = 999;
+      unit.attackingBase = false;
+      unit._attackAnimUntil = 0;
+    }
+    return result;
+  };
+
   const previousTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackWithBossCommanderRule(unit, ...args) {
-    // 痴情的多特(剧毒巫师75)是固定指挥型 BOSS：不移动、不进行卡牌普通攻击，
-    // 战斗行为只来自 CoopBossBattle 的召怪计时器与 BOSS 技能计时器。
-    if (unit?.isBoss === true && Number(unit?.cardId) === 75) {
+    if (unit?.bossCommanderOnly === true) {
       unit.attackingBase = false;
       unit._attackAnimUntil = 0;
       return false;
