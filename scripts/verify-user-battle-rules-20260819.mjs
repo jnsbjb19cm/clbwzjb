@@ -103,7 +103,7 @@ await check('Flying Shoe first natural contact stuns exactly one Giant and both 
   );
 });
 
-await check('Multiplayer placement follows latest movable/immobile rules', () => {
+await check('Multiplayer placement keeps movable rules and restores own 5x5 for immobile cards', () => {
   const battle = new PvpBattle({
     roomId: 803,
     teamBlue: [{ userId: 1, nickname: '蓝方', team: 'blue' }],
@@ -116,7 +116,7 @@ await check('Multiplayer placement follows latest movable/immobile rules', () =>
   const firstMovable = battle.deploy(1, { cardId: 3, lane: 0, col: 1 });
   const secondMovable = battle.deploy(1, { cardId: 5, lane: 0, col: 1 });
   assert.equal(firstMovable.unit.cardId, 3);
-  assert.equal(secondMovable.unit.cardId, 5, '可移动卡除己方前三列外不应增加同格占位限制');
+  assert.equal(secondMovable.unit.cardId, 5, '可移动卡继续沿用原规则，不新增同格占位限制');
   assert.throws(
     () => battle.deploy(1, { cardId: 3, lane: 1, col: 3 }),
     /靠基地3列|前三列/,
@@ -128,19 +128,32 @@ await check('Multiplayer placement follows latest movable/immobile rules', () =>
     '红方可移动卡仍必须限制在 9..11',
   );
 
-  const fixedAnywhere = battle.deploy(1, { cardId: 1, lane: 2, col: 6 });
-  assert.equal(fixedAnywhere.unit.cardId, 1, '不可移动卡不得继续受旧己方五列限制');
-  const movableUnderFixed = battle.deploy(1, { cardId: 3, lane: 2, col: 2 });
-  const fixedOnMovable = battle.deploy(1, { cardId: 2, lane: 2, col: 2 });
+  const blueFixed = battle.deploy(1, { cardId: 1, lane: 2, col: 4 });
+  const redFixed = battle.deploy(2, { cardId: 1, lane: 2, col: 7 });
+  assert.equal(blueFixed.unit.cardId, 1, '蓝方不可移动卡应允许己方5x5最外列 col=4');
+  assert.equal(redFixed.unit.cardId, 1, '红方不可移动卡应允许己方5x5最外列 col=7');
+  assert.throws(
+    () => battle.deploy(1, { cardId: 1, lane: 3, col: 5 }),
+    /己方5列|己方半场|5列/,
+    '蓝方不可移动卡不得越出己方 0..4 的5x5区域',
+  );
+  assert.throws(
+    () => battle.deploy(2, { cardId: 1, lane: 3, col: 6 }),
+    /己方5列|己方半场|5列/,
+    '红方不可移动卡不得越出己方 7..11 的5x5区域',
+  );
+
+  const movableUnderFixed = battle.deploy(1, { cardId: 3, lane: 4, col: 2 });
+  const fixedOnMovable = battle.deploy(1, { cardId: 2, lane: 4, col: 2 });
   assert.ok(movableUnderFixed.unit && fixedOnMovable.unit, '可移动单位不得占用不可移动卡的放置资格');
 
-  const enemyFixed = makeUnit(1, 4, 5, 'enemy');
+  const enemyFixed = makeUnit(1, 1, 3, 'enemy');
   enemyFixed.uid = 883100;
   battle.engine.units.push(enemyFixed);
   assert.throws(
-    () => battle.deploy(1, { cardId: 2, lane: 4, col: 5 }),
+    () => battle.deploy(1, { cardId: 2, lane: 1, col: 3 }),
     /不可移动|已有/,
-    '目标格已有任何不可移动卡牌时，普通不可移动卡不得叠放',
+    '己方5x5内目标格已有任何不可移动卡牌时，普通不可移动卡不得叠放',
   );
 });
 
@@ -159,7 +172,7 @@ await check('Alien Sentinel deploys onto enemy cell and resolves 1000 damage aft
   battle.engine.units.push(victim);
 
   const deployed = battle.deploy(1, { cardId: 38, lane: 3, col: 7 });
-  assert.equal(deployed.unit.cardId, 38, '外星哨兵必须允许部署到有敌方单位的格子');
+  assert.equal(deployed.unit.cardId, 38, '外星哨兵保留特殊例外：必须允许部署到有敌方单位的格子');
   const hp0 = victim.hp;
   for (let i = 0; i < 99; i += 1) battle.tick(0.05);
   assert.equal(victim.hp, hp0, 'T<5s 不得提前结算吸取伤害');
@@ -167,7 +180,7 @@ await check('Alien Sentinel deploys onto enemy cell and resolves 1000 damage aft
   assert.equal(hp0 - victim.hp, 1000, 'T>=5s 必须由服务器权威对同格敌方不可移动目标结算1000伤害');
 });
 
-await check('BOSS minion batches scale 3/5 by difficulty and periodically supplement immobile cards', () => {
+await check('BOSS minion batches scale 3/5, spread across free cells, and periodically supplement immobile cards', () => {
   const create = (difficulty, roomId) => new CoopBossBattle({
     roomId,
     members: [{ userId: roomId, nickname: '合作玩家' }],
@@ -199,6 +212,18 @@ await check('BOSS minion batches scale 3/5 by difficulty and periodically supple
   assert.ok(
     hard.getBossMinionInterval() < easy.getBossMinionInterval(),
     '更高难度的BOSS出怪间隔必须更短',
+  );
+
+  const spread = create('简单', 807);
+  const spreadFirst = spread.spawnBossMinionBatch();
+  const spreadSecond = spread.spawnBossMinionBatch();
+  assert.equal(spreadFirst.length, 3, '铺位回归前置：第一批应为3张');
+  assert.equal(spreadSecond.length, 3, '铺位回归前置：第二批仍应为3张');
+  const activeCells = spread.activeBossMinions().map((unit) => `${Math.floor(unit.lane)}:${Math.floor(unit.col)}`);
+  assert.equal(
+    new Set(activeCells).size,
+    activeCells.length,
+    `BOSS召唤物不得堆叠到同一格，当前格子=${activeCells.join(',')}`,
   );
 
   const oldPool = new Set(easy.bossInfo.minionCardIds.map(Number));
