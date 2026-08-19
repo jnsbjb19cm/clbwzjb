@@ -116,8 +116,6 @@ function applyLaunchPayload(view, projectile, payload) {
 
   if (timelineEnabled) {
     projectile.__serverTimelineView = view;
-    // Packet age is consumed by absolute server time. A late launch event therefore appears
-    // at its current authoritative phase instead of replaying the first part of the flight.
     applyProjectileServerTimeline(view, projectile, localNow);
   } else {
     projectile.progress = finite(data.progress);
@@ -161,6 +159,38 @@ function createImmediateProjectile(view, payload) {
   return projectile;
 }
 
+function adoptSnapshotTimelines(view, snapshot) {
+  if (!view?.engine || !snapshot) return;
+  const localNow = performance.now();
+  const locals = new Map((view.engine.projectiles ?? []).map((projectile) => [Number(projectile.id), projectile]));
+  for (const data of snapshot.projectiles ?? []) {
+    if (!Number.isFinite(Number(data?.launchServerTimeMs)) || !Number.isFinite(Number(data?.endServerTimeMs))) continue;
+    const projectile = locals.get(Number(data.id));
+    if (!projectile) continue;
+
+    // AuthoritySync may have copied the snapshot X into its bookkeeping. The timeline contract
+    // immediately replaces that value before the next render, so snapshot cadence cannot rewind it.
+    const enabled = configureProjectileServerTimeline(
+      projectile,
+      {
+        launchServerTimeMs: data.launchServerTimeMs,
+        endServerTimeMs: data.endServerTimeMs,
+        durationMs: data.durationMs,
+        serverTimeMs: snapshot.serverTimeMs,
+      },
+      view.__pvpServerClock,
+      localNow,
+    );
+    if (!enabled) continue;
+    projectile.__serverTimelineView = view;
+    projectile.flightStartCol = localCol(view, data.startCol);
+    projectile.flightStartLane = finite(data.lane);
+    projectile.flightEndCol = localCol(view, data.hitCol);
+    projectile.flightEndLane = finite(data.hitLane, data.lane);
+    applyProjectileServerTimeline(view, projectile, localNow);
+  }
+}
+
 function removeImmediateProjectile(view, payload) {
   const id = Number(payload?.id);
   if (!Number.isFinite(id) || !view?.engine) return false;
@@ -182,14 +212,20 @@ function installForView(view) {
     'pvp:authority:projectile-despawn',
     (payload) => removeImmediateProjectile(view, payload),
   );
+  view.__pvpProjectileSnapshotTimelineUnsub = view.pvpSocket.on(
+    'pvp:authority:snapshot',
+    (snapshot) => queueMicrotask(() => adoptSnapshotTimelines(view, snapshot)),
+  );
   startPvpServerClock(view);
 }
 
 function cleanupForView(view) {
   view.__pvpProjectileSpawnEventUnsub?.();
   view.__pvpProjectileDespawnEventUnsub?.();
+  view.__pvpProjectileSnapshotTimelineUnsub?.();
   view.__pvpProjectileSpawnEventUnsub = null;
   view.__pvpProjectileDespawnEventUnsub = null;
+  view.__pvpProjectileSnapshotTimelineUnsub = null;
   view.__pvpProjectileDespawnedIds?.clear?.();
   for (const projectile of view.engine?.projectiles ?? []) {
     if (projectile.__serverTimelineView === view) projectile.__serverTimelineView = null;
