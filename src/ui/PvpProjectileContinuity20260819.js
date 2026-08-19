@@ -28,6 +28,24 @@ function seedAuthorityVelocity(projectile) {
   return { vx, vy };
 }
 
+function keepCrossFrameVisualX(projectile, currentX, predictedX, direction) {
+  // AuthoritySync 会在 renderer 之前做一次平滑校正。若第一份20Hz快照落后于
+  // 已经通过 projectile-spawn + RAF 预测画出去的位置，currentX 在进入本函数前
+  // 就可能已经被拉回。必须额外记住“上一绘制帧真正允许到达的最远X”，不能只
+  // 比较本帧 currentX/predictedX，否则会出现用户看到的短促回弹。
+  const previousVisualX = Number.isFinite(Number(projectile.__continuityVisualX))
+    ? Number(projectile.__continuityVisualX)
+    : currentX;
+
+  let nextX;
+  if (direction > 0) nextX = Math.max(previousVisualX, currentX, predictedX);
+  else if (direction < 0) nextX = Math.min(previousVisualX, currentX, predictedX);
+  else nextX = predictedX;
+
+  projectile.__continuityVisualX = nextX;
+  return nextX;
+}
+
 function predictProjectile(projectile, now) {
   if (!isLaunchOwnedProjectile(projectile)) return;
 
@@ -37,7 +55,7 @@ function predictProjectile(projectile, now) {
   const baseX = finite(projectile.__authorityTargetX, projectile.x);
   const baseY = finite(projectile.__authorityTargetY, projectile.y);
   let predictedX = baseX + vx * age;
-  let predictedY = baseY + vy * age;
+  const predictedY = baseY + vy * age;
 
   const startX = finite(projectile.flightStartCol, finite(projectile.startCol, projectile.x));
   const endX = finite(projectile.flightEndCol, finite(projectile.hitCol, predictedX));
@@ -45,12 +63,11 @@ function predictProjectile(projectile, now) {
   if (direction > 0) predictedX = Math.min(predictedX, endX);
   else if (direction < 0) predictedX = Math.max(predictedX, endX);
 
-  // 服务端快照仍是权威位置，客户端只把“这包到下一包之间”的可见位置向前外推。
-  // 已经画出去的普通子弹不允许被后续低频快照拉回旧位置。
+  // 服务端快照仍是权威状态；客户端只保护已经展示给玩家的视觉轨迹不倒退。
+  // 这里保存跨绘制帧的单调X，所以即使 AuthoritySync 在本帧开始时先把 x 往旧
+  // snapshot 拉回，renderer 也会恢复到上一帧已经显示过的最远位置，而不是回弹。
   const currentX = finite(projectile.x, predictedX);
-  if (direction > 0) projectile.x = Math.max(currentX, predictedX);
-  else if (direction < 0) projectile.x = Math.min(currentX, predictedX);
-  else projectile.x = predictedX;
+  projectile.x = keepCrossFrameVisualX(projectile, currentX, predictedX, direction);
   projectile.y = predictedY;
 
   const distance = endX - startX;
@@ -90,6 +107,7 @@ export function installPvpProjectileContinuity20260819() {
     extrapolateSec: EXTRAPOLATE_SEC,
     firstSnapshotUsesLaunchVelocity: true,
     snapshotsCannotPullNormalProjectileBackward: true,
+    crossFrameVisualXIsMonotonic: true,
     serverDamageRemainsAuthoritative: true,
   });
 }
