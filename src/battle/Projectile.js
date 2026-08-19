@@ -199,9 +199,9 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   if (proj.visualOnly) return;
   if (proj.targetBase) {
     const dmg = engine.damageBase(proj.targetBase, proj.damage);
-    const side = proj.targetBase === 'enemy' ? 'player' : 'enemy';
-    engine.spawnImpactFx?.(proj.hitLane, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
-    if (dmg > 0) engine.spawnFloat(proj.hitLane, engine.getOpponentBaseEdgeCol(side), -dmg);
+    const floatCol = proj.resolveCol ?? proj.hitCol;
+    engine.spawnImpactFx?.(proj.hitLane, floatCol, proj.damage, proj.sourceRes);
+    if (dmg > 0) engine.spawnFloat(proj.hitLane, floatCol, -dmg);
     return;
   }
 
@@ -244,12 +244,14 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
   const dc = Math.round(proj.resolveCol ?? proj.hitCol);
   const dl = Math.round(proj.hitLane);
   if (proj.owner === 'player' && dc >= 11) {
-    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
+    const floatCol = proj.resolveCol ?? proj.hitCol;
+    engine.spawnImpactFx?.(dl, floatCol, proj.damage, proj.sourceRes);
     const d = engine.damageBase('enemy', proj.damage);
-    if (d > 0) engine.spawnFloat(dl, engine.getOpponentBaseEdgeCol('player'), -d);
+    if (d > 0) engine.spawnFloat(dl, floatCol, -d);
   } else if (proj.owner === 'enemy' && dc <= 0) {
-    engine.spawnImpactFx?.(dl, proj.resolveCol ?? proj.hitCol, proj.damage, proj.sourceRes);
+    const floatCol = proj.resolveCol ?? proj.hitCol;
+    engine.spawnImpactFx?.(dl, floatCol, proj.damage, proj.sourceRes);
     const d = engine.damageBase('player', proj.damage);
-    if (d > 0) engine.spawnFloat(dl, engine.getOpponentBaseEdgeCol('enemy'), -d);
+    if (d > 0) engine.spawnFloat(dl, floatCol, -d);
   }
 }
