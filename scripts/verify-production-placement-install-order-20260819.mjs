@@ -22,9 +22,17 @@ for (const userId of [1, 2]) {
 }
 
 const first = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
-const second = battle.deploy(1, { cardId: 5, lane: 0, col: 0 });
 assert.equal(first.unit.cardId, 3);
-assert.equal(second.unit.cardId, 5, '生产安装顺序下，同格第二个可移动卡也必须允许');
+assert.throws(
+  () => battle.deploy(1, { cardId: 5, lane: 0, col: 0 }),
+  /已有己方可移动|已有.*可移动/,
+  '生产安装顺序下，可移动卡应沿用原规则：同格已有己方可移动单位时不能再放第二个',
+);
+
+const ownFixed = battle.deploy(1, { cardId: 1, lane: 1, col: 1 });
+assert.equal(ownFixed.unit.cardId, 1);
+const movableOnFixed = battle.deploy(1, { cardId: 3, lane: 1, col: 1 });
+assert.equal(movableOnFixed.unit.cardId, 3, '己方不可移动卡不阻止可移动卡按原规则放置');
 
 const blueEdgeFixed = battle.deploy(1, { cardId: 1, lane: 3, col: 4 });
 assert.equal(blueEdgeFixed.unit.cardId, 1, '生产安装顺序下，蓝方不可移动卡应允许己方5x5边缘 col=4');
