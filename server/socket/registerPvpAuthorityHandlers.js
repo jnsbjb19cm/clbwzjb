@@ -60,6 +60,13 @@ function projectileSnapshot(projectile, serverTimeMs = monotonicNowMs()) {
     hitLane: projectile.hitLane,
     hitCol: projectile.hitCol,
     resolveCol: projectile.resolveCol,
+    // 普通弹视觉必须使用 Projectile 构造时锁死的 flightStart/flightEnd；
+    // hitCol 之后可能因目标移动而变化，只能用于权威碰撞/结算信息，不能重写飞行路线。
+    flightStartCol: projectile.flightStartCol,
+    flightStartLane: projectile.flightStartLane,
+    flightEndCol: projectile.flightEndCol,
+    flightEndLane: projectile.flightEndLane,
+    arcHeight: projectile._arcHeight,
     damage: projectile.damage,
     trajectory: projectile.trajectory,
     color: projectile.color,
