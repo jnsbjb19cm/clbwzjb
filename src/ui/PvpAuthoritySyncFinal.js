@@ -147,8 +147,15 @@ function buildOrUpdateProjectile(view, existing, data, immediate, snapshotDt) {
   const oldTargetX = finite(projectile.__authorityTargetX, targetX);
   const oldTargetY = finite(projectile.__authorityTargetY, targetY);
   const dt = Math.max(0.001, finite(snapshotDt, 0.05));
-  projectile.__authorityVx = existing ? (targetX - oldTargetX) / dt : 0;
-  projectile.__authorityVy = existing ? (targetY - oldTargetY) / dt : 0;
+  const canBootstrapLaunchVelocity = !existing
+    && data.launched !== false
+    && (data.trajectory === 'straight' || data.trajectory === 'parabola');
+  projectile.__authorityVx = existing
+    ? (targetX - oldTargetX) / dt
+    : (canBootstrapLaunchVelocity ? finite(projectile._flightVx) : 0);
+  projectile.__authorityVy = existing
+    ? (targetY - oldTargetY) / dt
+    : (canBootstrapLaunchVelocity ? finite(projectile._flightVy) : 0);
   projectile.__authorityReceivedAt = performance.now();
 
   projectile.id = data.id;
