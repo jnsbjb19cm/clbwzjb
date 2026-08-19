@@ -88,6 +88,7 @@ import { installProjectileViewportFinal } from './ui/ProjectileViewportFinal.js'
 import { installPvpWildernessRoomFinal } from './ui/PvpWildernessRoomFinal.js';
 import { installPvpBattleBridgeFinal } from './ui/PvpBattleBridgeFinal.js';
 import { installPvpAuthoritySyncFinal } from './ui/PvpAuthoritySyncFinal.js';
+import { installPvpProjectileSpawnEvent20260819 } from './ui/PvpProjectileSpawnEvent20260819.js';
 import { installPvpAuthorityResourceFinal } from './ui/PvpAuthorityResourceFinal.js';
 import { installPvpCombatPolishFinal } from './ui/PvpCombatPolishFinal.js';
 import { installPvpAnimationContinuityFinal } from './ui/PvpAnimationContinuityFinal.js';
@@ -162,6 +163,7 @@ installProjectileViewportFinal();
 installPvpWildernessRoomFinal();
 installPvpBattleBridgeFinal();
 installPvpAuthoritySyncFinal();
+installPvpProjectileSpawnEvent20260819();
 installPvpAuthorityResourceFinal();
 installPvpCombatPolishFinal();
 installPvpAnimationContinuityFinal();
