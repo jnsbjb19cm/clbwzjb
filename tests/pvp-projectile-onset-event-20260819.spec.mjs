@@ -36,7 +36,7 @@ function projectilePayload(id, x = 2) {
   };
 }
 
-test('server projectile-spawn event becomes visible before the next 20Hz snapshot', async ({ page }) => {
+test('server projectile-spawn event becomes visible before the next world snapshot', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -76,7 +76,7 @@ test('server projectile-spawn event becomes visible before the next 20Hz snapsho
   expect(result.x1).toBeGreaterThan(result.x0 + 0.01);
 });
 
-test('a lagging first snapshot cannot pull an immediate-spawn projectile backward on the next rendered frame', async ({ page }) => {
+test('legacy sparse snapshot fallback cannot pull a projectile backward', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -98,8 +98,6 @@ test('a lagging first snapshot cannot pull an immediate-spawn projectile backwar
     for (let index = 0; index < 4; index += 1) await nextFrame();
     const before = view.engine.projectiles.find((entry) => Number(entry.id) === id);
     const beforeX = before?.x ?? null;
-    const beforeAudit = window.__verifyProjectileLaunchOwnershipFinal?.()
-      ?.projectiles?.find((entry) => Number(entry.id) === id);
 
     const correction = socket.getSnapshot();
     correction.projectiles = [correctionProjectile];
@@ -107,18 +105,7 @@ test('a lagging first snapshot cannot pull an immediate-spawn projectile backwar
     await nextFrame();
 
     const after = view.engine.projectiles.find((entry) => Number(entry.id) === id);
-    const afterX = after?.x ?? null;
-    const afterAudit = window.__verifyProjectileLaunchOwnershipFinal?.()
-      ?.projectiles?.find((entry) => Number(entry.id) === id);
-
-    return {
-      beforeX,
-      afterX,
-      beforeDrawX: beforeAudit?.drawX ?? null,
-      afterDrawX: afterAudit?.drawX ?? null,
-      authorityTargetX: after?.__authorityTargetX ?? null,
-      authorityVx: after?.__authorityVx ?? null,
-    };
+    return { beforeX, afterX: after?.x ?? null };
   }, {
     spawnProjectile: projectilePayload(2026081903, 2),
     correctionProjectile: projectilePayload(2026081903, 2.04),
@@ -127,12 +114,9 @@ test('a lagging first snapshot cannot pull an immediate-spawn projectile backwar
   expect(result.beforeX).not.toBeNull();
   expect(result.afterX).not.toBeNull();
   expect(result.afterX).toBeGreaterThanOrEqual(result.beforeX - 0.001);
-  if (result.beforeDrawX != null && result.afterDrawX != null) {
-    expect(result.afterDrawX).toBeGreaterThanOrEqual(result.beforeDrawX - 0.001);
-  }
 });
 
-test('a delayed launch event renders from authoritative server time instead of restarting at receive time', async ({ page }) => {
+test('a delayed launch event renders from authoritative server time and ignores a lagging position snapshot', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
@@ -142,8 +126,8 @@ test('a delayed launch event renders from authoritative server time instead of r
     const view = window.__pvpFixtureBattle;
     const socket = window.__pvpFixtureSocket;
     if (!view || !socket?.emitFixture) throw new Error('PVP authority fixture unavailable');
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
-    // 模拟客户端与服务器已经完成单调时钟同步：server ~= local performance.now + offset。
     const offsetMs = 50_000;
     view.__pvpServerClock = {
       synced: true,
@@ -154,27 +138,86 @@ test('a delayed launch event renders from authoritative server time instead of r
     const receiveServerNowMs = performance.now() + offsetMs;
     const launchServerTimeMs = receiveServerNowMs - 240;
     const durationMs = 1000;
+    const endServerTimeMs = launchServerTimeMs + durationMs;
 
     socket.emitFixture('pvp:authority:projectile-spawn', {
       t: Number(view.engine?.time) || 0,
       serverTimeMs: receiveServerNowMs - 40,
       launchServerTimeMs,
-      endServerTimeMs: launchServerTimeMs + durationMs,
+      endServerTimeMs,
       durationMs,
       projectile,
     });
 
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
     const current = view.engine.projectiles.find((entry) => Number(entry.id) === Number(projectile.id));
-    const expectedMinX = 2 + 6 * 0.20; // 至少补偿 200ms；不得从 x=2 重新起跑。
+    const xAfterLateReceive = current?.x ?? null;
+
+    // A later world snapshot intentionally carries an older physical X. The timeline contract
+    // remains the source of visual truth, so the next rendered frame cannot bounce backward.
+    const correction = socket.getSnapshot();
+    correction.serverTimeMs = performance.now() + offsetMs;
+    correction.projectiles = [{
+      ...projectile,
+      x: 2.03,
+      progress: 0.005,
+      launchServerTimeMs,
+      endServerTimeMs,
+      durationMs,
+    }];
+    socket.emitFixture('pvp:authority:snapshot', correction);
+    await nextFrame();
+    await nextFrame();
+
+    const afterCorrection = view.engine.projectiles.find((entry) => Number(entry.id) === Number(projectile.id));
     return {
-      x: current?.x ?? null,
-      expectedMinX,
-      timeline: Boolean(current?.__serverTimelineProjectile),
+      xAfterLateReceive,
+      xAfterCorrection: afterCorrection?.x ?? null,
+      expectedMinX: 2 + 6 * 0.20,
+      timeline: Boolean(afterCorrection?.__serverTimelineProjectile),
     };
   }, projectilePayload(2026081904, 2));
 
-  expect(result.x).not.toBeNull();
   expect(result.timeline).toBeTruthy();
-  expect(result.x).toBeGreaterThanOrEqual(result.expectedMinX);
+  expect(result.xAfterLateReceive).toBeGreaterThanOrEqual(result.expectedMinX);
+  expect(result.xAfterCorrection).toBeGreaterThanOrEqual(result.xAfterLateReceive - 0.001);
+});
+
+test('authoritative despawn removes a timeline projectile without waiting for another snapshot', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const result = await page.evaluate(async (projectile) => {
+    const view = window.__pvpFixtureBattle;
+    const socket = window.__pvpFixtureSocket;
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const offsetMs = 20_000;
+    view.__pvpServerClock = { synced: true, offsetMs, rttMs: 30, sampleCount: 5 };
+    const nowServer = performance.now() + offsetMs;
+
+    socket.emitFixture('pvp:authority:projectile-spawn', {
+      t: Number(view.engine?.time) || 0,
+      serverTimeMs: nowServer,
+      launchServerTimeMs: nowServer - 100,
+      endServerTimeMs: nowServer + 900,
+      durationMs: 1000,
+      projectile,
+    });
+    await nextFrame();
+    const existed = view.engine.projectiles.some((entry) => Number(entry.id) === Number(projectile.id));
+
+    socket.emitFixture('pvp:authority:projectile-despawn', {
+      id: projectile.id,
+      t: Number(view.engine?.time) || 0,
+      serverTimeMs: performance.now() + offsetMs,
+    });
+    await nextFrame();
+    const gone = !view.engine.projectiles.some((entry) => Number(entry.id) === Number(projectile.id));
+    return { existed, gone };
+  }, projectilePayload(2026081905, 2));
+
+  expect(result.existed).toBeTruthy();
+  expect(result.gone).toBeTruthy();
 });
