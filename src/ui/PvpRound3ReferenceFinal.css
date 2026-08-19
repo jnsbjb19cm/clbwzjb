@@ -161,13 +161,26 @@ body.pvp-battle-active .battlefield-grid-v2 .place-grid-cell::after {
   display: none !important;
 }
 
+/*
+ * 柱子素材并不是“11.2vw 的细条”：龙头、冰台和下部岩壁都会向战场内侧伸出。
+ * 之前 max 205px 把整张素材横向压窄，虽然最外缘贴住了视口，看起来却像没有覆盖满。
+ * 参考图在 1600px 宽时素材完整占约 290~300px，因此恢复为约 18.5vw 的完整边缘带。
+ */
 body.pvp-battle-active .pvp-authority-column {
-  width: clamp(132px, 11.2vw, 205px) !important;
-  min-width: clamp(132px, 11.2vw, 205px) !important;
-  max-width: clamp(132px, 11.2vw, 205px) !important;
+  width: clamp(220px, 18.5vw, 340px) !important;
+  min-width: clamp(220px, 18.5vw, 340px) !important;
+  max-width: clamp(220px, 18.5vw, 340px) !important;
   height: 100vh !important;
   background-size: 100% 100% !important;
   z-index: 34 !important;
+}
+
+body.pvp-battle-active .pvp-authority-column.left {
+  background-position: left top !important;
+}
+
+body.pvp-battle-active .pvp-authority-column.right {
+  background-position: right top !important;
 }
 
 body.pvp-battle-active [data-round3-scene='boss-gravo'] .pvp-authority-column.right,
@@ -184,8 +197,8 @@ body.pvp-battle-active [data-round3-scene='rock'] .pvp-authority-column.right {
   }
 
   body.pvp-battle-active .pvp-authority-column {
-    width: clamp(96px, 11.2vw, 132px) !important;
-    min-width: clamp(96px, 11.2vw, 132px) !important;
-    max-width: clamp(96px, 11.2vw, 132px) !important;
+    width: clamp(128px, 18.5vw, 190px) !important;
+    min-width: clamp(128px, 18.5vw, 190px) !important;
+    max-width: clamp(128px, 18.5vw, 190px) !important;
   }
 }
