@@ -1,0 +1,35 @@
+name: Battle Regression Fast
+
+on:
+  push:
+    branches:
+      - fix/pvp-wilderness-room-20260805
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: battle-regression-fast-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  latest-rules:
+    name: Latest battle rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Run latest battle regressions
+        shell: bash
+        run: |
+          set +e
+          node scripts/verify-boss-commander-targeting-20260819.mjs
+          commander=$?
+          node scripts/verify-user-battle-rules-20260819.mjs
+          latest=$?
+          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ]; then
+            exit 1
+          fi
