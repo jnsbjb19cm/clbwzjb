@@ -3,8 +3,9 @@ import { CoopBossBattle } from '../battle/CoopBossBattle.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
 import { unitAnimPlayer } from '../../src/battle/UnitAnimPlayer.js';
 
-// 战斗模拟提高到约60Hz，缩短攻击出手帧/projectile 创建的量化等待；
-// 网络快照仍保持20Hz，客户端只做视觉预测，伤害与胜负继续由服务端权威结算。
+// 战斗模拟约60Hz，网络全量快照仍20Hz。
+// projectile 创建后另外即时发送一次轻量 launch 事件，避免画面必须再等下一份50ms快照；
+// 伤害、碰撞、死亡、资源和胜负仍只由服务端权威模拟推进。
 const STEP_SECONDS = 0.0166666667;
 const BROADCAST_SECONDS = 0.05;
 const MAX_CATCHUP_SECONDS = 0.25;
@@ -40,6 +41,7 @@ function projectileSnapshot(projectile) {
     sourceUid: projectile.sourceUid,
     sourceRes: projectile.sourceRes,
     icon: projectile.icon,
+    attackPattern: projectile.attackPattern,
     progress: projectile.progress,
     flightT: projectile.flightT,
     x: projectile.x,
@@ -52,6 +54,36 @@ function projectileSnapshot(projectile) {
     launched: projectile.launched,
     done: projectile.done,
   };
+}
+
+/**
+ * 在一次权威模拟 tick 结束后，把“本 tick 刚创建”的 projectile 立即发给已连接玩家。
+ * 这是纯视觉首发提示：后续位置校正和最终命中仍来自服务端 authority snapshot / impact。
+ */
+export function emitNewProjectileLaunchEvents(io, room, entry) {
+  if (!io || !room || !entry?.battle?.engine) return 0;
+  entry.launchedProjectileIds ??= new Set();
+  const engine = entry.battle.engine;
+  let launched = 0;
+
+  for (const projectile of engine.projectiles ?? []) {
+    if (!projectile || projectile.done) continue;
+    const id = Number(projectile.id);
+    if (!Number.isFinite(id) || entry.launchedProjectileIds.has(id)) continue;
+    entry.launchedProjectileIds.add(id);
+    launched += 1;
+
+    const payload = {
+      t: Number(engine.time) || 0,
+      serverNow: Date.now(),
+      projectile: projectileSnapshot(projectile),
+    };
+    for (const member of room.members?.values?.() ?? []) {
+      if (!member?.socketId) continue;
+      io.to(member.socketId).emit('pvp:authority:projectile-spawn', payload);
+    }
+  }
+  return launched;
 }
 
 function impactSnapshot(entry, impact) {
@@ -227,6 +259,7 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
     broadcastAccumulator: 0,
     seq: 0,
     impactSeq: 0,
+    launchedProjectileIds: new Set(),
     cleanupTimer: null,
   };
 
@@ -245,6 +278,8 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
 
     while (entry.accumulator >= STEP_SECONDS) {
       entry.battle.tick(STEP_SECONDS);
+      // 新 projectile 不再等到下一份20Hz全量快照才第一次出现在客户端。
+      emitNewProjectileLaunchEvents(io, room, entry);
       entry.accumulator -= STEP_SECONDS;
     }
 
