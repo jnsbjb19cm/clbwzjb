@@ -37,6 +37,8 @@ jobs:
           placement_order=$?
           node scripts/verify-authority-projectile-release-latency-20260819.mjs
           projectile_latency=$?
-          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ] || [ "$placement_order" -ne 0 ] || [ "$projectile_latency" -ne 0 ]; then
+          node scripts/verify-projectile-spawn-event-protocol-20260819.mjs
+          projectile_spawn_event=$?
+          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ] || [ "$placement_order" -ne 0 ] || [ "$projectile_latency" -ne 0 ] || [ "$projectile_spawn_event" -ne 0 ]; then
             exit 1
           fi
