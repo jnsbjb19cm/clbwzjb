@@ -7,6 +7,7 @@ import { unitAnimPlayer } from './UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRound3Rules');
 const ALIEN_SENTINEL_CARD_ID = 38;
+const PLAYER_IMMOBILE_MAX_COL = 4;
 
 function finite(value, fallback = 0) {
   const number = Number(value);
@@ -52,8 +53,15 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
   }
 
   const movable = Number(card.moveSpeed) > 0;
+  const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
   if (movable && (column < PLAYER_PLACE_MIN || column > PLAYER_MOVABLE_MAX_COL)) {
     if (!silent) engine.lastDeployError = '可移动单位只能放在靠我方基地前三列';
+    return false;
+  }
+  // 客户端坐标已经按当前玩家视角镜像，因此双方自己的 5×5 区域都表现为本地 col=0..4。
+  // 外星哨兵保留“放到敌方单位格”的特殊例外。
+  if (!movable && !sentinel && (column < PLAYER_PLACE_MIN || column > PLAYER_IMMOBILE_MAX_COL)) {
+    if (!silent) engine.lastDeployError = '不可移动卡牌只能放在我方5×5区域';
     return false;
   }
 
@@ -61,20 +69,20 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
     (unit) => unit?.alive && !unit.pvpNeutral && unit.bossCommanderOnly !== true,
   );
 
-  if (!movable && Number(card.id) === ALIEN_SENTINEL_CARD_ID) {
+  if (!movable && sentinel) {
     if (!cellUnits.some((unit) => unit.team !== 'player')) {
       if (!silent) engine.lastDeployError = '外星哨兵只能放置在有敌方单位的格子上';
       return false;
     }
   } else if (!movable) {
-    // 普通不可移动卡不再受“己方五列”限制；唯一格子占位条件是目标格是否已经
-    // 存在不可移动卡。可移动单位、所属阵营都不会额外改变这个判断。
+    // 普通不可移动卡只允许己方5×5；区域内只要已有不可移动卡就不能再次叠放。
+    // 可移动单位不会占用不可移动卡的放置资格。
     if (cellUnits.some((unit) => Number.isFinite(Number(unit.cardId)) && !unit.isMovable?.())) {
       if (!silent) engine.lastDeployError = '该格已有不可移动卡牌';
       return false;
     }
   }
-  // 可移动卡没有同格占位限制；只保留靠己方三列这一条位置规则。
+  // 可移动卡继续沿用原规则：靠己方3列，且不新增同格占位限制。
 
   if (!engine.trainingMode) {
     const cost = engine.getDeployCost?.(card) ?? { sun: 0, food: 0 };
