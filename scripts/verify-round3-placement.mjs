@@ -31,22 +31,21 @@ addEnemyAt(battle.engine, 0, 0);
 const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
-assert.equal(fixed.unit.cardId, 1, '己方不可移动单位应允许与己方可移动单位同格');
+assert.equal(fixed.unit.cardId, 1, '不可移动单位应允许与可移动单位同格');
+const secondMovable = battle.deploy(1, { cardId: 5, lane: 0, col: 0 });
+assert.equal(secondMovable.unit.cardId, 5, '可移动卡唯一位置限制是靠己方三列，同格可继续放置');
 assert.throws(
-  () => battle.deploy(1, { cardId: 3, lane: 0, col: 0 }),
-  /已有单位|可移动/,
-  '同格第二个己方可移动单位应被阻止',
-);
-assert.throws(
-  () => battle.deploy(1, { cardId: 1, lane: 0, col: 0 }),
-  /不可移动|已有单位/,
-  '同格第二个己方不可移动单位应被阻止',
+  () => battle.deploy(1, { cardId: 2, lane: 0, col: 0 }),
+  /不可移动|已有/,
+  '目标格已有不可移动卡时，第二张普通不可移动卡必须被阻止',
 );
 assert.throws(
   () => battle.deploy(1, { cardId: 3, lane: 1, col: 3 }),
   /靠基地3列/,
   '蓝方可移动单位不能放到第4列',
 );
+const blueFixedAnywhere = battle.deploy(1, { cardId: 1, lane: 3, col: 6 });
+assert.equal(blueFixedAnywhere.unit.cardId, 1, '蓝方不可移动卡不得继续受己方五列限制');
 
 const redBattle = new PvpBattle({ roomId: 302, teamBlue: blue, teamRed: red, db });
 grantResources(redBattle, 2);
@@ -57,13 +56,12 @@ assert.throws(
 );
 const redMovable = redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
 assert.equal(redMovable.unit.team, 'enemy', '红方单位必须映射到 enemy 阵营');
-assert.throws(
-  () => redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 }),
-  /已有单位|可移动/,
-  '红方同格第二个可移动单位也必须被阻止',
-);
+const redSecondMovable = redBattle.deploy(2, { cardId: 5, lane: 1, col: 9 });
+assert.equal(redSecondMovable.unit.cardId, 5, '红方同格第二个可移动单位也应允许');
 const redFixed = redBattle.deploy(2, { cardId: 1, lane: 1, col: 9 });
-assert.equal(redFixed.unit.cardId, 1, '红方不可移动单位仍可与己方可移动单位同格');
+assert.equal(redFixed.unit.cardId, 1, '红方不可移动单位仍可与可移动单位同格');
+const redFixedAnywhere = redBattle.deploy(2, { cardId: 1, lane: 2, col: 1 });
+assert.equal(redFixedAnywhere.unit.cardId, 1, '红方不可移动卡同样不再受旧五列限制');
 
 const boss = new CoopBossBattle({
   roomId: 303,
@@ -76,18 +74,17 @@ grantResources(boss, 3);
 addEnemyAt(boss.engine, 4, 1);
 const bossMovable = boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
 assert.equal(bossMovable.unit.cardId, 3, 'BOSS 模式敌方单位不能阻止己方可移动单位放置');
-assert.throws(
-  () => boss.deploy(3, { cardId: 3, lane: 4, col: 1 }),
-  /已有单位|可移动/,
-  'BOSS 模式同格第二个可移动单位也必须被阻止',
-);
+const bossSecondMovable = boss.deploy(3, { cardId: 5, lane: 4, col: 1 });
+assert.equal(bossSecondMovable.unit.cardId, 5, 'BOSS 模式同格第二个可移动单位也应允许');
 const bossFixed = boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
-assert.equal(bossFixed.unit.cardId, 1, 'BOSS 模式不可移动单位仍可与己方可移动单位同格');
+assert.equal(bossFixed.unit.cardId, 1, 'BOSS 模式不可移动单位仍可与可移动单位同格');
 assert.throws(
   () => boss.deploy(3, { cardId: 3, lane: 4, col: 4 }),
   /靠基地3列/,
   '多人BOSS同样执行移动卡前三列规则',
 );
+const bossFixedAnywhere = boss.deploy(3, { cardId: 1, lane: 3, col: 8 });
+assert.equal(bossFixedAnywhere.unit.cardId, 1, '多人BOSS不可移动卡也不再受旧五列限制');
 
 // 权威战斗攻击间隔必须至少覆盖完整攻击动画，避免动画不断被重置。
 const attacker = battle.engine.units.find((unit) => unit.cardId === 3 && unit.team === 'player');
