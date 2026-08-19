@@ -3,6 +3,7 @@ import { PvpBattle } from './PvpBattle.js';
 
 const { BattleEngine } = await import('../../src/battle/BattleEngine.js');
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
+const { installBossSummonRules20260819 } = await import('./BossSummonRules20260819.js');
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlePlacementRound3');
 const ALIEN_SENTINEL_CARD_ID = 38;
@@ -45,20 +46,14 @@ function validateLatestCellRule(battle, lane, col, side, card, movable) {
     }
     return;
   }
-  if (units.some(isRealImmobileCard)) {
-    throw new Error('该格已有不可移动卡牌');
-  }
+  if (units.some(isRealImmobileCard)) throw new Error('该格已有不可移动卡牌');
 }
 
 function validatePvpColumns(team, movable, col) {
   if (col < 0 || col > 11) throw new Error('放置位置无效');
   if (!movable) return;
-  if (team === 'blue' && (col < 0 || col > 2)) {
-    throw new Error('可移动卡牌只能放在己方靠基地3列');
-  }
-  if (team === 'red' && (col < 9 || col > 11)) {
-    throw new Error('可移动卡牌只能放在己方靠基地3列');
-  }
+  if (team === 'blue' && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
+  if (team === 'red' && col < 9) throw new Error('可移动卡牌只能放在己方靠基地3列');
 }
 
 function normalizeInstance(payload = {}) {
@@ -151,13 +146,7 @@ function deployBossStaticAnywhere(battle, userId, payload, card, lane, col) {
   resource.sun -= cost.sun;
   resource.food -= cost.food;
 
-  const unit = new BattleUnit({
-    card,
-    lane,
-    col,
-    team: 'player',
-    instance: normalizeInstance(payload),
-  });
+  const unit = new BattleUnit({ card, lane, col, team: 'player', instance: normalizeInstance(payload) });
   unit.uid = ++battle.uidSeq;
   unit.pvpOwnerUserId = Number(userId);
   battle.engine.initUnitSpawnFade?.(unit);
@@ -170,8 +159,6 @@ export function installBattlePlacementRound3() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  // 原始 card38 是“接触后冻结+DOT”的旧吸走实现。多人部署规则改为服务器权威
-  // T+5s 单次1000伤害后，已经被部署计时接管的哨兵不能再进入旧逻辑。
   const previousTryAbduct = BattleEngine.prototype.tryAbduct;
   BattleEngine.prototype.tryAbduct = function tryAbductWithoutLegacyPvpSentinel(unit, ...args) {
     if (Number(unit?.cardId) === ALIEN_SENTINEL_CARD_ID && Number.isFinite(unit?._alienSentinelResolveAt)) {
@@ -196,14 +183,8 @@ export function installBattlePlacementRound3() {
     const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
 
     const result = withLegacyPvpColumnBypass(this, movable, () =>
-      withLegacyOwnFixedBypass(
-        this,
-        lane,
-        col,
-        side,
-        sentinel,
-        () => previousPvpDeploy.call(this, userId, payload),
-      ));
+      withLegacyOwnFixedBypass(this, lane, col, side, sentinel, () =>
+        previousPvpDeploy.call(this, userId, payload)));
     if (sentinel) armAlienSentinel(this, findDeployedUnit(this, result.unit), lane, col);
     return result;
   };
@@ -227,7 +208,7 @@ export function installBattlePlacementRound3() {
       return previousBossDeploy.call(this, userId, payload);
     }
     const movable = Number(card.moveSpeed) > 0;
-    if (movable && (col < 0 || col > 2)) throw new Error('可移动卡牌只能放在己方靠基地3列');
+    if (movable && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
     validateLatestCellRule(this, lane, col, 'player', card, movable);
     const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
 
@@ -235,14 +216,8 @@ export function installBattlePlacementRound3() {
     if (movable) {
       result = previousBossDeploy.call(this, userId, payload);
     } else if (col <= 4) {
-      result = withLegacyOwnFixedBypass(
-        this,
-        lane,
-        col,
-        'player',
-        sentinel,
-        () => previousBossDeploy.call(this, userId, payload),
-      );
+      result = withLegacyOwnFixedBypass(this, lane, col, 'player', sentinel, () =>
+        previousBossDeploy.call(this, userId, payload));
     } else {
       result = deployBossStaticAnywhere(this, userId, payload, card, lane, col);
     }
@@ -256,4 +231,6 @@ export function installBattlePlacementRound3() {
     resolveAlienSentinels(this);
     return result;
   };
+
+  installBossSummonRules20260819();
 }
