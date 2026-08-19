@@ -104,6 +104,14 @@ function installFlyShoeExactFirstContactRule() {
     this.pushLog?.(`【${unit.name}】首次碰到 ${target.name}，击晕 2.5 秒`);
     return true;
   };
+
+  // BattleAttackTimingFix 重写 tryAttack 后曾漏掉 core 的这条保护，导致飞鞋怪
+  // 未首碰就开始普通攻击并卡在目标前。服务端权威链必须先完成首碰特殊。
+  const previousTryAttack = BattleEngine.prototype.tryAttack;
+  BattleEngine.prototype.tryAttack = function tryAttackAfterFlyShoeFirstContact(unit, ...args) {
+    if (Number(unit?.cardId) === 23 && !unit._firstContactStun) return false;
+    return previousTryAttack.call(this, unit, ...args);
+  };
 }
 
 function installBossCommanderOnlyRule() {
