@@ -37,19 +37,17 @@ function fireProjectileAtReleasedFrame(engine, unit, target, damage, opts = {}) 
   }
 }
 
-function activeCoopBoss(engine) {
-  if (!engine?.coopBoss) return null;
-  return (engine.units ?? []).find((candidate) =>
-    candidate?.alive && candidate.team === 'enemy' && (candidate.isBoss || candidate.pvpBoss)) ?? null;
-}
-
 function resolveReleasedAttack(engine, action) {
   const unit = engine.units.find((candidate) => candidate.uid === action.sourceUid && candidate.alive);
   if (!unit) return;
 
   if (action.directStrike === 'all') {
     audio.playSfx('sound/effect/fire/b58.mp3', { tier: 'combat' });
-    const victims = engine.units.filter((u) => u.alive && u.team !== unit.team && !u.isLowTarget?.());
+    const victims = engine.units.filter((u) =>
+      u.alive
+      && u.team !== unit.team
+      && !u.isLowTarget?.()
+      && u.bossCommanderOnly !== true);
     for (const vic of victims) {
       engine.applyCardHit(unit, vic, action.damage, { ranged: true });
       engine.spawnImpactFx(vic.lane, vic.col, action.damage, unit.res);
@@ -71,27 +69,9 @@ function resolveReleasedAttack(engine, action) {
 
   audio.playAttack(unit.cardId, unit);
 
-  // BOSS 模式里“敌方基地/柱子”只是旧目标协议的占位符。真正的伤害、子弹终点和
-  // 命中特效都必须落在可见 BOSS 实体上，不能出现 BOSS 扣血但柱子爆特效的假命中。
-  const bossTarget = action.targetBase === 'enemy' ? activeCoopBoss(engine) : null;
-  if (bossTarget) {
-    if (action.ranged) {
-      unit._skipNextAttackAnimation = true;
-      fireProjectileAtReleasedFrame(engine, unit, bossTarget, action.damage, {
-        trajectory: action.trajectory,
-        targetUid: bossTarget.uid,
-        hitLane: bossTarget.lane,
-        hitCol: bossTarget.col,
-        resolveCol: bossTarget.col,
-      });
-      return;
-    }
-    const applied = engine.applyCardHit(unit, bossTarget, action.damage, { ranged: false });
-    const dealt = Number(applied) || action.damage;
-    engine.spawnImpactFx(bossTarget.lane, bossTarget.col, dealt, unit.res);
-    return;
-  }
-
+  // BOSS commander 只是展示/指挥模型。普通攻击如果在索敌阶段得到 enemy-base，
+  // 出手帧也必须保持 enemy-base 协议；CoopBossBattle.damageBase('enemy') 会在服务端
+  // 权威地把这份基地伤害映射到真实 BOSS HP，不能把子弹二次改写为 commander UID。
   if (action.targetBase) {
     if (action.ranged) {
       unit._skipNextAttackAnimation = true;
@@ -124,7 +104,10 @@ function resolveReleasedAttack(engine, action) {
   }
 
   const target = engine.units.find(
-    (candidate) => candidate.uid === action.targetUid && candidate.alive && candidate.team !== unit.team,
+    (candidate) => candidate.uid === action.targetUid
+      && candidate.alive
+      && candidate.team !== unit.team
+      && candidate.bossCommanderOnly !== true,
   );
 
   if (action.ranged) {
