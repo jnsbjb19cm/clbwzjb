@@ -33,6 +33,8 @@ jobs:
           commander=$?
           node scripts/verify-user-battle-rules-20260819.mjs
           latest=$?
-          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ]; then
+          node scripts/verify-production-placement-install-order-20260819.mjs
+          placement_order=$?
+          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ] || [ "$placement_order" -ne 0 ]; then
             exit 1
           fi
