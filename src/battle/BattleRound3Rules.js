@@ -1,12 +1,12 @@
 import { BattleEngine } from './BattleEngine.js';
 import {
   PLAYER_MOVABLE_MAX_COL,
-  PLAYER_PLACE_MAX,
   PLAYER_PLACE_MIN,
 } from './BattleConfig.js';
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleRound3Rules');
+const ALIEN_SENTINEL_CARD_ID = 38;
 
 function finite(value, fallback = 0) {
   const number = Number(value);
@@ -46,38 +46,35 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
 
   const row = Math.floor(Number(lane));
   const column = Math.floor(Number(col));
-  if (row < 0 || row > 4) {
-    if (!silent) engine.lastDeployError = '行数无效';
+  if (row < 0 || row > 4 || column < 0 || column > 11) {
+    if (!silent) engine.lastDeployError = '放置位置无效';
     return false;
   }
 
   const movable = Number(card.moveSpeed) > 0;
-  const columnAllowed = movable
-    ? column >= PLAYER_PLACE_MIN && column <= PLAYER_MOVABLE_MAX_COL
-    : column >= PLAYER_PLACE_MIN && column <= PLAYER_PLACE_MAX;
-  if (!columnAllowed) {
-    if (!silent) {
-      engine.lastDeployError = movable
-        ? '可移动单位只能放在靠我方基地前三列'
-        : '不可移动卡牌只能放在我方五列';
-    }
+  if (movable && (column < PLAYER_PLACE_MIN || column > PLAYER_MOVABLE_MAX_COL)) {
+    if (!silent) engine.lastDeployError = '可移动单位只能放在靠我方基地前三列';
     return false;
   }
 
-  // 放置资格只由己方规则决定：敌方单位永远不参与己方格子的可放置判断。
-  // 可移动卡只会被己方可移动卡阻止；不可移动卡只会被己方不可移动卡阻止。
-  // 两种类型允许同格，但同类型不允许叠放。
-  const ownUnits = (engine.getUnitsAt?.(row, column) ?? []).filter(
-    (unit) => unit?.alive && unit.team === 'player' && !unit.pvpNeutral,
+  const cellUnits = (engine.getUnitsAt?.(row, column) ?? []).filter(
+    (unit) => unit?.alive && !unit.pvpNeutral && unit.bossCommanderOnly !== true,
   );
-  if (movable && ownUnits.some((unit) => Boolean(unit.isMovable?.()))) {
-    if (!silent) engine.lastDeployError = '该格已有己方可移动单位';
-    return false;
+
+  if (!movable && Number(card.id) === ALIEN_SENTINEL_CARD_ID) {
+    if (!cellUnits.some((unit) => unit.team !== 'player')) {
+      if (!silent) engine.lastDeployError = '外星哨兵只能放置在有敌方单位的格子上';
+      return false;
+    }
+  } else if (!movable) {
+    // 普通不可移动卡不再受“己方五列”限制；唯一格子占位条件是目标格是否已经
+    // 存在不可移动卡。可移动单位、所属阵营都不会额外改变这个判断。
+    if (cellUnits.some((unit) => Number.isFinite(Number(unit.cardId)) && !unit.isMovable?.())) {
+      if (!silent) engine.lastDeployError = '该格已有不可移动卡牌';
+      return false;
+    }
   }
-  if (!movable && ownUnits.some((unit) => !unit.isMovable?.())) {
-    if (!silent) engine.lastDeployError = '该格已有己方不可移动卡牌';
-    return false;
-  }
+  // 可移动卡没有同格占位限制；只保留靠己方三列这一条位置规则。
 
   if (!engine.trainingMode) {
     const cost = engine.getDeployCost?.(card) ?? { sun: 0, food: 0 };
