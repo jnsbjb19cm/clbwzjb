@@ -8,6 +8,7 @@ const { installBattleRound3Rules } = await import('../../src/battle/BattleRound3
 const { installProjectileImpactAlignmentFinal } = await import('../../src/battle/ProjectileImpactAlignmentFinal.js');
 const { CoopBossBattle } = await import('./CoopBossBattle.js');
 const { installBattlePlacementRound3 } = await import('./BattlePlacementRound3.js');
+const { installBossSummonRules20260819 } = await import('./BossSummonRules20260819.js');
 const { installPvpProjectileReleaseCalibrationFinal } = await import('./PvpProjectileReleaseCalibrationFinal.js');
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpGameplayInstall');
@@ -125,4 +126,5 @@ export function installPvpGameplayFinal() {
   installPvpProjectileReleaseCalibrationFinal();
   installBattleRound3Rules();
   installBattlePlacementRound3();
+  installBossSummonRules20260819();
 }
