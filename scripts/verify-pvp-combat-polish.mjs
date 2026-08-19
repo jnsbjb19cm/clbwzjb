@@ -122,8 +122,11 @@ for (const userId of [1, 2, 3]) {
 battle.deploy(1, { cardId: staticCard.id, lane: 0, col: 0 });
 const stacked = battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 });
 assert.equal(stacked.unit.team, 'player', '可移动单位应能叠在己方不可移动单位格子上');
-const stackedMovable = battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 });
-assert.equal(stackedMovable.unit.team, 'player', '可移动单位也应能叠在己方可移动单位格子上');
+assert.throws(
+  () => battle.deploy(1, { cardId: movableCard.id, lane: 0, col: 0 }),
+  /已有己方可移动|已有.*可移动/,
+  '可移动单位沿用原规则：同格已有己方可移动单位时不能再放第二个',
+);
 
 const movableOnly = battle.deploy(1, { cardId: movableCard.id, lane: 1, col: 1 });
 assert.equal(movableOnly.unit.team, 'player');
