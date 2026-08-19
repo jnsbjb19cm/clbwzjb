@@ -1,5 +1,11 @@
 import { BattleView } from './BattleView.js';
 import { Projectile } from '../battle/Projectile.js';
+import {
+  applyProjectileServerTimeline,
+  configureProjectileServerTimeline,
+  startPvpServerClock,
+  stopPvpServerClock,
+} from './PvpServerTimeline20260819.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpProjectileSpawnEvent20260819');
 const COLS = 12;
@@ -32,6 +38,7 @@ function localBase(view, canonicalBase) {
 }
 
 function latestSnapshotAlreadyRemoved(view, payload, projectileId) {
+  if (view.__pvpProjectileDespawnedIds?.has?.(projectileId)) return true;
   const eventT = finite(payload?.t, Number.POSITIVE_INFINITY);
   const snapshotT = finite(view.__pvpAuthoritySnapshotTime, Number.NEGATIVE_INFINITY);
   if (snapshotT + 1e-6 < eventT) return false;
@@ -40,27 +47,14 @@ function latestSnapshotAlreadyRemoved(view, payload, projectileId) {
   );
 }
 
-function createImmediateProjectile(view, payload) {
-  const data = payload?.projectile;
-  const engine = view?.engine;
-  if (!data || !engine || data.done) return null;
-  const id = Number(data.id);
-  if (!Number.isFinite(id)) return null;
-
-  const existing = (engine.projectiles ?? []).find((entry) => Number(entry?.id) === id);
-  if (existing) return existing;
-  // Socket.IO 同连接有序，但仍防御旧 launch 在“已命中且更新快照”之后被重放。
-  if (latestSnapshotAlreadyRemoved(view, payload, id)) return null;
-
+function createProjectile(view, data) {
   const startCol = localCol(view, data.startCol);
   const hitCol = localCol(view, data.hitCol);
   const resolveCol = localCol(view, data.resolveCol ?? data.hitCol);
   const attackerCol = localCol(view, data.attackerCol ?? data.startCol);
-  const targetX = localCol(view, data.x ?? data.startCol);
-  const targetY = finite(data.y, data.lane);
   const owner = localTeam(view, data.owner);
 
-  const projectile = new Projectile({
+  return new Projectile({
     owner,
     lane: finite(data.lane),
     startCol,
@@ -81,53 +75,123 @@ function createImmediateProjectile(view, payload) {
     visualOnly: Boolean(data.visualOnly),
     pierce: Boolean(data.pierce),
   });
+}
 
-  projectile.id = id;
+function applyLaunchPayload(view, projectile, payload) {
+  const data = payload.projectile;
+  const startCol = localCol(view, data.startCol);
+  const hitCol = localCol(view, data.hitCol);
+  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol);
+  const attackerCol = localCol(view, data.attackerCol ?? data.startCol);
+  const targetX = localCol(view, data.x ?? data.startCol);
+  const targetY = finite(data.y, data.lane);
+  const owner = localTeam(view, data.owner);
+
+  projectile.id = Number(data.id);
   projectile.owner = owner;
   projectile.lane = finite(data.lane);
   projectile.startCol = startCol;
+  projectile.sourceCol = startCol;
   projectile.hitLane = finite(data.hitLane, data.lane);
   projectile.hitCol = hitCol;
   projectile.resolveCol = resolveCol;
   projectile.targetBase = localBase(view, data.targetBase);
   projectile.attackerCol = attackerCol;
   projectile.attackerLane = finite(data.attackerLane, data.lane);
-  projectile.progress = finite(data.progress);
-  projectile.flightT = finite(data.flightT);
-  projectile.arcOffset = finite(data.arcOffset);
   projectile.launched = data.launched !== false;
   projectile.done = false;
-  projectile.x = targetX;
-  projectile.y = targetY;
-  projectile.__authorityTargetX = targetX;
-  projectile.__authorityTargetY = targetY;
-  projectile.__authorityReceivedAt = performance.now();
 
-  const launchOwnedTrajectory = projectile.trajectory === 'straight' || projectile.trajectory === 'parabola';
-  projectile.__authorityVx = launchOwnedTrajectory && projectile.launched
-    ? finite(projectile._flightVx)
-    : 0;
-  projectile.__authorityVy = launchOwnedTrajectory && projectile.launched
-    ? finite(projectile._flightVy)
-    : 0;
+  // Immutable visual launch endpoints are canonicalized once for this viewer.
+  projectile.flightStartCol = startCol;
+  projectile.flightStartLane = finite(data.lane);
+  projectile.flightEndCol = hitCol;
+  projectile.flightEndLane = finite(data.hitLane, data.lane);
 
-  engine.projectiles ??= [];
-  engine.projectiles.push(projectile);
+  const localNow = performance.now();
+  const timelineEnabled = configureProjectileServerTimeline(
+    projectile,
+    payload,
+    view.__pvpServerClock,
+    localNow,
+  );
+
+  if (timelineEnabled) {
+    // Critical difference from the old receive-time model: a packet that arrives 240ms late
+    // starts ~240ms into the trajectory instead of visually restarting at the muzzle.
+    applyProjectileServerTimeline(view, projectile, localNow);
+  } else {
+    projectile.progress = finite(data.progress);
+    projectile.flightT = finite(data.flightT);
+    projectile.arcOffset = finite(data.arcOffset);
+    projectile.x = targetX;
+    projectile.y = targetY;
+    projectile.__authorityTargetX = targetX;
+    projectile.__authorityTargetY = targetY;
+    projectile.__authorityReceivedAt = localNow;
+
+    const launchOwnedTrajectory = projectile.trajectory === 'straight' || projectile.trajectory === 'parabola';
+    projectile.__authorityVx = launchOwnedTrajectory && projectile.launched
+      ? finite(projectile._flightVx)
+      : 0;
+    projectile.__authorityVy = launchOwnedTrajectory && projectile.launched
+      ? finite(projectile._flightVy)
+      : 0;
+  }
+
+  return projectile;
+}
+
+function createImmediateProjectile(view, payload) {
+  const data = payload?.projectile;
+  const engine = view?.engine;
+  if (!data || !engine || data.done) return null;
+  const id = Number(data.id);
+  if (!Number.isFinite(id)) return null;
+
+  let projectile = (engine.projectiles ?? []).find((entry) => Number(entry?.id) === id);
+  if (!projectile && latestSnapshotAlreadyRemoved(view, payload, id)) return null;
+  if (!projectile) {
+    projectile = createProjectile(view, data);
+    engine.projectiles ??= [];
+    engine.projectiles.push(projectile);
+  }
+
+  applyLaunchPayload(view, projectile, payload);
   view.renderer?.requestBullet?.(data.sourceRes);
   return projectile;
 }
 
+function removeImmediateProjectile(view, payload) {
+  const id = Number(payload?.id);
+  if (!Number.isFinite(id) || !view?.engine) return false;
+  view.__pvpProjectileDespawnedIds ??= new Set();
+  view.__pvpProjectileDespawnedIds.add(id);
+  const before = view.engine.projectiles?.length ?? 0;
+  view.engine.projectiles = (view.engine.projectiles ?? []).filter((entry) => Number(entry?.id) !== id);
+  return (view.engine.projectiles?.length ?? 0) !== before;
+}
+
 function installForView(view) {
   if (!view?.pvp || !view.pvpSocket?.on || view.__pvpProjectileSpawnEventUnsub) return;
+  view.__pvpProjectileDespawnedIds ??= new Set();
   view.__pvpProjectileSpawnEventUnsub = view.pvpSocket.on(
     'pvp:authority:projectile-spawn',
     (payload) => createImmediateProjectile(view, payload),
   );
+  view.__pvpProjectileDespawnEventUnsub = view.pvpSocket.on(
+    'pvp:authority:projectile-despawn',
+    (payload) => removeImmediateProjectile(view, payload),
+  );
+  startPvpServerClock(view);
 }
 
 function cleanupForView(view) {
   view.__pvpProjectileSpawnEventUnsub?.();
+  view.__pvpProjectileDespawnEventUnsub?.();
   view.__pvpProjectileSpawnEventUnsub = null;
+  view.__pvpProjectileDespawnEventUnsub = null;
+  view.__pvpProjectileDespawnedIds?.clear?.();
+  stopPvpServerClock(view);
 }
 
 export function installPvpProjectileSpawnEvent20260819() {
