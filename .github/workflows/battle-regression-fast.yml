@@ -4,13 +4,16 @@ on:
   push:
     branches:
       - fix/pvp-wilderness-room-20260805
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: battle-regression-fast-${{ github.ref }}
+  group: battle-regression-fast-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
