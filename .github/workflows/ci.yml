@@ -49,6 +49,9 @@ jobs:
       - name: Verify fly-shoe first-contact special
         run: npm run verify:fly-shoe
 
+      - name: Verify multiplayer fly-shoe authority special
+        run: node scripts/verify-pvp-fly-shoe-authority.mjs
+
       - name: Verify projectile appears at the animation release frame
         run: node scripts/verify-attack-release-regression-20260811.mjs
 
