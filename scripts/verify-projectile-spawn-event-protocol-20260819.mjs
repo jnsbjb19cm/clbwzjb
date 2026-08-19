@@ -28,8 +28,13 @@ const projectile = {
   lane: 2,
   startCol: 2,
   hitLane: 2,
-  hitCol: 8,
-  resolveCol: 8,
+  hitCol: 8.25,
+  resolveCol: 8.25,
+  flightStartCol: 2,
+  flightStartLane: 2,
+  flightEndCol: 8,
+  flightEndLane: 2,
+  _arcHeight: 0,
   damage: 10,
   trajectory: 'straight',
   color: '#fff',
@@ -77,6 +82,13 @@ for (const item of sent) {
   assert.ok(Number.isFinite(Number(payload.endServerTimeMs)), 'launch 必须携带结束服务器时间');
   assert.ok(Number(payload.endServerTimeMs) > Number(payload.launchServerTimeMs));
   assert.ok(Math.abs(Number(payload.durationMs) - 1000) < 0.01, '轨迹时长必须来自权威 projectile');
+  assert.equal(Number(payload.projectile.flightStartCol), 2);
+  assert.equal(Number(payload.projectile.flightEndCol), 8);
+  assert.notEqual(
+    Number(payload.projectile.flightEndCol),
+    Number(payload.projectile.hitCol),
+    '视觉轨迹终点必须与后续可变 hitCol 分离，不能重新追踪目标',
+  );
 }
 
 sent.length = 0;
@@ -103,7 +115,6 @@ assert.deepEqual(
   [9002],
 );
 
-// 已发送 launch 的 projectile 在权威 tick 内消失时，不等待下一次世界快照。
 const beforeRemoval = new Map([[9002, second]]);
 entry.battle.engine.projectiles = [projectile];
 sent.length = 0;
