@@ -3,16 +3,20 @@ import { CoopBossBattle } from '../battle/CoopBossBattle.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
 import { unitAnimPlayer } from '../../src/battle/UnitAnimPlayer.js';
 
-// 战斗模拟约60Hz，网络全量快照仍20Hz。
-// projectile 创建后另外即时发送一次轻量 launch 事件，避免画面必须再等下一份50ms快照；
-// 伤害、碰撞、死亡、资源和胜负仍只由服务端权威模拟推进。
+// 战斗结果固定约60Hz权威推进；普通世界状态约30Hz广播。
+// straight/parabola projectile 不再依赖周期性位置快照推进画面：发射时发送一次
+// 服务器时间轴合同，客户端按绝对服务器时间求轨迹；命中/消失再即时发 despawn。
 const STEP_SECONDS = 0.0166666667;
-const BROADCAST_SECONDS = 0.05;
+const BROADCAST_SECONDS = 0.0333333333;
 const MAX_CATCHUP_SECONDS = 0.25;
 const FINISHED_RETENTION_MS = 30_000;
 
 // roomId -> { battle, timer, lastAt, accumulator, broadcastAccumulator, seq, cleanupTimer }
 const authorityBattles = new Map();
+
+function monotonicNowMs() {
+  return globalThis.performance?.now?.() ?? Date.now();
+}
 
 function ackOk(ack, data = {}) {
   if (typeof ack === 'function') ack({ ok: true, ...data });
@@ -24,7 +28,30 @@ function ackError(ack, error) {
   }
 }
 
-function projectileSnapshot(projectile) {
+function isTimelineProjectile(projectile) {
+  return projectile?.launched === true
+    && projectile?.done !== true
+    && (projectile?.trajectory === 'straight' || projectile?.trajectory === 'parabola');
+}
+
+function ensureProjectileTimeline(projectile, serverTimeMs = monotonicNowMs()) {
+  if (!isTimelineProjectile(projectile)) return null;
+  if (!Number.isFinite(Number(projectile.__authorityLaunchServerTimeMs))) {
+    const elapsedSec = Math.max(0, Number(projectile._flightElapsed) || 0);
+    const durationSec = Math.max(0.001, Number(projectile._flightDuration) || 0.001);
+    projectile.__authorityLaunchServerTimeMs = Number(serverTimeMs) - elapsedSec * 1000;
+    projectile.__authorityEndServerTimeMs = projectile.__authorityLaunchServerTimeMs + durationSec * 1000;
+    projectile.__authorityDurationMs = durationSec * 1000;
+  }
+  return {
+    launchServerTimeMs: Number(projectile.__authorityLaunchServerTimeMs),
+    endServerTimeMs: Number(projectile.__authorityEndServerTimeMs),
+    durationMs: Number(projectile.__authorityDurationMs),
+  };
+}
+
+function projectileSnapshot(projectile, serverTimeMs = monotonicNowMs()) {
+  const timeline = ensureProjectileTimeline(projectile, serverTimeMs);
   return {
     id: projectile.id,
     owner: projectile.owner,
@@ -53,12 +80,13 @@ function projectileSnapshot(projectile) {
     pierce: projectile.pierce,
     launched: projectile.launched,
     done: projectile.done,
+    ...(timeline ?? {}),
   };
 }
 
 /**
- * 在一次权威模拟 tick 结束后，把“本 tick 刚创建”的 projectile 立即发给已连接玩家。
- * 这是纯视觉首发提示：后续位置校正和最终命中仍来自服务端 authority snapshot / impact。
+ * projectile 真正离膛的权威 tick 只发送一次轨迹合同。
+ * 客户端收到后按 launch/end server time 直接计算可见位置，不再从“收包时刻”重新起跑。
  */
 export function emitNewProjectileLaunchEvents(io, room, entry) {
   if (!io || !room || !entry?.battle?.engine) return 0;
@@ -67,16 +95,21 @@ export function emitNewProjectileLaunchEvents(io, room, entry) {
   let launched = 0;
 
   for (const projectile of engine.projectiles ?? []) {
-    if (!projectile || projectile.done) continue;
+    if (!isTimelineProjectile(projectile)) continue;
     const id = Number(projectile.id);
     if (!Number.isFinite(id) || entry.launchedProjectileIds.has(id)) continue;
+    const serverTimeMs = monotonicNowMs();
+    const timeline = ensureProjectileTimeline(projectile, serverTimeMs);
+    if (!timeline) continue;
+
     entry.launchedProjectileIds.add(id);
     launched += 1;
-
     const payload = {
       t: Number(engine.time) || 0,
       serverNow: Date.now(),
-      projectile: projectileSnapshot(projectile),
+      serverTimeMs,
+      ...timeline,
+      projectile: projectileSnapshot(projectile, serverTimeMs),
     };
     for (const member of room.members?.values?.() ?? []) {
       if (!member?.socketId) continue;
@@ -84,6 +117,42 @@ export function emitNewProjectileLaunchEvents(io, room, entry) {
     }
   }
   return launched;
+}
+
+/**
+ * projectile 的最终碰撞/伤害仍由服务端决定。已经发过 launch 的 projectile 一旦在
+ * 权威 tick 内消失，立即发送 despawn，避免客户端为了移除视觉再等下一份世界快照。
+ */
+export function emitRemovedProjectileEvents(io, room, entry, previousProjectiles) {
+  if (!io || !room || !entry?.battle?.engine || !(previousProjectiles instanceof Map)) return 0;
+  entry.despawnedProjectileIds ??= new Set();
+  const engine = entry.battle.engine;
+  const liveIds = new Set((engine.projectiles ?? []).map((projectile) => Number(projectile?.id)));
+  let removed = 0;
+
+  for (const [id, projectile] of previousProjectiles) {
+    const numericId = Number(id);
+    if (!Number.isFinite(numericId) || liveIds.has(numericId)) continue;
+    if (!entry.launchedProjectileIds?.has(numericId) || entry.despawnedProjectileIds.has(numericId)) continue;
+    entry.despawnedProjectileIds.add(numericId);
+    removed += 1;
+
+    const payload = {
+      id: numericId,
+      t: Number(engine.time) || 0,
+      serverNow: Date.now(),
+      serverTimeMs: monotonicNowMs(),
+      x: Number(projectile?.x),
+      y: Number(projectile?.y),
+      resolveCol: Number(projectile?.resolveCol ?? projectile?.hitCol),
+      hitLane: Number(projectile?.hitLane ?? projectile?.lane),
+    };
+    for (const member of room.members?.values?.() ?? []) {
+      if (!member?.socketId) continue;
+      io.to(member.socketId).emit('pvp:authority:projectile-despawn', payload);
+    }
+  }
+  return removed;
 }
 
 function impactSnapshot(entry, impact) {
@@ -141,7 +210,6 @@ function unitSnapshot(battle, unit) {
     animState: base.animState || state,
     animUntil,
     animStartedAt: activeAnimationStart(battle, unit, base.animState || state, animUntil),
-    // 客户端只用这个时间做“视觉预测”。伤害/碰撞/死亡/资源/胜负仍由本服务端推进。
     attackReadyAt: Number(time) + Math.max(0, Number(unit.atkTimer) || 0),
     firstContactStun: Boolean(unit._firstContactStun),
     attackingBase: Boolean(unit.attackingBase),
@@ -156,11 +224,13 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
   const team = battle.teamOf(userId);
   const resources = battle.publicResources(userId);
   const skill = battle.publicSkillState(userId);
+  const serverTimeMs = monotonicNowMs();
   return {
     ...basic,
-    protocol: battle.mode === 'boss' ? 'server-authoritative-boss-v1' : 'server-authoritative-v4',
+    protocol: battle.mode === 'boss' ? 'server-authoritative-boss-v2' : 'server-authoritative-v5',
     seq,
     serverNow: Date.now(),
+    serverTimeMs,
     viewerUserId: Number(userId),
     viewerTeam: team,
     resources,
@@ -179,9 +249,11 @@ function buildSnapshot(entry, userId, seq = ++entry.seq) {
         ...(decoratedUnits.get(Number(unit.uid)) ?? {}),
         ...unitSnapshot(battle, unit),
       })),
-    projectiles: engine.projectiles.filter((projectile) => !projectile.done).map(projectileSnapshot),
-    // 命中是瞬时事件，不能靠“上一包有 projectile、下一包没了”让客户端猜。
-    // 直接序列化服务端 BattleEngine 已生成的 impactFx，并给对象分配稳定事件 ID。
+    // Snapshot 仅承担加入战斗/丢包恢复所需的 active projectile 描述；
+    // timeline projectile 的每帧 X/Y 不再由这里驱动。
+    projectiles: engine.projectiles
+      .filter((projectile) => !projectile.done)
+      .map((projectile) => projectileSnapshot(projectile, serverTimeMs)),
     impactEvents: (engine.impactFx ?? []).map((impact) => impactSnapshot(entry, impact)),
   };
 }
@@ -254,12 +326,13 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
   const entry = {
     battle: createBattle(teams, cardDb),
     timer: null,
-    lastAt: Date.now(),
+    lastAt: monotonicNowMs(),
     accumulator: 0,
     broadcastAccumulator: 0,
     seq: 0,
     impactSeq: 0,
     launchedProjectileIds: new Set(),
+    despawnedProjectileIds: new Set(),
     cleanupTimer: null,
   };
 
@@ -270,16 +343,19 @@ function ensureAuthorityBattle(roomId, io, cardDb) {
       return;
     }
 
-    const now = Date.now();
+    const now = monotonicNowMs();
     const elapsed = Math.min(MAX_CATCHUP_SECONDS, Math.max(0, (now - entry.lastAt) / 1000));
     entry.lastAt = now;
     entry.accumulator += elapsed;
     entry.broadcastAccumulator += elapsed;
 
     while (entry.accumulator >= STEP_SECONDS) {
+      const previousProjectiles = new Map(
+        (entry.battle.engine?.projectiles ?? []).map((projectile) => [Number(projectile.id), projectile]),
+      );
       entry.battle.tick(STEP_SECONDS);
-      // 新 projectile 不再等到下一份20Hz全量快照才第一次出现在客户端。
       emitNewProjectileLaunchEvents(io, room, entry);
+      emitRemovedProjectileEvents(io, room, entry, previousProjectiles);
       entry.accumulator -= STEP_SECONDS;
     }
 
@@ -306,12 +382,20 @@ function currentRoomAndBattle(socket, io, cardDb) {
   };
 }
 
-/**
- * PVP 与多人 BOSS 共用同一套权威 Socket 协议。
- * 客户端可以预测动画表现，但伤害、治疗、移动、技能、资源和胜负都由服务器推进。
- */
+/** PVP 与多人 BOSS 共用同一套权威 Socket 协议。 */
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
   io.on('connection', (socket) => {
+    // 只同步单调时间轴，不涉及战斗结果。四时间戳由客户端计算 offset/RTT。
+    socket.on('pvp:authority:clock-sync', (payload = {}, ack) => {
+      const serverReceiveMs = monotonicNowMs();
+      const serverSendMs = monotonicNowMs();
+      ackOk(ack, {
+        clientSendMs: Number(payload.clientSendMs),
+        serverReceiveMs,
+        serverSendMs,
+      });
+    });
+
     socket.on('pvp:authority:join', (payload = {}, ack) => {
       try {
         const { entry } = currentRoomAndBattle(socket, io, cardDb);
