@@ -4,7 +4,7 @@ import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFin
 import { PvpBattle } from '../server/battle/PvpBattle.js';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 
-// 精确复现 server/index.js 中会覆盖 deploy 的前两段真实安装顺序。
+// 精确复现 server/index.js 中会影响 deploy 的真实安装顺序。
 installPvpGameplayFinal();
 installPvpCombatPolishFinal();
 
@@ -15,20 +15,35 @@ const battle = new PvpBattle({
   teamRed: [{ userId: 2, nickname: 'red' }],
   db,
 });
-const resource = battle.resourcesOf(1);
-resource.sun = 999;
-resource.food = 999;
+for (const userId of [1, 2]) {
+  const resource = battle.resourcesOf(userId);
+  resource.sun = 999;
+  resource.food = 999;
+}
 
 const first = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 const second = battle.deploy(1, { cardId: 5, lane: 0, col: 0 });
 assert.equal(first.unit.cardId, 3);
 assert.equal(second.unit.cardId, 5, '生产安装顺序下，同格第二个可移动卡也必须允许');
 
-const fixedAnywhere = battle.deploy(1, { cardId: 1, lane: 3, col: 8 });
-assert.equal(fixedAnywhere.unit.cardId, 1, '生产安装顺序下，不可移动卡不得被旧己方五列规则恢复');
+const blueEdgeFixed = battle.deploy(1, { cardId: 1, lane: 3, col: 4 });
+assert.equal(blueEdgeFixed.unit.cardId, 1, '生产安装顺序下，蓝方不可移动卡应允许己方5x5边缘 col=4');
+assert.throws(
+  () => battle.deploy(1, { cardId: 1, lane: 3, col: 5 }),
+  /己方5列|己方半场|5列/,
+  '生产安装顺序下，蓝方不可移动卡不得越出己方5x5',
+);
+
+const redEdgeFixed = battle.deploy(2, { cardId: 1, lane: 3, col: 7 });
+assert.equal(redEdgeFixed.unit.cardId, 1, '生产安装顺序下，红方不可移动卡应允许己方5x5边缘 col=7');
+assert.throws(
+  () => battle.deploy(2, { cardId: 1, lane: 3, col: 6 }),
+  /己方5列|己方半场|5列/,
+  '生产安装顺序下，红方不可移动卡不得越出己方5x5',
+);
 
 assert.throws(
-  () => battle.deploy(1, { cardId: 2, lane: 3, col: 8 }),
+  () => battle.deploy(1, { cardId: 2, lane: 3, col: 4 }),
   /不可移动|已有/,
   '生产安装顺序下，同格已有不可移动卡仍必须阻止第二张普通不可移动卡',
 );
