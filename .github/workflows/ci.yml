@@ -55,6 +55,15 @@ jobs:
       - name: Verify projectile appears at the animation release frame
         run: node scripts/verify-attack-release-regression-20260811.mjs
 
+      - name: Verify projectile server timeline protocol
+        run: node scripts/verify-projectile-spawn-event-protocol-20260819.mjs
+
+      - name: Verify frame-rate independent projectile timeline
+        run: node scripts/verify-projectile-server-timeline-20260819.mjs
+
+      - name: Verify projectile authority cadence
+        run: node scripts/verify-authority-projectile-release-latency-20260819.mjs
+
       - name: Verify range-one melee contact
         run: npm run verify:melee-contact
 
