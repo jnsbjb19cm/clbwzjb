@@ -152,8 +152,42 @@ export function installBattleAttackTimingFix() {
 
   const originalTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
   BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunExactlyOnce(unit) {
-    const result = originalTryFirstContactStun.call(this, unit);
-    if (result && Number(unit?.cardId) === 23) {
+    if (Number(unit?.cardId) !== 23 || unit._firstContactStun || !unit.alive) {
+      return originalTryFirstContactStun.call(this, unit);
+    }
+
+    // 核心旧实现会遍历 contactEnemies() 的所有目标一起击晕。这里把这一真实 seam
+    // 临时收窄到“移动方向上最先碰到的一个目标”，从而仍走原首碰逻辑/动画/音效，
+    // 但一生只会消费一个首碰目标。
+    const contacts = this.contactEnemies(unit);
+    if (!contacts.length) return false;
+    const dir = this.getMoveDir(unit);
+    const first = [...contacts].sort((a, b) => {
+      const aForward = (a.col - unit.col) * dir;
+      const bForward = (b.col - unit.col) * dir;
+      const aBehind = aForward < -1e-6 ? 1 : 0;
+      const bBehind = bForward < -1e-6 ? 1 : 0;
+      if (aBehind !== bBehind) return aBehind - bBehind;
+      const aDist = Math.abs(a.col - unit.col);
+      const bDist = Math.abs(b.col - unit.col);
+      if (Math.abs(aDist - bDist) > 1e-9) return aDist - bDist;
+      return Number(a.uid) - Number(b.uid);
+    })[0];
+
+    const previousContactEnemies = this.contactEnemies;
+    this.contactEnemies = function firstFlyShoeContactOnly(candidate) {
+      if (candidate === unit) return first?.alive ? [first] : [];
+      return previousContactEnemies.call(this, candidate);
+    };
+
+    let result;
+    try {
+      result = originalTryFirstContactStun.call(this, unit);
+    } finally {
+      this.contactEnemies = previousContactEnemies;
+    }
+
+    if (result) {
       unit._firstAttackDone = true;
       unit._firstStrikeSpecialDone = true;
       unit._flyShoeSpecialUntil = Math.max(
@@ -216,6 +250,10 @@ export function installBattleAttackTimingFix() {
     if (unit.isDefensive() && unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     if (unit.cardId === 58) return originalTryAttack.call(this, unit);
+
+    // 飞鞋怪在首次物理接触之前绝不能提前进入普通攻击动画；否则攻击动画锁会让它
+    // 停在接触距离之外，永远触发不了首碰（23 vs 5 首次相遇卡死的实际根因）。
+    if (Number(unit.cardId) === 23 && !unit._firstContactStun) return false;
 
     if (Number(unit.cardId) === 23 && unit._firstContactStun) {
       const specialUntil = Math.max(
