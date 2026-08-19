@@ -44,6 +44,7 @@
     "verify:pvp-round2": "node scripts/verify-pvp-round2.mjs",
     "verify:pvp-round3": "node scripts/verify-round3-placement.mjs",
     "verify:coop-boss": "node scripts/verify-coop-boss.mjs",
+    "verify:user-rules-20260819": "node scripts/verify-user-battle-rules-20260819.mjs",
     "verify:battlefield-runtime": "node scripts/verify-battlefield-runtime.mjs",
     "build:sprites": "npm run sync:atlas && npm run bake:anims:wide && npm run calibrate:parabola-release && npm run bake:effects:wide && npm run extract:sprites && npm run sync:background && npm run extract:battle-ui",
     "dev:prepare": "npm run build:data && npm run build:sprites",
