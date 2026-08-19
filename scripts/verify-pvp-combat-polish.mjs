@@ -168,11 +168,8 @@ assert.throws(
   /靠基地3列/,
   '蓝方可移动卡牌不能放第5列',
 );
-assert.throws(
-  () => battle.deploy(1, { cardId: staticCard.id, lane: 2, col: 5 }),
-  /己方5列/,
-  '蓝方不可移动卡牌不能放中立列',
-);
+const blueFarStatic = battle.deploy(1, { cardId: staticCard.id, lane: 2, col: 8 });
+assert.equal(blueFarStatic.unit.team, 'player', '蓝方不可移动卡不再受旧己方5列限制，只检查目标格不可移动占位');
 
 battle.deploy(2, { cardId: staticCard.id, lane: 3, col: 7 });
 battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 9 });
