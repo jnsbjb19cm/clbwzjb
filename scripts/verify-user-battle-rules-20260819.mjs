@@ -85,19 +85,6 @@ await check('Flying Shoe first natural contact stuns exactly one Giant and both 
   battle.engine.units = [shoe, giant, second];
 
   for (let i = 0; i < 80 && !shoe._firstContactStun; i += 1) battle.tick(0.05);
-  if (!shoe._firstContactStun) {
-    const gridCol = battle.engine.getUnitGridCol(shoe);
-    const dir = battle.engine.getMoveDir(shoe);
-    console.error('[DEBUG-flyshoe-20260819]', JSON.stringify({
-      time: battle.engine.time,
-      shoe: { alive: shoe.alive, hp: shoe.hp, col: shoe.col, gridCol, attackingBase: shoe.attackingBase, attackUntil: shoe._attackAnimUntil ?? 0 },
-      giant: { alive: giant.alive, hp: giant.hp, col: giant.col, gridCol: battle.engine.getUnitGridCol(giant), stunnedUntil: giant.stunnedUntil ?? 0 },
-      second: { alive: second.alive, hp: second.hp, col: second.col, gridCol: battle.engine.getUnitGridCol(second), stunnedUntil: second.stunnedUntil ?? 0 },
-      contactUids: battle.engine.contactEnemies(shoe).map((unit) => unit.uid),
-      currentCellBlocked: battle.engine.hasBlockingEnemyInCell(shoe, gridCol),
-      nextCellBlocked: battle.engine.hasBlockingEnemyInCell(shoe, gridCol + dir),
-    }));
-  }
   assert.equal(shoe._firstContactStun, true, '必须通过真实 tick/移动首次相遇触发首碰特殊');
   const stunned = [giant, second].filter((unit) => Number(unit.stunnedUntil) > battle.engine.time);
   assert.equal(stunned.length, 1, '每只飞鞋怪一生只应击晕第一次遇到的一个单位');
