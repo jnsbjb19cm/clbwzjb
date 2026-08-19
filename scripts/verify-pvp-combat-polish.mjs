@@ -135,6 +135,31 @@ assert.throws(
   '同格已有己方不可移动单位时才应阻止再次放置不可移动卡牌',
 );
 
+battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 4 });
+assert.throws(
+  () => battle.deploy(1, { cardId: movableCard.id, lane: 2, col: 4 }),
+  /靠基地3列/,
+  '蓝方可移动卡牌不能放第5列',
+);
+assert.throws(
+  () => battle.deploy(1, { cardId: staticCard.id, lane: 2, col: 5 }),
+  /己方5列|己方半场|5列/,
+  '蓝方不可移动卡牌只能放己方0-4列的5x5区域',
+);
+
+battle.deploy(2, { cardId: staticCard.id, lane: 3, col: 7 });
+battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 9 });
+assert.throws(
+  () => battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 7 }),
+  /靠基地3列/,
+  '红方可移动卡牌只能放9-11列',
+);
+assert.throws(
+  () => battle.deploy(2, { cardId: staticCard.id, lane: 2, col: 6 }),
+  /己方5列|己方半场|5列/,
+  '红方不可移动卡牌只能放己方7-11列的5x5区域',
+);
+
 for (const cardId of [7, 30]) {
   const attacker = new BattleUnit({
     card: db.getById(cardId),
@@ -161,23 +186,6 @@ for (const cardId of [7, 30]) {
     (action) => action.sourceUid !== attacker.uid,
   );
 }
-
-battle.deploy(1, { cardId: staticCard.id, lane: 1, col: 4 });
-assert.throws(
-  () => battle.deploy(1, { cardId: movableCard.id, lane: 2, col: 4 }),
-  /靠基地3列/,
-  '蓝方可移动卡牌不能放第5列',
-);
-const blueFarStatic = battle.deploy(1, { cardId: staticCard.id, lane: 2, col: 8 });
-assert.equal(blueFarStatic.unit.team, 'player', '蓝方不可移动卡不再受旧己方5列限制，只检查目标格不可移动占位');
-
-battle.deploy(2, { cardId: staticCard.id, lane: 3, col: 7 });
-battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 9 });
-assert.throws(
-  () => battle.deploy(2, { cardId: movableCard.id, lane: 4, col: 7 }),
-  /靠基地3列/,
-  '红方可移动卡牌只能放9-11列',
-);
 
 battle.setSkillLoadout(2, [503, 504, 505, null, null, null], 100);
 const cast = battle.castSkill(2, { skillId: 503 });
