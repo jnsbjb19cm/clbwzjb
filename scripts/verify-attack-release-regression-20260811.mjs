@@ -79,12 +79,15 @@ assert.equal(projectile.delay, 0, `projectile waited twice for release frame: re
 assert.equal(projectile.launched, true, 'projectile must be visible immediately once the animation release frame is reached');
 assert.equal(projectile.progress, 0, 'projectile must begin at the muzzle at release time');
 
-const terminalCol = Number(projectile.resolveCol ?? projectile.hitCol);
-const terminalLane = Number(projectile.hitLane);
 for (let i = 0; i < 200 && engine.projectiles.length; i += 1) {
   engine.updateProjectiles(0.02);
 }
 assert.equal(engine.projectiles.length, 0, 'projectile must eventually resolve its impact');
+
+// 直线弹允许在飞行途中撞上目标迎弹前沿；碰撞会把 resolveCol 从“初始瞄准点”
+// 改成真正停止的 collision.front。命中特效必须跟“实际终点”一致，而不是跟发射瞬间的旧目标点一致。
+const terminalCol = Number(projectile.resolveCol ?? projectile.x ?? projectile.hitCol);
+const terminalLane = Number(projectile.y ?? projectile.hitLane);
 const impact = engine.impactFx.at(-1);
 assert.ok(impact, 'resolved projectile must create an impact effect');
 assert.ok(
