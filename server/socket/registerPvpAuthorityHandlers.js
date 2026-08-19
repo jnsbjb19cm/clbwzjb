@@ -3,7 +3,9 @@ import { CoopBossBattle } from '../battle/CoopBossBattle.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
 import { unitAnimPlayer } from '../../src/battle/UnitAnimPlayer.js';
 
-const STEP_SECONDS = 0.05;
+// 战斗模拟提高到约60Hz，缩短攻击出手帧/projectile 创建的量化等待；
+// 网络快照仍保持20Hz，客户端只做视觉预测，伤害与胜负继续由服务端权威结算。
+const STEP_SECONDS = 0.0166666667;
 const BROADCAST_SECONDS = 0.05;
 const MAX_CATCHUP_SECONDS = 0.25;
 const FINISHED_RETENTION_MS = 30_000;
