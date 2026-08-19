@@ -103,7 +103,7 @@ await check('Flying Shoe first natural contact stuns exactly one Giant and both 
   );
 });
 
-await check('Multiplayer placement keeps movable rules and restores own 5x5 for immobile cards', () => {
+await check('Multiplayer placement keeps original movable rules and own 5x5 for immobile cards', () => {
   const battle = new PvpBattle({
     roomId: 803,
     teamBlue: [{ userId: 1, nickname: '蓝方', team: 'blue' }],
@@ -114,9 +114,12 @@ await check('Multiplayer placement keeps movable rules and restores own 5x5 for 
   grantResources(battle, 2);
 
   const firstMovable = battle.deploy(1, { cardId: 3, lane: 0, col: 1 });
-  const secondMovable = battle.deploy(1, { cardId: 5, lane: 0, col: 1 });
   assert.equal(firstMovable.unit.cardId, 3);
-  assert.equal(secondMovable.unit.cardId, 5, '可移动卡继续沿用原规则，不新增同格占位限制');
+  assert.throws(
+    () => battle.deploy(1, { cardId: 5, lane: 0, col: 1 }),
+    /已有己方可移动|已有.*可移动/,
+    '可移动卡沿用原规则：同格已有己方可移动单位时不能再放第二张',
+  );
   assert.throws(
     () => battle.deploy(1, { cardId: 3, lane: 1, col: 3 }),
     /靠基地3列|前三列/,
@@ -143,9 +146,18 @@ await check('Multiplayer placement keeps movable rules and restores own 5x5 for 
     '红方不可移动卡不得越出己方 7..11 的5x5区域',
   );
 
-  const movableUnderFixed = battle.deploy(1, { cardId: 3, lane: 4, col: 2 });
-  const fixedOnMovable = battle.deploy(1, { cardId: 2, lane: 4, col: 2 });
-  assert.ok(movableUnderFixed.unit && fixedOnMovable.unit, '可移动单位不得占用不可移动卡的放置资格');
+  const ownFixedForMovable = battle.deploy(1, { cardId: 1, lane: 4, col: 2 });
+  const movableOnOwnFixed = battle.deploy(1, { cardId: 3, lane: 4, col: 2 });
+  assert.ok(ownFixedForMovable.unit && movableOnOwnFixed.unit, '己方不可移动卡不应阻止可移动卡按原规则放置');
+  assert.throws(
+    () => battle.deploy(1, { cardId: 5, lane: 4, col: 2 }),
+    /已有己方可移动|已有.*可移动/,
+    '同格已经有己方可移动单位后必须阻止第二张可移动卡',
+  );
+
+  const movableForFixed = battle.deploy(1, { cardId: 3, lane: 4, col: 0 });
+  const fixedOnMovable = battle.deploy(1, { cardId: 2, lane: 4, col: 0 });
+  assert.ok(movableForFixed.unit && fixedOnMovable.unit, '可移动单位不得占用不可移动卡的放置资格');
 
   const enemyFixed = makeUnit(1, 1, 3, 'enemy');
   enemyFixed.uid = 883100;
