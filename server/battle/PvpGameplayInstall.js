@@ -2,6 +2,7 @@
 import './PvpBattle.js';
 
 const { BattleEngine } = await import('../../src/battle/BattleEngine.js');
+const { unitAnimPlayer } = await import('../../src/battle/UnitAnimPlayer.js');
 const { installBattleAttackTimingFix } = await import('../../src/ui/BattleAttackTimingFix.js');
 const { installBattleRound3Rules } = await import('../../src/battle/BattleRound3Rules.js');
 const { installProjectileImpactAlignmentFinal } = await import('../../src/battle/ProjectileImpactAlignmentFinal.js');
@@ -11,6 +12,18 @@ const { installPvpProjectileReleaseCalibrationFinal } = await import('./PvpProje
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpGameplayInstall');
 const COMMANDER_PATCH_FLAG = Symbol.for('clbwzzz.bossCommanderOnlyFinal');
+const ANIMATION_START_PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritativeAnimationStartFinal');
+
+function installAuthoritativeAnimationStartTracking() {
+  if (globalThis[ANIMATION_START_PATCH_FLAG]) return;
+  globalThis[ANIMATION_START_PATCH_FLAG] = true;
+
+  const previousTriggerState = unitAnimPlayer.triggerState;
+  unitAnimPlayer.triggerState = function triggerStateWithAuthoritativeStart(unit, engine, state, duration) {
+    if (unit && engine) unit._forcedAnimStartedAt = Number(engine.time) || 0;
+    return previousTriggerState.call(this, unit, engine, state, duration);
+  };
+}
 
 function installBossCommanderOnlyRule() {
   if (globalThis[COMMANDER_PATCH_FLAG]) return;
@@ -49,6 +62,7 @@ function installBossCommanderOnlyRule() {
 export function installPvpGameplayFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
+  installAuthoritativeAnimationStartTracking();
   installBattleAttackTimingFix();
   installProjectileImpactAlignmentFinal();
   installBossCommanderOnlyRule();
