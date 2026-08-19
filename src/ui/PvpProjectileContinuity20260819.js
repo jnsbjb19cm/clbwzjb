@@ -1,4 +1,5 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
+import { applyProjectileServerTimeline } from './PvpServerTimeline20260819.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpProjectileContinuity20260819');
 const EXTRAPOLATE_SEC = 0.12;
@@ -18,9 +19,6 @@ function isLaunchOwnedProjectile(projectile) {
 function seedAuthorityVelocity(projectile) {
   let vx = finite(projectile.__authorityVx);
   let vy = finite(projectile.__authorityVy);
-
-  // 首个20Hz快照没有“前一包”可做差分，但 Projectile 在创建时已经根据
-  // 发射起点/落点解出了固定飞行速度。直接复用这份视觉速度，避免首包后冻结50ms。
   if (Math.abs(vx) < 1e-6) vx = finite(projectile._flightVx);
   if (Math.abs(vy) < 1e-6) vy = finite(projectile._flightVy);
   projectile.__authorityVx = vx;
@@ -29,10 +27,6 @@ function seedAuthorityVelocity(projectile) {
 }
 
 function keepCrossFrameVisualX(projectile, currentX, predictedX, direction) {
-  // AuthoritySync 会在 renderer 之前做一次平滑校正。若第一份20Hz快照落后于
-  // 已经通过 projectile-spawn + RAF 预测画出去的位置，currentX 在进入本函数前
-  // 就可能已经被拉回。必须额外记住“上一绘制帧真正允许到达的最远X”，不能只
-  // 比较本帧 currentX/predictedX，否则会出现用户看到的短促回弹。
   const previousVisualX = Number.isFinite(Number(projectile.__continuityVisualX))
     ? Number(projectile.__continuityVisualX)
     : currentX;
@@ -47,6 +41,14 @@ function keepCrossFrameVisualX(projectile, currentX, predictedX, direction) {
 }
 
 function predictProjectile(projectile, now) {
+  // 新协议：普通 straight/parabola 子弹用绝对服务器时间轴。
+  // 不积分本机 delta，不追 20/30Hz snapshot target；30/60/144FPS 只是采样次数不同。
+  if (projectile?.__serverTimelineProjectile) {
+    applyProjectileServerTimeline(projectile.__serverTimelineView, projectile, now);
+    return;
+  }
+
+  // 旧协议/兼容 fixture 仍保留短预测，避免一次性切换影响非 timeline projectile。
   if (!isLaunchOwnedProjectile(projectile)) return;
 
   const { vx, vy } = seedAuthorityVelocity(projectile);
@@ -63,9 +65,6 @@ function predictProjectile(projectile, now) {
   if (direction > 0) predictedX = Math.min(predictedX, endX);
   else if (direction < 0) predictedX = Math.max(predictedX, endX);
 
-  // 服务端快照仍是权威状态；客户端只保护已经展示给玩家的视觉轨迹不倒退。
-  // 这里保存跨绘制帧的单调X，所以即使 AuthoritySync 在本帧开始时先把 x 往旧
-  // snapshot 拉回，renderer 也会恢复到上一帧已经显示过的最远位置，而不是回弹。
   const currentX = finite(projectile.x, predictedX);
   projectile.x = keepCrossFrameVisualX(projectile, currentX, predictedX, direction);
   projectile.y = predictedY;
@@ -108,12 +107,11 @@ export function installPvpProjectileContinuity20260819() {
     firstSnapshotUsesLaunchVelocity: true,
     snapshotsCannotPullNormalProjectileBackward: true,
     crossFrameVisualXIsMonotonic: true,
+    serverTimelineProjectilesIgnoreRenderDelta: true,
     serverDamageRemainsAuthoritative: true,
   });
 }
 
 export function schedulePvpProjectileContinuity20260819() {
-  // 其他 projectile renderer 补丁也可能在启动期排 microtask；排在 main 最后，
-  // 确保这里只包裹最终 renderer，而不是随后又被旧 drawProjectiles 覆盖。
   queueMicrotask(() => installPvpProjectileContinuity20260819());
 }
