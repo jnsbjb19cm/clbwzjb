@@ -101,7 +101,6 @@ function applyLaunchPayload(view, projectile, payload) {
   projectile.launched = data.launched !== false;
   projectile.done = false;
 
-  // Immutable visual launch endpoints are canonicalized once for this viewer.
   projectile.flightStartCol = startCol;
   projectile.flightStartLane = finite(data.lane);
   projectile.flightEndCol = hitCol;
@@ -116,8 +115,9 @@ function applyLaunchPayload(view, projectile, payload) {
   );
 
   if (timelineEnabled) {
-    // Critical difference from the old receive-time model: a packet that arrives 240ms late
-    // starts ~240ms into the trajectory instead of visually restarting at the muzzle.
+    projectile.__serverTimelineView = view;
+    // Packet age is consumed by absolute server time. A late launch event therefore appears
+    // at its current authoritative phase instead of replaying the first part of the flight.
     applyProjectileServerTimeline(view, projectile, localNow);
   } else {
     projectile.progress = finite(data.progress);
@@ -191,6 +191,9 @@ function cleanupForView(view) {
   view.__pvpProjectileSpawnEventUnsub = null;
   view.__pvpProjectileDespawnEventUnsub = null;
   view.__pvpProjectileDespawnedIds?.clear?.();
+  for (const projectile of view.engine?.projectiles ?? []) {
+    if (projectile.__serverTimelineView === view) projectile.__serverTimelineView = null;
+  }
   stopPvpServerClock(view);
 }
 
