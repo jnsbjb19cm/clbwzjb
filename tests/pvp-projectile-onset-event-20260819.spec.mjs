@@ -47,8 +47,6 @@ test('server projectile-spawn event becomes visible before the next 20Hz snapsho
     const socket = window.__pvpFixtureSocket;
     if (!view || !socket?.emitFixture) throw new Error('PVP authority fixture unavailable');
 
-    // 不发送新的 authority snapshot，只发服务器在模拟 tick 内产生的 projectile-spawn 事件。
-    // 如果客户端仍必须等待下一份20Hz snapshot，这里就不会出现子弹。
     socket.emitFixture('pvp:authority:projectile-spawn', {
       t: Number(view.engine?.time) || 0,
       serverNow: Date.now(),
@@ -97,14 +95,12 @@ test('a lagging first snapshot cannot pull an immediate-spawn projectile backwar
       projectile: spawnProjectile,
     });
 
-    // 先让即时首发视觉真实向前飞几帧，模拟玩家已经看见子弹离开枪口。
     for (let index = 0; index < 4; index += 1) await nextFrame();
     const before = view.engine.projectiles.find((entry) => Number(entry.id) === id);
     const beforeX = before?.x ?? null;
     const beforeAudit = window.__verifyProjectileLaunchOwnershipFinal?.()
       ?.projectiles?.find((entry) => Number(entry.id) === id);
 
-    // 第一份20Hz全量快照可能比客户端短预测落后。它只能校正未来轨迹，不能把已经画出去的子弹拉回去。
     const correction = socket.getSnapshot();
     correction.projectiles = [correctionProjectile];
     socket.emitFixture('pvp:authority:snapshot', correction);
@@ -130,9 +126,55 @@ test('a lagging first snapshot cannot pull an immediate-spawn projectile backwar
 
   expect(result.beforeX).not.toBeNull();
   expect(result.afterX).not.toBeNull();
-  // 这是用户看到“子弹回弹”的核心状态：跨帧可见 X 不能在权威校正后倒退。
   expect(result.afterX).toBeGreaterThanOrEqual(result.beforeX - 0.001);
   if (result.beforeDrawX != null && result.afterDrawX != null) {
     expect(result.afterDrawX).toBeGreaterThanOrEqual(result.beforeDrawX - 0.001);
   }
+});
+
+test('a delayed launch event renders from authoritative server time instead of restarting at receive time', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => window.__renderPvpWildernessBattleFixture?.());
+  await page.waitForTimeout(180);
+
+  const result = await page.evaluate(async (projectile) => {
+    const view = window.__pvpFixtureBattle;
+    const socket = window.__pvpFixtureSocket;
+    if (!view || !socket?.emitFixture) throw new Error('PVP authority fixture unavailable');
+
+    // 模拟客户端与服务器已经完成单调时钟同步：server ~= local performance.now + offset。
+    const offsetMs = 50_000;
+    view.__pvpServerClock = {
+      synced: true,
+      offsetMs,
+      rttMs: 40,
+      sampleCount: 5,
+    };
+    const receiveServerNowMs = performance.now() + offsetMs;
+    const launchServerTimeMs = receiveServerNowMs - 240;
+    const durationMs = 1000;
+
+    socket.emitFixture('pvp:authority:projectile-spawn', {
+      t: Number(view.engine?.time) || 0,
+      serverTimeMs: receiveServerNowMs - 40,
+      launchServerTimeMs,
+      endServerTimeMs: launchServerTimeMs + durationMs,
+      durationMs,
+      projectile,
+    });
+
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const current = view.engine.projectiles.find((entry) => Number(entry.id) === Number(projectile.id));
+    const expectedMinX = 2 + 6 * 0.20; // 至少补偿 200ms；不得从 x=2 重新起跑。
+    return {
+      x: current?.x ?? null,
+      expectedMinX,
+      timeline: Boolean(current?.__serverTimelineProjectile),
+    };
+  }, projectilePayload(2026081904, 2));
+
+  expect(result.x).not.toBeNull();
+  expect(result.timeline).toBeTruthy();
+  expect(result.x).toBeGreaterThanOrEqual(result.expectedMinX);
 });
