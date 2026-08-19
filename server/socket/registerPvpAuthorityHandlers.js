@@ -1,6 +1,7 @@
 import { roomManager } from '../rooms/RoomManager.js';
 import { CoopBossBattle } from '../battle/CoopBossBattle.js';
 import { PvpBattle } from '../battle/PvpBattle.js';
+import { unitAnimPlayer } from '../../src/battle/UnitAnimPlayer.js';
 
 const STEP_SECONDS = 0.05;
 const BROADCAST_SECONDS = 0.05;
@@ -67,6 +68,22 @@ function impactSnapshot(entry, impact) {
   };
 }
 
+function activeAnimationStart(battle, unit, state, animUntil) {
+  const time = Number(battle?.engine?.time) || 0;
+  if (state === 'attacking' && Number.isFinite(Number(unit?._attackAnimStartedAt))) {
+    return Number(unit._attackAnimStartedAt);
+  }
+  if (state === 'jump' && Number.isFinite(Number(unit?._jumpStart))) {
+    return Number(unit._jumpStart);
+  }
+  if (unit?._forcedAnimState === state) {
+    if (Number.isFinite(Number(unit._forcedAnimStartedAt))) return Number(unit._forcedAnimStartedAt);
+    const duration = Math.max(0.001, unitAnimPlayer.resolveAnimationDuration(unit, state, 0.45));
+    if (animUntil > 0) return Math.max(0, animUntil - duration);
+  }
+  return time;
+}
+
 function unitSnapshot(battle, unit) {
   const base = battle.publicUnit(unit);
   const time = battle.engine.time;
@@ -76,10 +93,23 @@ function unitSnapshot(battle, unit) {
   } else if (unit._jumpUntil && time < unit._jumpUntil) {
     state = 'jump';
   }
+  const animUntil = Number(base.animUntil)
+    || Math.max(
+      Number(unit._attackAnimUntil) || 0,
+      Number(unit._jumpUntil) || 0,
+      Number(unit._forcedAnimUntil) || 0,
+      Number(unit.stunnedUntil) || 0,
+      Number(unit.frozenUntil) || 0,
+    );
   return {
     ...base,
     state,
     animState: base.animState || state,
+    animUntil,
+    animStartedAt: activeAnimationStart(battle, unit, base.animState || state, animUntil),
+    // 客户端只用这个时间做“视觉预测”。伤害/碰撞/死亡/资源/胜负仍由本服务端推进。
+    attackReadyAt: Number(time) + Math.max(0, Number(unit.atkTimer) || 0),
+    firstContactStun: Boolean(unit._firstContactStun),
     attackingBase: Boolean(unit.attackingBase),
   };
 }
@@ -241,7 +271,7 @@ function currentRoomAndBattle(socket, io, cardDb) {
 
 /**
  * PVP 与多人 BOSS 共用同一套权威 Socket 协议。
- * 客户端只插值渲染，伤害、治疗、移动、技能和胜负都由服务器推进。
+ * 客户端可以预测动画表现，但伤害、治疗、移动、技能、资源和胜负都由服务器推进。
  */
 export function registerPvpAuthorityHandlers(io, { cardDb }) {
   io.on('connection', (socket) => {
