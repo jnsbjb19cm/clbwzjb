@@ -1,5 +1,6 @@
 import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleView } from './BattleView.js';
+import { installPvpClientPredictionFinal } from './PvpClientPredictionFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpAnimationContinuityFinal');
 const SPECIAL_STATES = new Set([
@@ -170,6 +171,9 @@ export function installPvpAnimationContinuityFinal() {
     cleanupForView(this);
     return previousDestroy.call(this);
   };
+
+  // 预测层只做即时视觉反馈；它包在连续性层之外，随后仍由服务端快照确认/纠正。
+  installPvpClientPredictionFinal();
 
   window.__applyPvpAnimationContinuityForTest = applyAnimationContinuity;
   window.__verifyPvpAnimationContinuityFinal = () => ({
