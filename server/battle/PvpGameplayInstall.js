@@ -13,6 +13,7 @@ const { installPvpProjectileReleaseCalibrationFinal } = await import('./PvpProje
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpGameplayInstall');
 const COMMANDER_PATCH_FLAG = Symbol.for('clbwzzz.bossCommanderOnlyFinal');
 const ANIMATION_START_PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritativeAnimationStartFinal');
+const FLY_SHOE_SERVER_PATCH_FLAG = Symbol.for('clbwzzz.pvpFlyShoeHeadlessSpecialFinal');
 
 function installAuthoritativeAnimationStartTracking() {
   if (globalThis[ANIMATION_START_PATCH_FLAG]) return;
@@ -22,6 +23,28 @@ function installAuthoritativeAnimationStartTracking() {
   unitAnimPlayer.triggerState = function triggerStateWithAuthoritativeStart(unit, engine, state, duration) {
     if (unit && engine) unit._forcedAnimStartedAt = Number(engine.time) || 0;
     return previousTriggerState.call(this, unit, engine, state, duration);
+  };
+}
+
+function installFlyShoeHeadlessSpecialRule() {
+  if (globalThis[FLY_SHOE_SERVER_PATCH_FLAG]) return;
+  globalThis[FLY_SHOE_SERVER_PATCH_FLAG] = true;
+
+  const previousTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
+  BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunWithHeadlessVisualState(unit, ...args) {
+    const hadContact = Boolean(unit?._firstContactStun);
+    const result = previousTryFirstContactStun.call(this, unit, ...args);
+
+    // 服务端故意不加载 PNG/JSON 动画包，所以 core 的 hasAnimState(23, secondAttackStatus)
+    // 在 headless authority 中会是 false。眩晕结算仍发生，但若不补这个“状态协议”，
+    // 客户端永远收不到 forcedToken/secondAttackStatus，表现上就像多人飞鞋特殊攻击失效。
+    if (result && !hadContact && Number(unit?.cardId) === 23 && unit._firstContactStun) {
+      const duration = 0.85;
+      unit._forcedAnimState = 'secondAttackStatus';
+      unit._forcedAnimStartedAt = Number(this.time) || 0;
+      unit._forcedAnimUntil = Math.max(Number(unit._forcedAnimUntil) || 0, this.time + duration);
+    }
+    return result;
   };
 }
 
@@ -63,6 +86,7 @@ export function installPvpGameplayFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
   installAuthoritativeAnimationStartTracking();
+  installFlyShoeHeadlessSpecialRule();
   installBattleAttackTimingFix();
   installProjectileImpactAlignmentFinal();
   installBossCommanderOnlyRule();
