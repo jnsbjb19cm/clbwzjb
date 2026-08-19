@@ -112,6 +112,7 @@ import { installBattleImpactSafetyFinal } from './ui/BattleImpactSafetyFinal.js'
 import { installBattleUnitHaloFinal } from './ui/BattleUnitHaloFinal.js';
 import { installUnitAnimationViewportFinal } from './ui/UnitAnimationViewportFinal.js';
 import { installBattlePresentationCompletion20260811 } from './ui/BattlePresentationCompletion20260811.js';
+import { schedulePvpProjectileContinuity20260819 } from './ui/PvpProjectileContinuity20260819.js';
 import { RoomUtilityOverlay } from './ui/RoomUtilityOverlay.js';
 import { App } from './ui/App.js';
 
@@ -185,6 +186,7 @@ installBattleImpactSafetyFinal();
 installBattleUnitHaloFinal();
 installUnitAnimationViewportFinal();
 installBattlePresentationCompletion20260811();
+schedulePvpProjectileContinuity20260819();
 
 const app = new App(document.getElementById('app'));
 const roomUtilityOverlay = new RoomUtilityOverlay(app);
