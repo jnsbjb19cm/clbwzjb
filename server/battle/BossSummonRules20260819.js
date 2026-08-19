@@ -3,6 +3,8 @@ import { CoopBossBattle } from './CoopBossBattle.js';
 const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
 
 const PATCH_FLAG = Symbol.for('clbwzzz.bossSummonRules20260819');
+const ENEMY_DEPLOY_MIN_COL = 7;
+const ENEMY_DEPLOY_MAX_COL = 11;
 
 const DIFFICULTY_SUMMON_PROFILE = {
   简单: { batchSize: 3, intervalFactor: 1.0, craftQuality: 1, star: 0 },
@@ -59,6 +61,41 @@ function effectiveMinionCap(battle) {
   return Math.max(configured, profile.batchSize * 3 + 2);
 }
 
+function enemySpawnCells(battle) {
+  const configured = Math.round(Number(battle.bossInfo?.minionSpawnCol ?? 10));
+  const preferred = Math.max(ENEMY_DEPLOY_MIN_COL, Math.min(ENEMY_DEPLOY_MAX_COL, configured));
+  const columns = Array.from(
+    { length: ENEMY_DEPLOY_MAX_COL - ENEMY_DEPLOY_MIN_COL + 1 },
+    (_, index) => ENEMY_DEPLOY_MIN_COL + index,
+  ).sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a);
+
+  const cells = [];
+  for (const col of columns) {
+    for (let lane = 0; lane < 5; lane += 1) cells.push({ lane, col });
+  }
+  return cells;
+}
+
+function cellIsFreeForBossSummon(battle, lane, col) {
+  return !(battle.engine.getUnitsAt?.(lane, col) ?? []).some((unit) =>
+    unit?.alive && unit.pvpNeutral !== true,
+  );
+}
+
+function pickBossSpawnCell(battle) {
+  const cells = enemySpawnCells(battle);
+  if (!cells.length) return null;
+  const start = Math.max(0, Math.floor(Number(battle.bossMinionSpawnCursor) || 0)) % cells.length;
+  for (let offset = 0; offset < cells.length; offset += 1) {
+    const index = (start + offset) % cells.length;
+    const cell = cells[index];
+    if (!cellIsFreeForBossSummon(battle, cell.lane, cell.col)) continue;
+    battle.bossMinionSpawnCursor = (index + 1) % cells.length;
+    return cell;
+  }
+  return null;
+}
+
 function spawnOne(battle, { immobileOnly = false } = {}) {
   if (!battle.bossUnit?.alive) return null;
   if (battle.activeBossMinions().length >= effectiveMinionCap(battle)) return null;
@@ -68,8 +105,12 @@ function spawnOne(battle, { immobileOnly = false } = {}) {
   const profile = profileOf(battle);
   const poolOffset = immobileOnly ? (battle.bossMinionWave ?? 0) : battle.bossMinionCount;
   const card = pool[Math.max(0, Number(poolOffset) || 0) % pool.length];
-  const lane = battle.bossMinionCount % 5;
-  const col = Math.max(0, Math.min(11, Number(battle.bossInfo?.minionSpawnCol ?? 10)));
+  const spawnCell = pickBossSpawnCell(battle);
+  if (!spawnCell) {
+    battle.engine.pushLog?.(`【${battle.bossInfo.name}】召唤区域已满，本次不再叠放单位`);
+    return null;
+  }
+  const { lane, col } = spawnCell;
   const unit = new BattleUnit({
     card,
     lane,
