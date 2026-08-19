@@ -91,6 +91,9 @@ jobs:
       - name: Verify cooperative BOSS authority
         run: npm run verify:coop-boss
 
+      - name: Verify BOSS commander never hijacks normal targeting
+        run: node scripts/verify-boss-commander-targeting-20260819.mjs
+
       - name: Build production bundle
         run: npm run build
 
