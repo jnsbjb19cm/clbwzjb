@@ -23,8 +23,17 @@ function isRealImmobileCard(unit) {
     unit?.alive
     && !unit.pvpNeutral
     && unit.bossCommanderOnly !== true
-    && Number.isFinite(Number(unit.cardId))
     && !unit.isMovable?.(),
+  );
+}
+
+function isOwnMovableUnit(unit, side) {
+  return Boolean(
+    unit?.alive
+    && !unit.pvpNeutral
+    && unit.bossCommanderOnly !== true
+    && unit.team === side
+    && unit.isMovable?.(),
   );
 }
 
@@ -38,8 +47,15 @@ function enemyUnitsInCell(battle, lane, col, side) {
 }
 
 function validateLatestCellRule(battle, lane, col, side, card, movable) {
-  if (movable) return;
   const units = battle.engine.getUnitsAt(lane, col);
+  if (movable) {
+    // 可移动卡沿用原规则：敌军或己方不可移动卡不挡放置，
+    // 但同格已经有己方可移动单位时不能再叠第二个可移动单位。
+    if (units.some((unit) => isOwnMovableUnit(unit, side))) {
+      throw new Error('该格已有己方可移动单位');
+    }
+    return;
+  }
   if (Number(card.id) === ALIEN_SENTINEL_CARD_ID) {
     if (!enemyUnitsInCell(battle, lane, col, side).length) {
       throw new Error('外星哨兵只能放置在有敌方单位的格子上');
