@@ -101,17 +101,16 @@ const ranged = new BattleUnit({ card: db.getById(1), lane: 0, col: 4, team: 'pla
 ranged.uid = 910002;
 ranged.atkTimer = 0;
 battle.engine.units.push(ranged);
-assert.equal(battle.engine.tryAttack(ranged), true, 'cross-lane ranged card should schedule a BOSS/base attack');
+assert.equal(battle.engine.tryAttack(ranged), true, 'cross-lane ranged card should schedule a normal base attack');
 const bossShotAction = battle.engine._pendingAttackReleases?.find((item) => item.sourceUid === ranged.uid);
-assert.ok(bossShotAction?.targetBase === 'enemy', 'test precondition: initial target protocol should still be enemy base');
+assert.ok(bossShotAction?.targetBase === 'enemy', 'test precondition: target protocol should be enemy base');
 battle.engine.time = Number(bossShotAction.at);
 battle.engine.tick(0);
 const bossShot = battle.engine.projectiles.find((projectile) => Number(projectile.sourceUid) === ranged.uid);
-assert.ok(bossShot, 'BOSS-routed ranged attack must create a projectile');
-assert.equal(Number(bossShot.targetUid), Number(battle.bossUnit.uid), 'projectile must target visible BOSS uid, not hidden base');
-assert.equal(Number(bossShot.hitLane), Number(battle.bossUnit.lane), 'projectile endpoint lane must be BOSS lane');
-assert.equal(Number(bossShot.hitCol), Number(battle.bossUnit.col), 'projectile endpoint col must be BOSS col');
-assert.equal(bossShot.targetBase, null, 'BOSS-routed projectile must not keep pillar/base target');
+assert.ok(bossShot, 'base-bound ranged attack must create a projectile');
+assert.equal(bossShot.targetBase, 'enemy', 'BOSS commander must not replace the enemy-base projectile target');
+assert.equal(bossShot.targetUid, null, 'ordinary base projectile must not target the visible BOSS uid');
+assert.equal(Number(bossShot.hitLane), Number(ranged.lane), 'ordinary projectile must remain in the shooter lane');
 
 battle.setSkillLoadout(1, [503, null, null, null, null, null], 100);
 const cast = battle.castSkill(1, { skillId: 503 });
