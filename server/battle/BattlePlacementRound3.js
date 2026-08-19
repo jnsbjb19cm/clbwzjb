@@ -49,11 +49,18 @@ function validateLatestCellRule(battle, lane, col, side, card, movable) {
   if (units.some(isRealImmobileCard)) throw new Error('该格已有不可移动卡牌');
 }
 
-function validatePvpColumns(team, movable, col) {
+function validatePvpColumns(team, movable, col, cardId) {
   if (col < 0 || col > 11) throw new Error('放置位置无效');
-  if (!movable) return;
-  if (team === 'blue' && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
-  if (team === 'red' && col < 9) throw new Error('可移动卡牌只能放在己方靠基地3列');
+  const sentinel = Number(cardId) === ALIEN_SENTINEL_CARD_ID;
+  if (movable) {
+    if (team === 'blue' && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
+    if (team === 'red' && col < 9) throw new Error('可移动卡牌只能放在己方靠基地3列');
+    return;
+  }
+  // 外星哨兵保留特殊敌格部署例外；普通不可移动卡严格限制在己方5×5区域。
+  if (sentinel) return;
+  if (team === 'blue' && col > 4) throw new Error('不可移动卡牌只能放在己方5列');
+  if (team === 'red' && col < 7) throw new Error('不可移动卡牌只能放在己方5列');
 }
 
 function normalizeInstance(payload = {}) {
@@ -62,8 +69,8 @@ function normalizeInstance(payload = {}) {
   return { craftQuality, strengthLv, star: strengthLv };
 }
 
-function withLegacyPvpColumnBypass(battle, movable, callback) {
-  if (movable) return callback();
+function withLegacyPvpColumnBypass(battle, enabled, callback) {
+  if (!enabled) return callback();
   const previousValidCol = battle.validCol;
   battle.validCol = () => true;
   try {
@@ -135,7 +142,7 @@ function resolveAlienSentinels(battle) {
   }
 }
 
-function deployBossStaticAnywhere(battle, userId, payload, card, lane, col) {
+function deployBossSentinelAnywhere(battle, userId, payload, card, lane, col) {
   const resource = battle.resourcesOf(userId);
   const cost = battle.deployCost(card);
   if (resource.sun < cost.sun || resource.food < cost.food) {
@@ -177,12 +184,12 @@ export function installBattlePlacementRound3() {
     const col = finiteInt(payload.col);
     if (lane < 0 || lane > 4) throw new Error('行数无效');
     const movable = Number(card.moveSpeed) > 0;
-    validatePvpColumns(team, movable, col);
+    const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
+    validatePvpColumns(team, movable, col, card.id);
     const side = team === 'red' ? 'enemy' : 'player';
     validateLatestCellRule(this, lane, col, side, card, movable);
-    const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
 
-    const result = withLegacyPvpColumnBypass(this, movable, () =>
+    const result = withLegacyPvpColumnBypass(this, sentinel, () =>
       withLegacyOwnFixedBypass(this, lane, col, side, sentinel, () =>
         previousPvpDeploy.call(this, userId, payload)));
     if (sentinel) armAlienSentinel(this, findDeployedUnit(this, result.unit), lane, col);
@@ -208,18 +215,19 @@ export function installBattlePlacementRound3() {
       return previousBossDeploy.call(this, userId, payload);
     }
     const movable = Number(card.moveSpeed) > 0;
-    if (movable && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
-    validateLatestCellRule(this, lane, col, 'player', card, movable);
     const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
+    if (movable && col > 2) throw new Error('可移动卡牌只能放在己方靠基地3列');
+    if (!movable && !sentinel && col > 4) throw new Error('不可移动卡牌只能放在己方5列');
+    validateLatestCellRule(this, lane, col, 'player', card, movable);
 
     let result;
-    if (movable) {
-      result = previousBossDeploy.call(this, userId, payload);
-    } else if (col <= 4) {
-      result = withLegacyOwnFixedBypass(this, lane, col, 'player', sentinel, () =>
+    if (sentinel && col > 4) {
+      result = deployBossSentinelAnywhere(this, userId, payload, card, lane, col);
+    } else if (sentinel) {
+      result = withLegacyOwnFixedBypass(this, lane, col, 'player', true, () =>
         previousBossDeploy.call(this, userId, payload));
     } else {
-      result = deployBossStaticAnywhere(this, userId, payload, card, lane, col);
+      result = previousBossDeploy.call(this, userId, payload);
     }
     if (sentinel) armAlienSentinel(this, findDeployedUnit(this, result.unit), lane, col);
     return result;
