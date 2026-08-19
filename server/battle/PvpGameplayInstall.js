@@ -67,6 +67,38 @@ function installBossCommanderOnlyRule() {
     return result;
   };
 
+  // Commander 是纯展示/指挥模型：从所有普通战斗 seam 中剔除。
+  const previousIsValidEnemyTarget = BattleEngine.prototype.isValidEnemyTarget;
+  BattleEngine.prototype.isValidEnemyTarget = function isValidEnemyTargetWithoutCommander(attacker, enemy) {
+    if (enemy?.bossCommanderOnly === true) return false;
+    return previousIsValidEnemyTarget.call(this, attacker, enemy);
+  };
+
+  const previousBlocksMovement = BattleEngine.prototype.blocksMovement;
+  BattleEngine.prototype.blocksMovement = function blocksMovementWithoutCommander(blocker, mover) {
+    if (blocker?.bossCommanderOnly === true) return false;
+    return previousBlocksMovement.call(this, blocker, mover);
+  };
+
+  const previousContactEnemies = BattleEngine.prototype.contactEnemies;
+  BattleEngine.prototype.contactEnemies = function contactEnemiesWithoutCommander(unit) {
+    return previousContactEnemies.call(this, unit).filter((enemy) => enemy?.bossCommanderOnly !== true);
+  };
+
+  // 普通直线/抛物线弹的扫掠碰撞也不能撞到 commander。
+  const previousUpdateProjectiles = BattleEngine.prototype.updateProjectiles;
+  BattleEngine.prototype.updateProjectiles = function updateProjectilesWithoutCommander(dt) {
+    const commanders = (this.units ?? []).filter((unit) => unit?.bossCommanderOnly === true);
+    if (!commanders.length) return previousUpdateProjectiles.call(this, dt);
+    const originalUnits = this.units;
+    this.units = originalUnits.filter((unit) => unit?.bossCommanderOnly !== true);
+    try {
+      return previousUpdateProjectiles.call(this, dt);
+    } finally {
+      this.units = originalUnits;
+    }
+  };
+
   const previousTryAttack = BattleEngine.prototype.tryAttack;
   BattleEngine.prototype.tryAttack = function tryAttackWithBossCommanderRule(unit, ...args) {
     if (unit?.bossCommanderOnly === true) {
