@@ -35,6 +35,8 @@ jobs:
           latest=$?
           node scripts/verify-production-placement-install-order-20260819.mjs
           placement_order=$?
-          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ] || [ "$placement_order" -ne 0 ]; then
+          node scripts/verify-authority-projectile-release-latency-20260819.mjs
+          projectile_latency=$?
+          if [ "$commander" -ne 0 ] || [ "$latest" -ne 0 ] || [ "$placement_order" -ne 0 ] || [ "$projectile_latency" -ne 0 ]; then
             exit 1
           fi
