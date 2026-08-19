@@ -16,6 +16,33 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function authoritativeStart(data, now, duration, serverUntil) {
+  const explicit = Number(data?.animStartedAt);
+  if (Number.isFinite(explicit)) return Math.min(now, explicit);
+  if (serverUntil > 0 && duration > 0) return Math.min(now, Math.max(0, serverUntil - duration));
+  return now;
+}
+
+function seedAnimationClock(unit, state, elapsed, now) {
+  const key = String(unit?.res ?? '');
+  let pack = unitAnimPlayer.ready.get(key);
+  if (!pack) {
+    unitAnimPlayer.ensureLoaded([key]);
+    pack = unitAnimPlayer.ready.get(key);
+  }
+  if (!pack) return;
+
+  let drawState = state;
+  if (state === 'attacking') {
+    drawState = unitAnimPlayer.pickDrawState(pack, unit, { time: now })?.state ?? 'attacking';
+  }
+  if (!pack.meta?.animations?.[drawState]?.frames?.length) return;
+
+  unitAnimPlayer.resetClock(unit);
+  unitAnimPlayer.clocks.set(`${unit.uid}:${drawState}`, Math.max(0, elapsed));
+  unitAnimPlayer.lastDrawTimes.set(unit.uid, now);
+}
+
 function beginAttackWindow(unit, data, now) {
   const token = Number(data.attackToken) || 0;
   const tokenChanged = token > 0 && token !== unit.__pvpContinuityAttackToken;
@@ -23,14 +50,18 @@ function beginAttackWindow(unit, data, now) {
   const duration = Math.max(0.18, unitAnimPlayer.resolveAttackDuration(unit));
   const serverUntil = finite(data.animUntil);
 
-  // 只有新的攻击令牌，或旧协议第一次进入 attacking 时，才从当前时刻开启完整动画。
-  // 同一个令牌会出现在多份 20Hz 快照中，不能每次都 now + duration，
-  // 否则攻击动作会被无限续期，单位一直卡在攻击状态。
+  // 联机动画必须加入服务器已经推进到的时间点，而不是“收到快照后从第0帧重播”。
+  // 否则 RTT / 20Hz 快照延迟会被额外叠加成一整段攻击动作的卡顿。
   if (tokenChanged || (!token && enteredState)) {
     if (token) unit.__pvpContinuityAttackToken = token;
-    unit.__pvpContinuityAttackStartedAt = now;
-    unit._attackAnimUntil = Math.max(serverUntil, now + duration);
-    unitAnimPlayer.resetClock(unit);
+    const startedAt = authoritativeStart(data, now, duration, serverUntil);
+    const elapsed = Math.max(0, now - startedAt);
+    unit.__pvpContinuityAttackStartedAt = startedAt;
+    unit._attackAnimStartedAt = startedAt;
+    unit._attackAnimUntil = serverUntil > now
+      ? serverUntil
+      : Math.max(now + 0.02, startedAt + duration);
+    seedAnimationClock(unit, 'attacking', elapsed, now);
     return;
   }
 
@@ -51,9 +82,14 @@ function beginSpecialWindow(unit, data, state, now) {
   unit._forcedAnimState = state;
   if (tokenChanged || (!token && enteredState)) {
     if (token) unit.__pvpContinuitySpecialToken = token;
-    unit.__pvpContinuitySpecialStartedAt = now;
-    unit._forcedAnimUntil = Math.max(serverUntil, now + duration);
-    unitAnimPlayer.resetClock(unit);
+    const startedAt = authoritativeStart(data, now, duration, serverUntil);
+    const elapsed = Math.max(0, now - startedAt);
+    unit.__pvpContinuitySpecialStartedAt = startedAt;
+    unit._forcedAnimStartedAt = startedAt;
+    unit._forcedAnimUntil = serverUntil > now
+      ? serverUntil
+      : Math.max(now + 0.02, startedAt + duration);
+    seedAnimationClock(unit, state, elapsed, now);
   } else {
     unit._forcedAnimUntil = Math.max(finite(unit._forcedAnimUntil), serverUntil);
   }
@@ -140,5 +176,7 @@ export function installPvpAnimationContinuityFinal() {
     enabled: true,
     tokenGated: true,
     repeatedSnapshotExtendsWindow: false,
+    joinsAuthoritativeTimeline: true,
+    packetReceiptDoesNotRestartAnimation: true,
   });
 }
