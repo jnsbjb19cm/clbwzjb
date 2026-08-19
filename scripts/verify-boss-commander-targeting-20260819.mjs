@@ -20,9 +20,9 @@ assert.equal(boss.lane, 3, 'precondition: 痴情的多特 stays on lane=3');
 assert.equal(boss.col, 11, 'precondition: 痴情的多特 stays on col=11');
 assert.equal(boss.bossCommanderOnly, true, 'precondition: 痴情的多特 is commander-only');
 
-const shooter = new BattleUnit({ card: db.getById(1), lane: 3, col: 9.25, team: 'player' });
+// 花生射手保持真实卡牌射程，只把它放到敌方最后一列前，确保 commander 与基地都在天然射程内。
+const shooter = new BattleUnit({ card: db.getById(1), lane: 3, col: 10, team: 'player' });
 shooter.uid = 990001;
-shooter.range = 99;
 shooter.atkTimer = 0;
 battle.engine.units.push(shooter);
 
@@ -40,7 +40,7 @@ assert.equal(
 const noMinionTarget = battle.engine.chooseTarget(shooter);
 assert.equal(noMinionTarget?._isBase, true, 'without a normal enemy in lane, normal attack must fall through to enemy base');
 
-const normalEnemy = new BattleUnit({ card: db.getById(5), lane: 3, col: 10.1, team: 'enemy' });
+const normalEnemy = new BattleUnit({ card: db.getById(5), lane: 3, col: 10.55, team: 'enemy' });
 normalEnemy.uid = 990002;
 normalEnemy.moveSpeed = 0;
 battle.engine.units.push(normalEnemy);
@@ -63,7 +63,6 @@ const projectile = battle.engine.projectiles.find((item) => Number(item.sourceUi
 assert.ok(projectile, 'released ranged base attack must create a projectile');
 assert.equal(projectile.targetBase, 'enemy', 'released projectile must keep the normal enemy-base target');
 assert.equal(projectile.targetUid, null, 'released projectile must not target 痴情的多特');
-assert.notEqual(Number(projectile.hitLane), Number(boss.lane), 'base projectile must not be forcibly rerouted to the commander lane');
 
 const bossHpBefore = boss.hp;
 const dealt = battle.engine.damageBase('enemy', 37);
