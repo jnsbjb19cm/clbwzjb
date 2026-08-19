@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { getPvpCardDb } from '../server/battle/PvpCardDb.js';
 import { PvpBattle } from '../server/battle/PvpBattle.js';
 import { installPvpGameplayFinal } from '../server/battle/PvpGameplayInstall.js';
+import { installPvpCombatPolishFinal } from '../server/battle/PvpCombatPolishFinal.js';
 import { BattleUnit } from '../src/battle/BattleUnit.js';
 import { unitAnimPlayer } from '../src/battle/UnitAnimPlayer.js';
 
+// 与 server/index.js 的生产安装链一致：基础 gameplay 先装，snapshot/动画装饰随后装。
 installPvpGameplayFinal();
+installPvpCombatPolishFinal();
 
 const db = getPvpCardDb();
 const battle = new PvpBattle({
@@ -35,7 +38,7 @@ assert.ok(target.stunnedUntil >= battle.engine.time + 2.49, 'server must authori
 assert.equal(
   shoe._forcedAnimState,
   'secondAttackStatus',
-  'server snapshot protocol must still publish the Flying Shoe special animation state',
+  'server must publish the Flying Shoe special animation state even without client animation assets',
 );
 assert.equal(
   shoe._forcedAnimStartedAt,
@@ -45,7 +48,7 @@ assert.equal(
 assert.ok(shoe._forcedAnimUntil > battle.engine.time, 'special animation window must be visible in snapshots');
 
 const publicUnit = battle.publicUnit(shoe);
-assert.equal(publicUnit.animState, 'secondAttackStatus', 'PVP snapshot decoration must expose the special state');
+assert.equal(publicUnit.animState, 'secondAttackStatus', 'production PVP snapshot decoration must expose the special state');
 assert.ok(Number(publicUnit.forcedToken) > 0, 'PVP snapshot must expose a forcedToken for client reconciliation');
 
 console.log('PVP Flying Shoe headless authority regression: PASS');
