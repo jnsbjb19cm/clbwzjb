@@ -69,20 +69,25 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
     (unit) => unit?.alive && !unit.pvpNeutral && unit.bossCommanderOnly !== true,
   );
 
-  if (!movable && sentinel) {
+  if (movable) {
+    // 可移动卡沿用原规则：敌军/己方不可移动卡不挡部署；同格已有己方可移动单位则拒绝。
+    if (cellUnits.some((unit) => unit.team === 'player' && unit.isMovable?.())) {
+      if (!silent) engine.lastDeployError = '该格已有己方可移动单位';
+      return false;
+    }
+  } else if (sentinel) {
     if (!cellUnits.some((unit) => unit.team !== 'player')) {
       if (!silent) engine.lastDeployError = '外星哨兵只能放置在有敌方单位的格子上';
       return false;
     }
-  } else if (!movable) {
+  } else {
     // 普通不可移动卡只允许己方5×5；区域内只要已有不可移动卡就不能再次叠放。
     // 可移动单位不会占用不可移动卡的放置资格。
-    if (cellUnits.some((unit) => Number.isFinite(Number(unit.cardId)) && !unit.isMovable?.())) {
+    if (cellUnits.some((unit) => !unit.isMovable?.())) {
       if (!silent) engine.lastDeployError = '该格已有不可移动卡牌';
       return false;
     }
   }
-  // 可移动卡继续沿用原规则：靠己方3列，且不新增同格占位限制。
 
   if (!engine.trainingMode) {
     const cost = engine.getDeployCost?.(card) ?? { sun: 0, food: 0 };
