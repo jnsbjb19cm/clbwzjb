@@ -37,6 +37,15 @@ function localBase(view, canonicalBase) {
   return canonicalBase;
 }
 
+function launchPath(view, data) {
+  return {
+    startCol: localCol(view, data.flightStartCol ?? data.startCol),
+    startLane: finite(data.flightStartLane, data.lane),
+    endCol: localCol(view, data.flightEndCol ?? data.hitCol),
+    endLane: finite(data.flightEndLane, finite(data.hitLane, data.lane)),
+  };
+}
+
 function latestSnapshotAlreadyRemoved(view, payload, projectileId) {
   if (view.__pvpProjectileDespawnedIds?.has?.(projectileId)) return true;
   const eventT = finite(payload?.t, Number.POSITIVE_INFINITY);
@@ -48,18 +57,17 @@ function latestSnapshotAlreadyRemoved(view, payload, projectileId) {
 }
 
 function createProjectile(view, data) {
-  const startCol = localCol(view, data.startCol);
-  const hitCol = localCol(view, data.hitCol);
-  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol);
-  const attackerCol = localCol(view, data.attackerCol ?? data.startCol);
+  const path = launchPath(view, data);
+  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol ?? data.flightEndCol);
+  const attackerCol = localCol(view, data.attackerCol ?? data.startCol ?? data.flightStartCol);
   const owner = localTeam(view, data.owner);
 
-  return new Projectile({
+  const projectile = new Projectile({
     owner,
-    lane: finite(data.lane),
-    startCol,
-    hitLane: finite(data.hitLane, data.lane),
-    hitCol,
+    lane: path.startLane,
+    startCol: path.startCol,
+    hitLane: path.endLane,
+    hitCol: path.endCol,
     resolveCol,
     damage: finite(data.damage),
     trajectory: data.trajectory,
@@ -75,24 +83,26 @@ function createProjectile(view, data) {
     visualOnly: Boolean(data.visualOnly),
     pierce: Boolean(data.pierce),
   });
+  if (Number.isFinite(Number(data.arcHeight))) projectile._arcHeight = Math.max(0, Number(data.arcHeight));
+  return projectile;
 }
 
 function applyLaunchPayload(view, projectile, payload) {
   const data = payload.projectile;
-  const startCol = localCol(view, data.startCol);
-  const hitCol = localCol(view, data.hitCol);
-  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol);
-  const attackerCol = localCol(view, data.attackerCol ?? data.startCol);
-  const targetX = localCol(view, data.x ?? data.startCol);
-  const targetY = finite(data.y, data.lane);
+  const path = launchPath(view, data);
+  const hitCol = localCol(view, data.hitCol ?? data.flightEndCol);
+  const resolveCol = localCol(view, data.resolveCol ?? data.hitCol ?? data.flightEndCol);
+  const attackerCol = localCol(view, data.attackerCol ?? data.startCol ?? data.flightStartCol);
+  const targetX = localCol(view, data.x ?? data.flightStartCol ?? data.startCol);
+  const targetY = finite(data.y, path.startLane);
   const owner = localTeam(view, data.owner);
 
   projectile.id = Number(data.id);
   projectile.owner = owner;
-  projectile.lane = finite(data.lane);
-  projectile.startCol = startCol;
-  projectile.sourceCol = startCol;
-  projectile.hitLane = finite(data.hitLane, data.lane);
+  projectile.lane = path.startLane;
+  projectile.startCol = path.startCol;
+  projectile.sourceCol = path.startCol;
+  projectile.hitLane = finite(data.hitLane, path.endLane);
   projectile.hitCol = hitCol;
   projectile.resolveCol = resolveCol;
   projectile.targetBase = localBase(view, data.targetBase);
@@ -101,10 +111,12 @@ function applyLaunchPayload(view, projectile, payload) {
   projectile.launched = data.launched !== false;
   projectile.done = false;
 
-  projectile.flightStartCol = startCol;
-  projectile.flightStartLane = finite(data.lane);
-  projectile.flightEndCol = hitCol;
-  projectile.flightEndLane = finite(data.hitLane, data.lane);
+  // These four values are the server Projectile's immutable launch solution.
+  projectile.flightStartCol = path.startCol;
+  projectile.flightStartLane = path.startLane;
+  projectile.flightEndCol = path.endCol;
+  projectile.flightEndLane = path.endLane;
+  if (Number.isFinite(Number(data.arcHeight))) projectile._arcHeight = Math.max(0, Number(data.arcHeight));
 
   const localNow = performance.now();
   const timelineEnabled = configureProjectileServerTimeline(
@@ -168,8 +180,6 @@ function adoptSnapshotTimelines(view, snapshot) {
     const projectile = locals.get(Number(data.id));
     if (!projectile) continue;
 
-    // AuthoritySync may have copied the snapshot X into its bookkeeping. The timeline contract
-    // immediately replaces that value before the next render, so snapshot cadence cannot rewind it.
     const enabled = configureProjectileServerTimeline(
       projectile,
       {
@@ -182,11 +192,13 @@ function adoptSnapshotTimelines(view, snapshot) {
       localNow,
     );
     if (!enabled) continue;
+    const path = launchPath(view, data);
     projectile.__serverTimelineView = view;
-    projectile.flightStartCol = localCol(view, data.startCol);
-    projectile.flightStartLane = finite(data.lane);
-    projectile.flightEndCol = localCol(view, data.hitCol);
-    projectile.flightEndLane = finite(data.hitLane, data.lane);
+    projectile.flightStartCol = path.startCol;
+    projectile.flightStartLane = path.startLane;
+    projectile.flightEndCol = path.endCol;
+    projectile.flightEndLane = path.endLane;
+    if (Number.isFinite(Number(data.arcHeight))) projectile._arcHeight = Math.max(0, Number(data.arcHeight));
     applyProjectileServerTimeline(view, projectile, localNow);
   }
 }
