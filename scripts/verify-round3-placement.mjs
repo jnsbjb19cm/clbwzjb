@@ -32,8 +32,11 @@ const movable = battle.deploy(1, { cardId: 3, lane: 0, col: 0 });
 assert.equal(movable.unit.cardId, 3, '敌方单位所在格仍应允许己方可移动单位放置');
 const fixed = battle.deploy(1, { cardId: 1, lane: 0, col: 0 });
 assert.equal(fixed.unit.cardId, 1, '不可移动单位应允许与可移动单位同格');
-const secondMovable = battle.deploy(1, { cardId: 5, lane: 0, col: 0 });
-assert.equal(secondMovable.unit.cardId, 5, '可移动卡唯一位置限制是靠己方三列，同格可继续放置');
+assert.throws(
+  () => battle.deploy(1, { cardId: 5, lane: 0, col: 0 }),
+  /已有己方可移动|已有.*可移动/,
+  '可移动卡沿用原规则：同格已有己方可移动单位时不能再放第二个',
+);
 assert.throws(
   () => battle.deploy(1, { cardId: 2, lane: 0, col: 0 }),
   /不可移动|已有/,
@@ -61,8 +64,11 @@ assert.throws(
 );
 const redMovable = redBattle.deploy(2, { cardId: 3, lane: 1, col: 9 });
 assert.equal(redMovable.unit.team, 'enemy', '红方单位必须映射到 enemy 阵营');
-const redSecondMovable = redBattle.deploy(2, { cardId: 5, lane: 1, col: 9 });
-assert.equal(redSecondMovable.unit.cardId, 5, '红方同格第二个可移动单位也应允许');
+assert.throws(
+  () => redBattle.deploy(2, { cardId: 5, lane: 1, col: 9 }),
+  /已有己方可移动|已有.*可移动/,
+  '红方同格已有己方可移动单位时也必须阻止第二张可移动卡',
+);
 const redFixed = redBattle.deploy(2, { cardId: 1, lane: 1, col: 9 });
 assert.equal(redFixed.unit.cardId, 1, '红方不可移动单位仍可与可移动单位同格');
 const redFixedEdge = redBattle.deploy(2, { cardId: 1, lane: 2, col: 7 });
@@ -84,8 +90,11 @@ grantResources(boss, 3);
 addEnemyAt(boss.engine, 4, 1);
 const bossMovable = boss.deploy(3, { cardId: 3, lane: 4, col: 1 });
 assert.equal(bossMovable.unit.cardId, 3, 'BOSS 模式敌方单位不能阻止己方可移动单位放置');
-const bossSecondMovable = boss.deploy(3, { cardId: 5, lane: 4, col: 1 });
-assert.equal(bossSecondMovable.unit.cardId, 5, 'BOSS 模式同格第二个可移动单位也应允许');
+assert.throws(
+  () => boss.deploy(3, { cardId: 5, lane: 4, col: 1 }),
+  /已有己方可移动|已有.*可移动/,
+  'BOSS 模式同格已有己方可移动单位时也不能再放第二个可移动单位',
+);
 const bossFixed = boss.deploy(3, { cardId: 1, lane: 4, col: 1 });
 assert.equal(bossFixed.unit.cardId, 1, 'BOSS 模式不可移动单位仍可与可移动单位同格');
 assert.throws(
