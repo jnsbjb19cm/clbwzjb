@@ -5,32 +5,16 @@ import { PvpBattle } from './PvpBattle.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpCombatPolishFinal');
 const LANES = 5;
-const COLS = 12;
 const NEUTRAL_ICE_CARD_ID = 1000;
-const BLUE_STATIC_COLS = new Set([0, 1, 2, 3, 4]);
-const BLUE_MOVABLE_COLS = new Set([0, 1, 2]);
-const RED_STATIC_COLS = new Set([7, 8, 9, 10, 11]);
-const RED_MOVABLE_COLS = new Set([9, 10, 11]);
 
 function round2(value) {
   return Math.round((Number(value) || 0) * 100) / 100;
-}
-
-function normalizeInstance(payload = {}) {
-  const craftQuality = Math.max(1, Math.min(5, Math.round(Number(payload.craftQuality) || 1)));
-  const strengthLv = Math.max(0, Math.min(6, Math.round(Number(payload.strengthLv ?? payload.star) || 0)));
-  return { craftQuality, strengthLv, star: strengthLv };
 }
 
 function swapBattleTeam(team) {
   if (team === 'player') return 'enemy';
   if (team === 'enemy') return 'player';
   return team;
-}
-
-function placementColumns(team, movable) {
-  if (team === 'red') return movable ? RED_MOVABLE_COLS : RED_STATIC_COLS;
-  return movable ? BLUE_MOVABLE_COLS : BLUE_STATIC_COLS;
 }
 
 function resolveAnimState(battle, unit) {
@@ -229,58 +213,12 @@ export function installPvpCombatPolishFinal() {
     };
   };
 
-  PvpBattle.prototype.deploy = function deployWithOriginalPvpRules(userId, payload = {}) {
+  // 这里只补中立冰山与表现元数据，不再重写 deploy。真正的放卡规则已经由
+  // BattlePlacementRound3 安装；重新实现 deploy 会把最新规则覆盖回旧“五列/同格限制”。
+  const previousDeploy = PvpBattle.prototype.deploy;
+  PvpBattle.prototype.deploy = function deployWithCombatPolish(userId, payload = {}) {
     ensureNeutralIce(this);
-    if (this.status !== 'playing') throw new Error('战斗已结束');
-    const team = this.teamOf(userId);
-    if (!team) throw new Error('你不是本房间玩家');
-
-    const lane = Math.floor(Number(payload.lane));
-    const col = Math.floor(Number(payload.col));
-    if (lane < 0 || lane >= LANES || col < 0 || col >= COLS) throw new Error('放置位置无效');
-
-    const card = this.db.getById(Number(payload.cardId));
-    if (!card || card.isActiveSkill?.() || Number(card.type) === 4) {
-      throw new Error('卡牌不存在或不能直接部署');
-    }
-
-    const movable = Number(card.moveSpeed) > 0;
-    if (!placementColumns(team, movable).has(col)) {
-      throw new Error(movable
-        ? '可移动卡牌只能放在己方靠基地3列'
-        : '不可移动卡牌只能放在己方5列');
-    }
-
-    const side = team === 'red' ? 'enemy' : 'player';
-    const ownFixed = this.engine.getUnitsAt(lane, col).some((unit) =>
-      unit.alive && unit.team === side && !unit.isMovable?.());
-    if (!movable && ownFixed) {
-      throw new Error('该格已有己方不可移动单位');
-    }
-
-    const resource = this.resourcesOf(userId);
-    const cost = this.deployCost(card);
-    if (resource.sun < cost.sun || resource.food < cost.food) {
-      const name = cost.food > 0 ? '食物' : '阳光';
-      const amount = cost.food > 0 ? cost.food : cost.sun;
-      throw new Error(`${name}不足(需要 ${amount})`);
-    }
-
-    resource.sun -= cost.sun;
-    resource.food -= cost.food;
-    const instance = normalizeInstance(payload);
-    const unit = new BattleUnit({ card, lane, col, team: side, instance });
-    unit.uid = ++this.uidSeq;
-    unit.pvpOwnerUserId = Number(userId);
-    this.engine.initUnitSpawnFade(unit);
-    this.engine.units.push(unit);
-    this.engine.pushDeployEffect?.(lane, col, unit.craftQuality);
-    this.engine.pushLog(`【${card.name}】部署 → 第${lane + 1}路 ${col}列(${team})`);
-
-    return {
-      unit: this.publicUnit(unit),
-      resources: this.publicResources(userId),
-    };
+    return previousDeploy.call(this, userId, payload);
   };
 
   const previousCastSkill = PvpBattle.prototype.castSkill;
