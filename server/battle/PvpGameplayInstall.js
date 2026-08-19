@@ -14,6 +14,7 @@ const PATCH_FLAG = Symbol.for('clbwzzz.pvpGameplayInstall');
 const COMMANDER_PATCH_FLAG = Symbol.for('clbwzzz.bossCommanderOnlyFinal');
 const ANIMATION_START_PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritativeAnimationStartFinal');
 const FLY_SHOE_SERVER_PATCH_FLAG = Symbol.for('clbwzzz.pvpFlyShoeHeadlessSpecialFinal');
+const FLY_SHOE_EXACT_CONTACT_PATCH_FLAG = Symbol.for('clbwzzz.pvpFlyShoeExactFirstContact20260819');
 
 function installAuthoritativeAnimationStartTracking() {
   if (globalThis[ANIMATION_START_PATCH_FLAG]) return;
@@ -45,6 +46,63 @@ function installFlyShoeHeadlessSpecialRule() {
       unit._forcedAnimUntil = Math.max(Number(unit._forcedAnimUntil) || 0, this.time + duration);
     }
     return result;
+  };
+}
+
+function firstFlyShoeContact(engine, unit) {
+  const dir = unit?.team === 'player' ? 1 : -1;
+  const currentCol = Number(unit?.col) || 0;
+  const currentGrid = engine.getUnitGridCol(unit);
+  const nextGrid = currentGrid + dir;
+
+  const candidates = (engine.units ?? [])
+    .filter((enemy) => enemy?.alive && enemy !== unit)
+    .filter((enemy) => enemy.lane === unit.lane)
+    .filter((enemy) => engine.isValidEnemyTarget(unit, enemy))
+    .filter((enemy) => {
+      const ahead = dir * ((Number(enemy.col) || 0) - currentCol);
+      if (ahead < -0.05 || ahead > 0.75) return false;
+      const enemyGrid = engine.getUnitGridCol(enemy);
+      return enemyGrid === currentGrid || enemyGrid === nextGrid;
+    })
+    .sort((a, b) => {
+      const aAhead = dir * ((Number(a.col) || 0) - currentCol);
+      const bAhead = dir * ((Number(b.col) || 0) - currentCol);
+      if (Math.abs(aAhead - bAhead) > 1e-9) return aAhead - bAhead;
+      return (Number(a.uid) || 0) - (Number(b.uid) || 0);
+    });
+
+  return candidates[0] ?? null;
+}
+
+function installFlyShoeExactFirstContactRule() {
+  if (globalThis[FLY_SHOE_EXACT_CONTACT_PATCH_FLAG]) return;
+  globalThis[FLY_SHOE_EXACT_CONTACT_PATCH_FLAG] = true;
+
+  const previousTryFirstContactStun = BattleEngine.prototype.tryFirstContactStun;
+  BattleEngine.prototype.tryFirstContactStun = function tryFirstContactStunExactlyOne(unit, ...args) {
+    if (Number(unit?.cardId) !== 23) {
+      return previousTryFirstContactStun.call(this, unit, ...args);
+    }
+    if (!unit?.alive || unit._firstContactStun) return false;
+
+    const target = firstFlyShoeContact(this, unit);
+    if (!target) return false;
+
+    unit._firstContactStun = true;
+    unit._firstAttackDone = true;
+    unit._firstStrikeSpecialDone = true;
+
+    const duration = 0.85;
+    unit._forcedAnimState = 'secondAttackStatus';
+    unit._forcedAnimStartedAt = Number(this.time) || 0;
+    unit._forcedAnimUntil = Math.max(Number(unit._forcedAnimUntil) || 0, this.time + duration);
+    unit._flyShoeSpecialUntil = unit._forcedAnimUntil;
+    unit._flyShoeNormalAttackPending = true;
+
+    target.stunnedUntil = Math.max(Number(target.stunnedUntil) || 0, this.time + 2.5);
+    this.pushLog?.(`【${unit.name}】首次碰到 ${target.name}，击晕 2.5 秒`);
+    return true;
   };
 }
 
@@ -120,6 +178,7 @@ export function installPvpGameplayFinal() {
   installAuthoritativeAnimationStartTracking();
   installFlyShoeHeadlessSpecialRule();
   installBattleAttackTimingFix();
+  installFlyShoeExactFirstContactRule();
   installProjectileImpactAlignmentFinal();
   installBossCommanderOnlyRule();
   installPvpProjectileReleaseCalibrationFinal();
