@@ -107,17 +107,30 @@ function resolveHandIndexFromTransfer(dataTransfer, fallback) {
 }
 
 export class BattleView {
-  constructor(db, { cardInventory, heroSkills, onResourceChange, onHeroHpChange, onNavigate, boss = null, pvp = null } = {}) {
+  constructor(db, {
+    cardInventory,
+    heroSkills,
+    onResourceChange,
+    onHeroHpChange,
+    onBattleResult,
+    onQuestEvent,
+    onNavigate,
+    stageId = 1,
+    boss = null,
+    pvp = null,
+  } = {}) {
     this.db = db;
     this.cardInventory = cardInventory;
     this.heroSkills = heroSkills;
     this.onResourceChange = onResourceChange;
     this.onHeroHpChange = onHeroHpChange;
+    this.onBattleResult = onBattleResult;
+    this.onQuestEvent = onQuestEvent;
     this.onNavigate = onNavigate;
     this.boss = boss;
     this.pvp = pvp || null;
     this.phase = 'deck-select';
-    this.stageId = 1;
+    this.stageId = Number(stageId) || 1;
     this.trainingMode = false;
     this.deckSlots =
       DeckSelectView.loadSavedDeck(this.cardInventory, this.db) ??
@@ -138,6 +151,8 @@ export class BattleView {
     this.dragGhostRaf = null;
     this.dragGhostRes = null;
     this.dragGhostClock = 0;
+    this._resultReported = false;
+    this._resultAudioPlayed = false;
   }
 
   render(root) {
@@ -326,6 +341,7 @@ export class BattleView {
                 <div class="result-actions">
                   <button id="result-retry" class="btn-sm">再战</button>
                   <button id="result-next" class="btn-sm btn-ghost hidden">下一关</button>
+                  <button id="result-exit" class="btn-sm btn-ghost">退出战斗</button>
                 </div>
               </div>
             </div>
@@ -672,6 +688,21 @@ export class BattleView {
     }
     overlay.classList.remove('hidden');
     const win = this.engine.status === 'win';
+    if (!this._resultAudioPlayed) {
+      audio.stopAll();
+      audio.playBattleResult(win);
+      this._resultAudioPlayed = true;
+    }
+    if (!this._resultReported) {
+      this._resultReported = true;
+      this.onBattleResult?.({
+        won: win,
+        stage: this.engine.stage,
+        mode: this.pvp?.mode ?? 'pve',
+        bossId: this.pvp?.bossId ?? this.boss?.id ?? null,
+        difficulty: this.pvp?.difficulty ?? this.boss?.difficulty ?? null,
+      });
+    }
     root.querySelector('#result-desc').textContent = win
       ? `成功通关 ${this.engine.stage.stage_name}`
       : '己方基地被攻破，请调整阵容再试';
@@ -681,7 +712,7 @@ export class BattleView {
     const hasNext = this.db.stages.some(
       (s) => s.stage_id === this.engine.stage.stage_id + 1,
     );
-    nextBtn.classList.toggle('hidden', !win || !hasNext);
+    nextBtn?.classList.toggle('hidden', !win || !hasNext);
   }
 
   /** 从 battle.png 图集绘制 win_icon / lose_icon(替代 debug 文字标题) */
@@ -1097,6 +1128,13 @@ export class BattleView {
       if (picker) picker.value = this.engine.stage.stage_id;
     });
 
+    root.querySelector('#result-exit').addEventListener('click', () => {
+      audio.playSfx('click');
+      const authorityExit = this.pvp ? document.querySelector('#pvp-exit-ov') : null;
+      if (authorityExit) authorityExit.click();
+      else this.onNavigate?.('worldmap');
+    });
+
     root.querySelector('#battle-back').addEventListener('click', () => {
       audio.playSfx('click');
       this.onNavigate?.('main');
@@ -1205,6 +1243,8 @@ export class BattleView {
   async restartBattle(stageId) {
     this.stopLoop();
     this.lastStatus = 'playing';
+    this._resultReported = false;
+    this._resultAudioPlayed = false;
     this.lastHandKey = '';
     this.lastInfoKey = '';
     this.dragHandIndex = null;
@@ -1284,6 +1324,7 @@ export class BattleView {
           this.stopLoop();
           audio.stopAll();
           audio.playBattleResult(this.engine.status === 'win');
+          this._resultAudioPlayed = true;
         }
         this.lastStatus = this.engine.status;
       }

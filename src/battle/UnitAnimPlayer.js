@@ -72,7 +72,7 @@ async function loadSkipAnimRes() {
 
 import { drawOffsetYForUnit, FOOT_ANCHOR_RES, resNum } from './unitDisplayTuning.js';
 
-const ANIM_CACHE_BUST = '20260721a';
+const ANIM_CACHE_BUST = '20260822a';
 const FROZEN_DEATH_DURATION = 0.16;
 
 const AERIAL_VIEW_TYPE = 6;

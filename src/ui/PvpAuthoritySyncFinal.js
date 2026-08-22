@@ -3,6 +3,7 @@ import { BattleView } from './BattleView.js';
 import { BattleUnit } from '../battle/BattleUnit.js';
 import { Projectile } from '../battle/Projectile.js';
 import { calculateCardStats } from '../battle/CardStatFormula.js';
+import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpAuthoritySyncFinal');
 const COLS = 12;
@@ -92,7 +93,34 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.hp = finite(data.hp, unit.hp);
   unit.maxHp = Math.max(1, finite(data.maxHp, unit.maxHp));
   unit.atk = finite(data.atk, unit.atk);
-  unit.alive = true;
+  const state = data.animState || data.state || 'default';
+  const alive = data.alive !== false && state !== 'death';
+  unit.craftQuality = Math.max(
+    1,
+    Math.min(5, Math.round(finite(data.craftQuality, unit.craftQuality || 1))),
+  );
+  unit.strengthLv = Math.max(0, Math.round(finite(data.strengthLv, unit.strengthLv || 0)));
+  unit.star = unit.strengthLv;
+  unit.slowedUntil = Math.max(0, finite(data.slowedUntil));
+  unit.frozenUntil = Math.max(0, finite(data.frozenUntil));
+  unit.stunnedUntil = Math.max(0, finite(data.stunnedUntil));
+  unit.dots = (Array.isArray(data.dots) ? data.dots : []).map((dot) => ({
+    kind: String(dot?.kind ?? ''),
+    dps: finite(dot?.dps),
+    every: finite(dot?.every, 1),
+    until: finite(dot?.until),
+  }));
+  unit.alive = alive;
+  if (!alive) {
+    unit._deathAnimStartedAt = finite(data.deathStartedAt, engine.time);
+    unit._deathUntil = Math.max(
+      engine.time + 0.02,
+      finite(data.deathUntil, engine.time + 0.02),
+    );
+  } else {
+    unit._deathAnimStartedAt = undefined;
+    unit._deathUntil = undefined;
+  }
   unit.pvpRemote = true;
   unit.pvpNeutral = data.neutral === true || data.team === 'neutral';
   unit.__authorityUid = data.uid;
@@ -107,10 +135,10 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   unit.renderY = unit.lane;
 
   unit.attackingBase = Boolean(data.attackingBase);
-  if (data.state === 'attacking') unit._attackAnimUntil = Math.max(unit._attackAnimUntil ?? 0, engine.time + 0.22);
-  if (data.state === 'jump') unit._jumpUntil = Math.max(unit._jumpUntil ?? 0, engine.time + 0.22);
-  unit.stunnedUntil = data.state === 'stun' ? Math.max(unit.stunnedUntil ?? 0, engine.time + 0.2) : unit.stunnedUntil;
-  unit.frozenUntil = data.state === 'frozen' ? Math.max(unit.frozenUntil ?? 0, engine.time + 0.2) : unit.frozenUntil;
+  if (state === 'attacking') unit._attackAnimUntil = Math.max(unit._attackAnimUntil ?? 0, engine.time + 0.22);
+  if (state === 'jump') unit._jumpUntil = Math.max(unit._jumpUntil ?? 0, engine.time + 0.22);
+  unit.stunnedUntil = state === 'stun' ? Math.max(unit.stunnedUntil ?? 0, engine.time + 0.2) : unit.stunnedUntil;
+  unit.frozenUntil = state === 'frozen' ? Math.max(unit.frozenUntil ?? 0, engine.time + 0.2) : unit.frozenUntil;
 }
 
 function buildOrUpdateProjectile(view, existing, data, immediate, snapshotDt) {
@@ -200,6 +228,7 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
 
   const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.__authorityUid ?? unit.uid), unit]));
   const units = [];
+  const incomingUnitIds = new Set();
   for (const data of snapshot.units ?? []) {
     const card = view.db?.getById?.(data.cardId);
     if (!card) continue;
@@ -210,13 +239,31 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
         lane: finite(data.lane),
         col: localCol(view, data.col),
         team: localTeam(view, data.team),
+        instance: {
+          craftQuality: data.craftQuality,
+          strengthLv: data.strengthLv,
+          star: data.strengthLv,
+        },
       });
       unit.uid = Number(data.uid);
     }
     updateUnitFromSnapshot(view, unit, data, firstSnapshot || force);
     units.push(unit);
+    incomingUnitIds.add(Number(data.uid));
     view.renderer?.requestSprite?.(card.spriteRes);
     view.renderer?.requestBullet?.(card.spriteRes);
+  }
+  // A death packet can be lost between two snapshots. Never let a unit simply
+  // disappear: synthesize the death window locally and retain explicit dead
+  // units until their animation has completed.
+  for (const [uid, unit] of existingUnits) {
+    if (incomingUnitIds.has(uid)) continue;
+    if (unit.alive !== false) {
+      unit.alive = false;
+      unit.hp = 0;
+      unitAnimPlayer.markDeath(unit, engine);
+    }
+    if (finite(unit._deathUntil) > engine.time) units.push(unit);
   }
   engine.units = units;
 
@@ -303,6 +350,32 @@ function syncAuthorityUi(view) {
   view.syncPlaceGridOverlay(view.viewRoot);
 }
 
+function authorityOutroRemaining(view) {
+  const engine = view.engine;
+  if (!engine) return 0;
+  let remaining = 0;
+  for (const unit of engine.units ?? []) {
+    if (unit.alive === false) {
+      remaining = Math.max(remaining, finite(unit._deathUntil) - engine.time);
+    }
+  }
+  for (const fx of engine.skillFx ?? engine.skillEffects ?? []) {
+    remaining = Math.max(remaining, finite(fx.duration) - finite(fx.t));
+  }
+  return Math.max(0, remaining);
+}
+
+function scheduleAuthorityResultOverlay(view) {
+  clearTimeout(view.__pvpAuthorityResultTimer);
+  const show = () => {
+    syncAuthorityUi(view);
+    view.updateResultOverlay?.(view.viewRoot);
+  };
+  const delayMs = Math.ceil(authorityOutroRemaining(view) * 1000);
+  if (delayMs <= 0) queueMicrotask(show);
+  else view.__pvpAuthorityResultTimer = setTimeout(show, delayMs);
+}
+
 function startAuthorityLoop(view) {
   view.stopLoop();
   view.lastTs = performance.now();
@@ -326,11 +399,29 @@ function startAuthorityLoop(view) {
       syncAuthorityUi(view);
     }
 
-    if (view.engine.status === 'playing') view.raf = requestAnimationFrame(tick);
-    else view.raf = null;
+    if (view.engine.status === 'playing' || authorityOutroRemaining(view) > 0) {
+      view.raf = requestAnimationFrame(tick);
+    } else {
+      view.raf = null;
+    }
   };
 
   view.raf = requestAnimationFrame(tick);
+}
+
+function catchUpAuthorityPresentation(view, elapsedSeconds) {
+  const elapsed = Math.max(0, finite(elapsedSeconds));
+  if (!view.engine || elapsed <= 0) return;
+
+  view.engine.cooldowns = (view.engine.cooldowns ?? [])
+    .map((cooldown) => Math.max(0, finite(cooldown) - elapsed));
+  view.engine.updateFloats?.(elapsed);
+  view.engine.updateDeployEffects?.(elapsed);
+  view.engine.updateFx?.(elapsed);
+
+  // The renderer owns the normal-frame visual clock. Reset it after the explicit
+  // wall-clock catch-up so the first resumed draw cannot age the queues twice.
+  if (view.renderer) view.renderer.__pvpVisualClockMs = performance.now();
 }
 
 function installVisibilityRecovery(view) {
@@ -338,10 +429,18 @@ function installVisibilityRecovery(view) {
   view.__pvpVisibilityHandler = () => {
     view.lastTs = performance.now();
     if (view.__pvpLatestSnapshot) applySnapshot(view, view.__pvpLatestSnapshot, { force: true });
-    if (!document.hidden) {
-      view.fitBattleScale?.(view.viewRoot);
-      requestAnimationFrame(() => view.fitBattleScale?.(view.viewRoot));
-      if (!view.raf && view.engine?.status === 'playing') startAuthorityLoop(view);
+    if (document.hidden) {
+      view.__pvpHiddenWallClockMs = Date.now();
+      return;
+    }
+
+    const hiddenAt = finite(view.__pvpHiddenWallClockMs, Date.now());
+    view.__pvpHiddenWallClockMs = null;
+    catchUpAuthorityPresentation(view, (Date.now() - hiddenAt) / 1000);
+    view.fitBattleScale?.(view.viewRoot);
+    requestAnimationFrame(() => view.fitBattleScale?.(view.viewRoot));
+    if (!view.raf && (view.engine?.status === 'playing' || authorityOutroRemaining(view) > 0)) {
+      startAuthorityLoop(view);
     }
   };
   document.addEventListener('visibilitychange', view.__pvpVisibilityHandler);
@@ -376,7 +475,10 @@ function installAuthorityForView(view) {
 
   if (view.pvpSocket?.on) {
     view.__pvpAuthoritySnapshotUnsub = view.pvpSocket.on('pvp:authority:snapshot', (snapshot) => applySnapshot(view, snapshot));
-    view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => applySnapshot(view, snapshot, { force: true }));
+    view.__pvpAuthorityFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
+      applySnapshot(view, snapshot, { force: true });
+      scheduleAuthorityResultOverlay(view);
+    });
   }
 
   installVisibilityRecovery(view);
@@ -391,6 +493,9 @@ function installAuthorityForView(view) {
 
 function cleanupAuthority(view) {
   view.__pvpAuthorityActive = false;
+  clearTimeout(view.__pvpAuthorityResultTimer);
+  view.__pvpAuthorityResultTimer = null;
+  view.__pvpHiddenWallClockMs = null;
   view.__pvpAuthoritySnapshotUnsub?.();
   view.__pvpAuthorityFinishedUnsub?.();
   view.__pvpAuthoritySnapshotUnsub = null;

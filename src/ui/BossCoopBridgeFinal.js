@@ -1,4 +1,5 @@
 import { audio } from '../core/AudioManager.js';
+import { markBossCleared } from '../core/BossProgress.js';
 import { DeckSelectView } from './DeckSelectView.js';
 import { BattleView } from './BattleView.js';
 import { RoomView } from './RoomView.js';
@@ -111,7 +112,17 @@ function installForBattleView(view) {
     });
     view.__bossCoopFinishedUnsub = view.pvpSocket.on('pvp:authority:finished', (snapshot) => {
       if (snapshot?.mode !== 'boss') return;
-      queueMicrotask(() => decorateBossBattle(view, snapshot));
+      if (snapshot?.winner === 'blue' && !view.__bossProgressReported) {
+        markBossCleared(
+          snapshot?.boss?.id || view.pvp?.bossId,
+          snapshot?.boss?.difficulty || view.pvp?.difficulty,
+        );
+        view.__bossProgressReported = true;
+      }
+      queueMicrotask(() => {
+        decorateBossBattle(view, snapshot);
+        view.updateResultOverlay?.(view.viewRoot);
+      });
     });
   }
 }

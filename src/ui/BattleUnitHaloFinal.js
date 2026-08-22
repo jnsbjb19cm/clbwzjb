@@ -28,43 +28,54 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   const color = resolveCraftQuality(quality).color;
   const { r, g, b } = parseHexColor(color);
   const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  const phase = (now / 1000 + (Number(unit?.uid) || 0) * 0.071) * Math.PI * 2;
-  const shimmer = 0.5 + 0.5 * Math.sin(phase * (0.72 + quality * 0.08));
-
-  const width = Math.max(30, layout.circleSize * (0.88 + quality * 0.035));
-  const height = width * 0.28;
+  const elapsed = now / 1000 + (Number(unit?.uid) || 0) * 0.071;
+  const width = Math.max(34, layout.circleSize * (0.98 + quality * 0.025));
+  const height = width * 0.34;
   const x = layout.cx;
-  const y = layout.footY + height * 0.08;
+  const y = layout.footY - layout.circleSize * 0.105;
 
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(x, y, width * 0.50, height * 0.50, 0, 0, Math.PI * 2);
-  ctx.globalAlpha = 0.30 + quality * 0.035;
-  ctx.fillStyle = `rgba(${Math.round(r * 0.50)},${Math.round(g * 0.50)},${Math.round(b * 0.50)},1)`;
+  ctx.ellipse(x, y + height * 0.08, width * 0.53, height * 0.55, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = 'rgb(10,16,21)';
   ctx.fill();
 
-  ctx.globalAlpha = 0.66 + shimmer * 0.22;
-  ctx.strokeStyle = `rgba(${r},${g},${b},0.98)`;
-  ctx.lineWidth = quality >= 4 ? 2.2 : 1.5;
-  ctx.stroke();
-
-  const pulse = 1 + shimmer * (quality >= 4 ? 0.10 : 0.055);
   ctx.beginPath();
-  ctx.ellipse(x, y, width * 0.52 * pulse, height * 0.54 * pulse, 0, 0, Math.PI * 2);
-  ctx.globalAlpha = (quality >= 4 ? 0.16 : 0.08) + shimmer * (quality >= 4 ? 0.22 : 0.10);
-  ctx.strokeStyle = `rgba(${r},${g},${b},1)`;
-  ctx.lineWidth = quality >= 4 ? 2 : 1;
+  ctx.ellipse(x, y, width * 0.49, height * 0.48, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = 0.24 + quality * 0.035;
+  ctx.fillStyle = `rgb(${Math.round(r * 0.42)},${Math.round(g * 0.42)},${Math.round(b * 0.42)})`;
+  ctx.fill();
+  ctx.globalAlpha = 0.82;
+  ctx.strokeStyle = `rgb(${r},${g},${b})`;
+  ctx.lineWidth = quality >= 5 ? 2.5 : quality >= 4 ? 2.1 : 1.6;
   ctx.stroke();
 
-  if (quality >= 4) {
-    const sparkleX = x + Math.cos(phase) * width * 0.34;
-    const sparkleY = y + Math.sin(phase) * height * 0.34;
-    ctx.beginPath();
-    ctx.arc(sparkleX, sparkleY, 1.4 + shimmer * 1.2, 0, Math.PI * 2);
-    ctx.globalAlpha = 0.34 + shimmer * 0.54;
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-  }
+  // Use the original animated qualityLightCircle pack, flattened into the
+  // battlefield perspective. This is the game's real pedestal animation,
+  // not a procedural approximation.
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.translate(0, y);
+  ctx.scale(1, 0.36);
+  ctx.translate(0, -y);
+  const originalPackRendered = this.drawGlobalFxPack?.(
+    ctx,
+    'qualityLightCircle',
+    x,
+    y,
+    width * 1.36,
+    elapsed,
+  ) === true;
+  ctx.restore();
+
+  // Keep a restrained inner ring while the asset is loading.
+  ctx.beginPath();
+  ctx.ellipse(x, y, width * 0.34, height * 0.31, 0, 0, Math.PI * 2);
+  ctx.globalAlpha = originalPackRendered ? 0.2 : 0.5;
+  ctx.strokeStyle = quality === 1 ? 'rgb(150,150,150)' : 'rgb(245,252,255)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.restore();
 
   this._unitHaloAudit ??= [];
@@ -75,11 +86,16 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
     width,
     height,
     cellCircleSize: layout.circleSize,
+    centerX: x,
+    centerY: y,
+    footY: layout.footY,
+    pedestalLayers: 3,
     qualityPedestal: true,
-    qualityShimmer: true,
+    qualityShimmer: originalPackRendered,
     usesRadialGradient: false,
     usesOffscreenCanvas: false,
-    animatedQualityLightCircle: false,
+    animatedQualityLightCircle: originalPackRendered,
+    sourcePack: 'qualityLightCircle',
   });
 }
 
@@ -99,7 +115,8 @@ export function installBattleUnitHaloFinal() {
       qualityShimmer: true,
       usesRadialGradient: false,
       usesOffscreenCanvas: false,
-      animatedQualityLightCircle: false,
+      animatedQualityLightCircle: true,
+      sourcePack: 'qualityLightCircle',
       compactFootMarker: false,
       finalRendererReasserted: BattleRenderer.prototype.drawUnitHalo === drawCraftQualityPedestal,
       runtime: view?.renderer?._unitHaloAudit ?? [],

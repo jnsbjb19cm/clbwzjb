@@ -2,6 +2,14 @@ import { audio } from '../core/AudioManager.js';
 import worldMapData from '../data/worldMap.json';
 import stageInfoData from '../data/stageInfo.json';
 import worldMapAtlas from '../data/atlas/preload_worldMap.json';
+import { BOSS_LIST } from '../data/bossList.js';
+import {
+  isBossCleared,
+  isBossUnlocked,
+  markBossCleared,
+} from '../core/BossProgress.js';
+
+export { isBossUnlocked, markBossCleared } from '../core/BossProgress.js';
 
 const STORAGE_KEY = 'clbwz_worldmap_v1';
 const LOGICAL_W = 1100;
@@ -159,28 +167,7 @@ export class WorldMapView {
 
   _renderForest(root) {
     const content = root.querySelector('#worldmap-content');
-    const BOSSES = [
-      { id:'boss_dot', name:'痴情的多特(简单)', order:1, sprite:'18', cardId:18, hp:5000, atk:22, cd:14, img:'剧毒法师',
-        skills:'神圣复苏(70HP+10s)、剧毒诅咒(30s)、疯狂咆哮(+10s)',
-        dialog:'我...我只是想守护这片森林...请不要伤害它...',
-        reward:'金币+5000 经验+2000', dna:'剧毒精华', desc:'痴情的多特(简单)曾经是一位深爱着森林的法师，为了守护恋人留下的花园而堕落。' },
-      { id:'boss_gravo', name:'愤怒的格拉沃(简单)', order:2, sprite:'28', cardId:28, hp:5000, atk:30, cd:12, img:'疯狂战士',
-        skills:'疯狂咆哮(双倍)、神圣复苏、雷弹(50伤害)、雷霆风暴',
-        dialog:'吼——！你们这些入侵者，统统给我滚出去！',
-        reward:'金币+5000 经验+2000', dna:'狂暴核心', desc:'格拉沃在森林大火中失去了所有族人，愤怒驱使他不断向任何闯入者发泄。' },
-      { id:'boss_fire', name:'火焰的复仇(中等)', order:3, sprite:'56', cardId:56, hp:10000, atk:25, cd:10, img:'火球术士',
-        skills:'火鸟(灼烧双倍)、疯狂咆哮、神圣复苏',
-        dialog:'火焰将吞噬一切！感受灼烧的痛苦吧！',
-        reward:'金币+8000 经验+3000', dna:'烈焰之心', desc:'被火焰扭曲了心智的火球术士，将复仇视为存在的唯一意义。' },
-      { id:'boss_forest', name:'森林的反击(中等)', order:4, sprite:'34', cardId:34, hp:10000, atk:18, cd:16, img:'丛林守护者',
-        skills:'雷霆风暴、神圣复苏、疯狂咆哮(+10s)',
-        dialog:'千年的守护毁于一旦...现在，轮到你们付出代价。',
-        reward:'金币+8000 经验+3000', dna:'古树之魂', desc:'丛林守护者是密林第一个觉醒者，背上的古树见证了万年的荣光与毁灭。' },
-      { id:'boss_ice', name:'极寒地的报复(困难)', order:5, sprite:'84', cardId:84, hp:10000, atk:28, cd:8, img:'极寒大法师',
-        skills:'暴风雪(冰封+1s)、疯狂咆哮、火鸟',
-        dialog:'极寒之风将冻结你们的一切...包括希望。',
-        reward:'金币+10000 经验+5000', dna:'极寒核晶', desc:'极寒大法师来自被冰封千年的神殿，他苏醒的唯一目的就是报复。' },
-    ];
+    const BOSSES = BOSS_LIST;
 
     content.innerHTML = `
       <div style="position:absolute;inset:0;background:transparent url('/bossmap.png') center/contain no-repeat;overflow:hidden;pointer-events:none;"></div>
@@ -189,12 +176,13 @@ export class WorldMapView {
         <button type="button" style="position:absolute;top:10px;left:10px;background:#333;color:#fff;border:none;padding:6px 12px;cursor:pointer;border-radius:4px;"
           onclick="arguments[0].target.closest('#worldmap-content').__back?.()">← 返回地图</button>
         <h2 style="text-align:center;font-size:22px;font-weight:700;margin:30px 0 8px;">悲伤密林 · BOSS试炼</h2>
-        <p style="text-align:center;color:#8ac;font-size:13px;margin:0 0 20px;">痴情的多特(简单) → 愤怒的格拉沃(简单) → 火焰的复仇(中等) → 森林的反击(中等) → 极寒地的报复(困难)</p>
+        <p style="text-align:center;color:#8ac;font-size:13px;margin:0 0 20px;">痴情的多特→ 愤怒的格拉沃 → 火焰的复仇→ 森林的反击→ 极寒地的报复</p>
         <div id="forest-bosses" style="display:flex;flex-direction:column;gap:12px;max-width:620px;margin:0 auto;">
           ${BOSSES.map((b,i) => {
-            const cleared = this.state.clearedMaps?.['forest']?.[b.id];
-            const prevDefeated = i===0 || this.state.clearedMaps?.['forest']?.[BOSSES[i-1].id];
-            const locked = !cleared && !prevDefeated;
+            const cleared = isBossCleared(b.id) || this.state.clearedMaps?.['forest']?.[b.id];
+            const legacyPrevCleared = i === 0
+              || this.state.clearedMaps?.['forest']?.[BOSSES[i - 1].id];
+            const locked = !cleared && !isBossUnlocked(b.id) && !legacyPrevCleared;
             return `<div style="display:flex;align-items:center;gap:14px;padding:14px;background:${cleared?'linear-gradient(135deg,#1a2e1a,#1a1a2e)':locked?'linear-gradient(135deg,#111,#1a1a1a)':'linear-gradient(135deg,#2a1a1a,#1a1a2a)'};border:1px solid ${cleared?'#3a5a3a':locked?'#333':'#5a3a2a'};border-radius:8px;cursor:${locked?'not-allowed':'pointer'};opacity:${locked?'0.5':'1'};" class="boss-entry" data-boss-idx="${i}" ${locked?'title=\"需先击败上一个BOSS\"':''}>
               <div style="width:64px;height:64px;border:2px solid ${cleared?'#6a6':locked?'#444':'#c96'};border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;background:rgba(0,0,0,0.3);">
                 ${cleared?'✓':locked?'🔒':'💀'}
@@ -206,7 +194,7 @@ export class WorldMapView {
                 </div>
                 <div style="color:#aaa;font-size:11px;margin:3px 0;">${b.img} — ${b.skills}</div>
                 <div style="color:#fd6;font-size:11px;">${b.reward} | 🧬${b.dna}</div>
-                ${!locked && !cleared ? `<div style="display:flex;gap:4px;margin-top:6px;">
+                ${!locked ? `<div style="display:flex;gap:4px;margin-top:6px;">
                   <button class="diff-btn" data-idx="${i}" data-dif="EASY" style="padding:3px 8px;background:#2a5;color:#fff;border:1px solid #3b6;border-radius:3px;cursor:pointer;font-size:10px;">简单</button>
                   <button class="diff-btn" data-idx="${i}" data-dif="NORM" style="padding:3px 8px;background:#ca0;color:#fff;border:1px solid #db2;border-radius:3px;cursor:pointer;font-size:10px;">普通</button>
                   <button class="diff-btn" data-idx="${i}" data-dif="HARD" style="padding:3px 8px;background:#c22;color:#fff;border:1px solid #d44;border-radius:3px;cursor:pointer;font-size:10px;">困难</button>
@@ -264,6 +252,7 @@ export class WorldMapView {
     if (!this.state.clearedMaps) this.state.clearedMaps = {};
     if (!this.state.clearedMaps['forest']) this.state.clearedMaps['forest'] = {};
     this.state.clearedMaps['forest'][bossId] = true;
+    markBossCleared(bossId);
     saveState(this.state);
   }
 

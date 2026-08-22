@@ -41,8 +41,8 @@ player.ready.set('6', {
 });
 player.markDeath(normalDeath, { time: 10 });
 assert.ok(
-  Math.abs(normalDeath._deathUntil - (10 + 18 / (12 * 1.3))) < 1e-9,
-  '死亡动画应使用适度加速后的动画包时长',
+  Math.abs(normalDeath._deathUntil - (10 + 18 / 12)) < 1e-9,
+  '死亡动画应按完整原始帧率播放，不能因旧加速倍率提前截断',
 );
 assert.equal(normalDeath._deathFrozen, false);
 
@@ -132,8 +132,8 @@ const peanut = {
   isMovable: () => false,
 };
 const peanutAttackDuration = player.resolveAttackDuration(peanut);
-assert.ok(peanutAttackDuration < 2.5, '花生射手攻击不得再呈现三秒以上的慢放感');
-assert.ok(peanutAttackDuration > 2.2, '花生射手攻击仍需保留完整可读动作');
+assert.ok(peanutAttackDuration < 2.0, '花生射手攻击不得再呈现慢放感');
+assert.ok(peanutAttackDuration > 1.5, '花生射手仍需完整播放39帧并保留可读动作');
 
 const mushroomMeta = JSON.parse(fs.readFileSync('assets/sprites/unit_anim/58.json', 'utf8'));
 player.ready.set('58', { meta: mushroomMeta, sheet: {} });
@@ -275,15 +275,24 @@ assert.ok(
 const breadMeta = JSON.parse(
   fs.readFileSync('assets/sprites/unit_anim/20.json', 'utf8'),
 );
-assert.equal(breadMeta.animations.attacking.releaseFrame, 9);
+assert.equal(breadMeta.animations.attacking.releaseFrame, 8);
 assert.equal(RES_DRAW_SCALE[20], 0.72);
 assert.equal(RES_DRAW_SCALE[6], 0.62);
 assert.equal(RES_DRAW_SCALE[28], 0.7);
 assert.equal(RES_DRAW_SCALE[25], 1.14);
+assert.equal(
+  breadMeta.drawFootY.default,
+  breadMeta.drawFootY.attacking,
+  '怪物面包机待机与攻击必须共用同一脚点',
+);
 assert.ok(
-  breadMeta.animations.attacking.frames[8].bounds.top
-    < breadMeta.animations.attacking.frames[9].bounds.top,
-  '面包应在出膛前一帧弹起，并在出膛帧立即隐藏',
+  breadMeta.animations.attacking.frames[8].bounds.opaque
+    > breadMeta.animations.default.frames[0].bounds.opaque,
+  '出膛前必须保留原始盖子与弹起面包的完整层级',
+);
+assert.ok(
+  breadMeta.animations.attacking.frames[9].bounds.opaque > 3600,
+  '出膛帧不得再用旧裁切逻辑削掉面包机盖子或机身',
 );
 
 console.log('animation behavior checks passed');

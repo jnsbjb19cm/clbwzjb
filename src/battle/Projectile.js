@@ -172,7 +172,11 @@ function splashVictims(proj, primary, engine) {
   const ctr = Math.round(primary.col);
   const selfC = Math.round(proj.attackerCol);
   const selfL = proj.attackerLane;
-  const es = engine.units.filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+  const es = engine.units.filter(u =>
+    u.alive
+    && u.team !== proj.owner
+    && !u.isLowTarget()
+    && !(proj.trajectory === 'parabola' && u.pvpNeutral === true));
   const check = (u) => {
     const c = Math.round(u.col);
     const dl = Math.abs(u.lane - primary.lane);
@@ -207,10 +211,18 @@ export function resolveProjectileHit(proj, engine, collisionTarget = null) {
 
   let primary = proj.collidedUnit
     ?? collisionTarget
-    ?? engine.units.find(u => u.uid === proj.targetUid && u.alive && u.team !== proj.owner);
+    ?? engine.units.find(u =>
+      u.uid === proj.targetUid
+      && u.alive
+      && u.team !== proj.owner
+      && !(proj.trajectory === 'parabola' && u.pvpNeutral === true));
   if (!primary) {
     const dl = Math.round(proj.hitLane), dc = Math.round(proj.resolveCol ?? proj.hitCol);
-    const v = engine.getUnitsAt(dl, dc).filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+    const v = engine.getUnitsAt(dl, dc).filter(u =>
+      u.alive
+      && u.team !== proj.owner
+      && !u.isLowTarget()
+      && !(proj.trajectory === 'parabola' && u.pvpNeutral === true));
     if (v.length) primary = v[0];
   }
 

@@ -1,7 +1,7 @@
 {
   "res": "72",
-  "frameW": 160,
-  "frameH": 160,
+  "frameW": 320,
+  "frameH": 320,
   "animations": {
     "yidong": {
       "frameRate": 12,
@@ -9,13 +9,13 @@
         {
           "x": 0,
           "y": 0,
-          "w": 160,
-          "h": 160,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 69,
-            "top": 43,
-            "right": 91,
-            "bottom": 89,
+            "left": 149,
+            "top": 123,
+            "right": 171,
+            "bottom": 169,
             "opaque": 653
           }
         }
@@ -28,53 +28,53 @@
       "frames": [
         {
           "x": 0,
-          "y": 160,
-          "w": 160,
-          "h": 160,
+          "y": 320,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 70,
-            "top": 52,
-            "right": 91,
-            "bottom": 87,
+            "left": 150,
+            "top": 132,
+            "right": 171,
+            "bottom": 167,
             "opaque": 385
           }
         },
         {
           "x": 0,
-          "y": 320,
-          "w": 160,
-          "h": 160,
+          "y": 640,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 67,
-            "top": 57,
-            "right": 95,
-            "bottom": 88,
+            "left": 147,
+            "top": 137,
+            "right": 175,
+            "bottom": 168,
             "opaque": 392
           }
         },
         {
           "x": 0,
-          "y": 480,
-          "w": 160,
-          "h": 160,
+          "y": 960,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 64,
-            "top": 63,
-            "right": 101,
-            "bottom": 90,
+            "left": 144,
+            "top": 143,
+            "right": 181,
+            "bottom": 170,
             "opaque": 390
           }
         },
         {
           "x": 0,
-          "y": 640,
-          "w": 160,
-          "h": 160,
+          "y": 1280,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 61,
-            "top": 69,
-            "right": 108,
-            "bottom": 92,
+            "left": 141,
+            "top": 149,
+            "right": 188,
+            "bottom": 172,
             "opaque": 382
           }
         }

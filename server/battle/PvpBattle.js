@@ -48,7 +48,7 @@ const {
   getSkillMpCost,
   isActiveSkillCard,
 } = await import('../../src/core/SkillRegistry.js');
-const { getSkillAnimationDuration } = await import('../../src/battle/SkillAnimationConfig.js');
+const { getSkillResolutionDelay } = await import('../../src/battle/SkillAnimationConfig.js');
 
 const TEAM_TO_SIDE = { blue: 'player', red: 'enemy' };
 const BLUE_COLS = [0, 1, 2, 3, 4];
@@ -269,7 +269,7 @@ export class PvpBattle {
 
     state.mp -= mpCost;
     state.cooldowns[skillId] = getSkillCooldownSec(card);
-    const applyAt = this.engine.time + getSkillAnimationDuration(skillId, 0.9) * 0.42;
+    const applyAt = this.engine.time + getSkillResolutionDelay(skillId, 0.9);
     state.pending.push({ skillId, card, effect, target, team, applyAt });
     this.engine.pushLog(`技能【${card.name}】已释放(${team})`);
 
@@ -370,6 +370,7 @@ export class PvpBattle {
   }
 
   publicUnit(unit) {
+    const now = Number(this.engine.time) || 0;
     return {
       uid: unit.uid,
       cardId: unit.cardId,
@@ -382,8 +383,24 @@ export class PvpBattle {
       atk: round2(unit.atk),
       craftQuality: unit.craftQuality,
       strengthLv: unit.strengthLv,
+      alive: unit.alive !== false,
+      slowedUntil: round2(unit.slowedUntil),
+      frozenUntil: round2(unit.frozenUntil),
+      stunnedUntil: round2(unit.stunnedUntil),
+      dots: (Array.isArray(unit.dots) ? unit.dots : [])
+        .filter((dot) => Number(dot?.until) > now)
+        .map((dot) => ({
+          kind: String(dot.kind ?? ''),
+          dps: round2(dot.dps),
+          every: round2(dot.every),
+          until: round2(dot.until),
+        })),
+      deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
+      deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
       ownerUserId: unit.pvpOwnerUserId ?? null,
-      state: unit.stunnedUntil && this.engine.time < unit.stunnedUntil
+      state: !unit.alive
+        ? 'death'
+        : unit.stunnedUntil && this.engine.time < unit.stunnedUntil
         ? 'stun'
         : unit.frozenUntil && this.engine.time < unit.frozenUntil
           ? 'frozen'
@@ -434,7 +451,9 @@ export class PvpBattle {
       },
       resourcesByUser,
       skillsByUser,
-      units: engine.units.filter((unit) => unit.alive).map((unit) => this.publicUnit(unit)),
+      units: engine.units
+        .filter((unit) => unit.alive || (unit._deathUntil && engine.time < unit._deathUntil))
+        .map((unit) => this.publicUnit(unit)),
       logs: engine.logs?.slice(-5) ?? engine.log?.slice(-5) ?? [],
     };
     return this.lastSnapshot;

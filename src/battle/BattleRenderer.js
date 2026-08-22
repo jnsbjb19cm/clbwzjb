@@ -96,6 +96,121 @@ function getHaloColor(craftQuality) {
   return resolveCraftQuality(normalizeCraftQuality(craftQuality)).color;
 }
 
+function drawFirebirdFx(ctx, fx, alpha) {
+  const progress = Math.max(0, Math.min(1, Number(fx.t) / Math.max(0.001, Number(fx.duration))));
+  const direction = Number(fx.direction) < 0 ? -1 : 1;
+  const x = -FIELD_W * 0.14 + progress * FIELD_W * 1.28;
+  const y = FIELD_H * (0.64 - Math.sin(progress * Math.PI) * 0.34);
+  const flap = Math.sin(progress * Math.PI * 7);
+  const wingLift = flap * FIELD_H * 0.055;
+  const envelope = Math.min(1, progress / 0.08, (1 - progress) / 0.08);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = Math.max(0, alpha * envelope);
+  ctx.translate(direction > 0 ? x : FIELD_W - x, y);
+  ctx.scale(direction, 1);
+
+  // Three animated flame tails.
+  ctx.lineCap = 'round';
+  for (let index = 0; index < 3; index += 1) {
+    const sway = Math.sin(progress * Math.PI * 10 + index * 1.7);
+    ctx.beginPath();
+    ctx.moveTo(-24, 8 + index * 7);
+    ctx.bezierCurveTo(
+      -62, 20 + sway * 16,
+      -112, -8 + index * 18 - sway * 10,
+      -158 - index * 12, 22 + index * 13,
+    );
+    ctx.strokeStyle = index === 1 ? '#ffd86a' : '#f05a24';
+    ctx.lineWidth = 15 - index * 3;
+    ctx.globalAlpha = Math.max(0, alpha * envelope * (0.62 - index * 0.1));
+    ctx.stroke();
+  }
+
+  // Broad feathered wings.
+  ctx.globalAlpha = Math.max(0, alpha * envelope * 0.9);
+  ctx.fillStyle = '#f36b21';
+  ctx.beginPath();
+  ctx.moveTo(-6, 2);
+  ctx.bezierCurveTo(-42, -28, -82, -74 - wingLift, -136, -90 - wingLift);
+  ctx.bezierCurveTo(-112, -42, -86, -20, -45, 6);
+  ctx.bezierCurveTo(-84, -4, -116, 14, -145, 38);
+  ctx.bezierCurveTo(-84, 34, -36, 22, -6, 12);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(5, 4);
+  ctx.bezierCurveTo(45, -22, 88, -70 + wingLift, 142, -76 + wingLift);
+  ctx.bezierCurveTo(113, -34, 86, -12, 48, 9);
+  ctx.bezierCurveTo(88, 2, 119, 24, 146, 50);
+  ctx.bezierCurveTo(82, 42, 36, 24, 5, 14);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffd159';
+  ctx.lineWidth = 5;
+  ctx.globalAlpha = Math.max(0, alpha * envelope * 0.82);
+  for (let side = -1; side <= 1; side += 2) {
+    for (let feather = 0; feather < 4; feather += 1) {
+      ctx.beginPath();
+      ctx.moveTo(side * 12, 7);
+      ctx.quadraticCurveTo(
+        side * (55 + feather * 17),
+        -18 + feather * 13,
+        side * (105 + feather * 11),
+        -48 + feather * 22 + side * wingLift * 0.25,
+      );
+      ctx.stroke();
+    }
+  }
+
+  // White-hot body, head and beak.
+  ctx.globalAlpha = Math.max(0, alpha * envelope);
+  ctx.fillStyle = '#fff2a1';
+  ctx.beginPath();
+  ctx.ellipse(7, 4, 39, 18, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffbd2e';
+  ctx.beginPath();
+  ctx.arc(40, -8, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(53, -10);
+  ctx.lineTo(75, -4);
+  ctx.lineTo(52, 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#7c250e';
+  ctx.beginPath();
+  ctx.arc(44, -11, 2.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Deterministic embers; no allocations or gradients on the render path.
+  for (let index = 0; index < 12; index += 1) {
+    const orbit = progress * 19 + index * 2.17;
+    const ex = -35 - index * 10 + Math.sin(orbit) * 22;
+    const ey = 18 + Math.cos(orbit * 1.3) * (16 + index * 1.4);
+    ctx.globalAlpha = Math.max(0, alpha * envelope * (0.25 + (index % 3) * 0.17));
+    ctx.fillStyle = index % 2 ? '#ffd86a' : '#ff5a1f';
+    ctx.beginPath();
+    ctx.arc(ex, ey, 2 + (index % 3), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  if (progress > 0.84) {
+    const burst = (progress - 0.84) / 0.16;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = Math.sin(burst * Math.PI) * 0.22;
+    ctx.fillStyle = '#ff6b22';
+    ctx.fillRect(0, 0, FIELD_W, FIELD_H);
+    ctx.restore();
+  }
+}
+
 function getUnitDrawScale(lane, res) {
   const n = resNum(res);
   let base;
@@ -1006,6 +1121,10 @@ export class BattleRenderer {
         || FULL_SCREEN_SKILL_KINDS.has(fx.kind)
         || SKILL_FX_POS.get(Number(fx.skillId)) === 2;
       if (fullScreen) {
+        if (Number(fx.skillId) === 537 || fx.kind === 'firebird') {
+          drawFirebirdFx(ctx, fx, alpha);
+          continue;
+        }
         const drawn = skillAnimPlayer.drawCover(
           ctx, fx.skillId, 0, 0, FIELD_W, FIELD_H, fx.t,
           alpha * 0.92, fx.loop === true,

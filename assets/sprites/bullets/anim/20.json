@@ -1,7 +1,7 @@
 {
   "res": "20",
-  "frameW": 160,
-  "frameH": 160,
+  "frameW": 320,
+  "frameH": 320,
   "animations": {
     "yidong": {
       "frameRate": 12,
@@ -9,13 +9,13 @@
         {
           "x": 0,
           "y": 0,
-          "w": 160,
-          "h": 160,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 56,
-            "top": 63,
-            "right": 103,
-            "bottom": 97,
+            "left": 136,
+            "top": 143,
+            "right": 183,
+            "bottom": 177,
             "opaque": 1425
           }
         }
@@ -28,14 +28,14 @@
       "frames": [
         {
           "x": 0,
-          "y": 160,
-          "w": 160,
-          "h": 160,
+          "y": 320,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 58,
-            "top": 60,
-            "right": 104,
-            "bottom": 100,
+            "left": 138,
+            "top": 140,
+            "right": 184,
+            "bottom": 180,
             "opaque": 1074
           }
         }

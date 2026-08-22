@@ -1,6 +1,7 @@
 import {
   COLS,
   ENEMY_BASE_FRAC,
+  ENEMY_GRID_EDGE_FRAC,
   ENEMY_MOVABLE_MIN_COL,
   HAND_SLOT_COUNT,
   LANES,
@@ -8,6 +9,7 @@ import {
   ENEMY_PLACE_MIN,
   MAX_RESOURCE,
   PLAYER_BASE_FRAC,
+  PLAYER_GRID_EDGE_FRAC,
   PLAYER_MOVABLE_MAX_COL,
   PLAYER_PLACE_MAX,
   PLAYER_PLACE_MIN,
@@ -178,6 +180,7 @@ export class BattleEngine {
   isValidEnemyTarget(attacker, enemy) {
     if (enemy.team === attacker.team || !enemy.alive) return false;
     if (enemy.isLowTarget()) return false;
+    if (attacker.isParabola?.() && enemy.pvpNeutral === true) return false;
     return true;
   }
 
@@ -618,15 +621,6 @@ export class BattleEngine {
   }
 
   chooseTarget(unit) {
-    if (unit.attackingBase) {
-      return {
-        _isBase: true,
-        lane: unit.lane,
-        col: unit.getBaseFracCol(),
-        team: unit.team === 'player' ? 'enemy' : 'player',
-      };
-    }
-
     const enemies = this.getEnemiesInLane(unit, unit.lane);
     const traits = getCardTraits(unit.cardId) || {};
     let candidates = enemies;
@@ -642,7 +636,21 @@ export class BattleEngine {
     } else {
       best = this.pickPriorityTarget(unit, candidates);
     }
-    if (best) return best;
+    if (best) {
+      // 已进入攻基地状态后，敌方仍可能在前沿格新召唤阻挡者；
+      // 必须立刻切回攻击单位，不能隔着新单位继续打基地。
+      unit.attackingBase = false;
+      return best;
+    }
+
+    if (unit.attackingBase) {
+      return {
+        _isBase: true,
+        lane: unit.lane,
+        col: unit.getBaseFracCol(),
+        team: unit.team === 'player' ? 'enemy' : 'player',
+      };
+    }
 
     // 可移动卡牌必须抵达敌方最后一格(attackingBase)才能攻击基地；
     // 不可移动卡牌(射手/防御)可依据射程命中基地。
@@ -681,9 +689,11 @@ export class BattleEngine {
 
   finishSuicideUnit(unit) {
     unit.alive = false;
+    // 自爆结算与视觉移除分离：伤害只结算一次，但单位仍进入正常/冻结死亡动画窗口。
+    // `_suicideRemoved` 必须在 markDeath 之后设置，否则 UnitAnimPlayer 会直接跳过动画。
+    unit._suicideRemoved = false;
+    this.onUnitDeath(unit);
     unit._suicideRemoved = true;
-    unit._deathUntil = undefined;
-    unitAnimPlayer.resetClock(unit);
   }
 
   /** 自爆：仅图鉴标记为自爆的卡(40 飞行水蜜桃/61 黑铁土豆雷/65 热血火龙果) */
@@ -919,10 +929,6 @@ export class BattleEngine {
   }
 
   tryTripleAttack(unit) {
-    unit.atkTimer = Math.max(
-      getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
-      unitAnimPlayer.resolveAttackDuration(unit),
-    );
     const dmg = roundBattleAmount(
       Math.max(1, (unit.atk + this.getAuraBonus(unit) + (unit.tempAtkBonus ?? 0)) * 0.5),
     );
@@ -966,6 +972,10 @@ export class BattleEngine {
     }
 
     if (bullets > 0) {
+      unit.atkTimer = Math.max(
+        getAttackCooldown(unit.atkSpeed) * this.getAtkSpeedMult(unit),
+        unitAnimPlayer.resolveAttackDuration(unit),
+      );
       audio.playAttack(unit.cardId, unit);
       this.pushLog(`${unit.name} 3路直线攻击 ${bullets} 发`);
       return true;
@@ -1093,26 +1103,45 @@ export class BattleEngine {
         }
       }
       const prevX = p.x;
+      const prevY = p.y;
       p.update(dt);
       if (p.launched) p.flightT = (p.flightT ?? 0) + dt;
       // 即使本帧已经飞到终点，也必须先做整段扫掠碰撞；否则大 dt 会直接越过目标。
-      if (p.launched && p.trajectory === 'straight' && !p.visualOnly && !p.targetBase && !p.pierce) {
+      if (p.launched && (p.trajectory === 'straight' || p.trajectory === 'parabola') && !p.visualOnly && !p.pierce) {
         const dir = p.owner === 'player' ? 1 : -1;
         const lo = Math.min(prevX, p.x);
         const hi = Math.max(prevX, p.x);
         const collision = this.units
           .filter((u) => {
             if (u.team === p.owner || !u.alive || u.isLowTarget?.()) return false;
-            if (Math.abs(u.lane - p.lane) > 0.01) return false;
-            const front = dir > 0 ? u.col - 0.5 : u.col + 0.5;
-            return hi + 1e-6 >= front && lo - 1e-6 <= front && (p.x - prevX) * dir >= 0;
+            if (p.trajectory === 'parabola' && u.pvpNeutral === true) return false;
+            if ((p.x - prevX) * dir < 0) return false;
+            const unitLo = Number(u.col) - 0.5;
+            const unitHi = Number(u.col) + 0.5;
+            if (hi + 1e-6 < unitLo || lo - 1e-6 > unitHi) return false;
+            const contact = dir > 0
+              ? Math.max(prevX, unitLo)
+              : Math.min(prevX, unitHi);
+            const span = p.x - prevX;
+            const ratio = Math.abs(span) > 1e-9 ? (contact - prevX) / span : 0;
+            const contactLane = prevY + (p.y - prevY) * Math.max(0, Math.min(1, ratio));
+            return Math.abs(Number(u.lane) - contactLane) <= 0.5;
           })
-          .map((unit) => ({ unit, front: dir > 0 ? unit.col - 0.5 : unit.col + 0.5 }))
+          .map((unit) => ({
+            unit,
+            front: dir > 0
+              ? Math.max(prevX, Number(unit.col) - 0.5)
+              : Math.min(prevX, Number(unit.col) + 0.5),
+          }))
           .sort((a, b) => dir > 0 ? a.front - b.front : b.front - a.front)[0];
         if (collision) {
           p.x = collision.front;
+          p.y = collision.unit.lane;
+          p.hitLane = collision.unit.lane;
           p.resolveCol = collision.front;
           p.collidedUnit = collision.unit;
+          p.targetBase = null;
+          p.targetUid = collision.unit.uid;
           p.done = true;
         }
       }
@@ -1225,30 +1254,21 @@ export class BattleEngine {
 
       let nextCol = unit.col + dir * speed * dt;
 
-      const baseThreshold = 0.5;
-      if (dir < 0 && nextCol < baseThreshold) {
-        if (this.hasBlockingEnemyInCell(unit, 0)) {
-          nextCol = Math.max(nextCol, baseThreshold + 0.01);
-        } else {
-          unit.col = 0;
-          unit.attackingBase = true;
-          this.pushLog(`【${unit.name}】开始攻击基地`);
-          unit.renderX = unit.col;
-          unit.renderY = unit.lane;
-          continue;
-        }
-      } else if (dir > 0 && nextCol > COLS - 1 - baseThreshold) {
-        const lastCol = COLS - 1;
-        if (this.hasBlockingEnemyInCell(unit, lastCol)) {
-          nextCol = Math.min(nextCol, lastCol - baseThreshold - 0.01);
-        } else {
-          unit.col = lastCol;
-          unit.attackingBase = true;
-          this.pushLog(`【${unit.name}】开始攻击基地`);
-          unit.renderX = unit.col;
-          unit.renderY = unit.lane;
-          continue;
-        }
+      // 单位中心连续走到网格外沿再切换基地攻击；不能在半格阈值处瞬移到整列中心。
+      if (dir < 0 && nextCol <= PLAYER_GRID_EDGE_FRAC) {
+        unit.col = PLAYER_GRID_EDGE_FRAC;
+        unit.attackingBase = true;
+        this.pushLog(`【${unit.name}】开始攻击基地`);
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      } else if (dir > 0 && nextCol >= ENEMY_GRID_EDGE_FRAC) {
+        unit.col = ENEMY_GRID_EDGE_FRAC;
+        unit.attackingBase = true;
+        this.pushLog(`【${unit.name}】开始攻击基地`);
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
       }
 
       const nextGridCol = Math.max(0, Math.min(COLS - 1, Math.round(nextCol)));
@@ -1574,7 +1594,11 @@ export class BattleEngine {
       const ctr = Math.round(primary.col);
       const selfC = Math.round(proj.attackerCol ?? proj.startCol ?? 0);
       const selfL = proj.attackerLane ?? proj.lane;
-      const es = engine.units.filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+      const es = engine.units.filter(u =>
+        u.alive
+        && u.team !== proj.owner
+        && !u.isLowTarget()
+        && !(proj.trajectory === 'parabola' && u.pvpNeutral === true));
       const check = (u) => {
         const c = Math.round(u.col);
         const dl = Math.abs(u.lane - primary.lane);
@@ -1608,7 +1632,11 @@ export class BattleEngine {
     if (primary && p && p.kind !== 'all') {
       victims = splashVictimsLocal(proj, primary);
     } else if (p && p.kind === 'all') {
-      victims = this.units.filter(u => u.alive && u.team !== proj.owner && !u.isLowTarget());
+      victims = this.units.filter(u =>
+        u.alive
+        && u.team !== proj.owner
+        && !u.isLowTarget()
+        && !(proj.trajectory === 'parabola' && u.pvpNeutral === true));
     } else if (primary) {
       victims = [primary];
     }

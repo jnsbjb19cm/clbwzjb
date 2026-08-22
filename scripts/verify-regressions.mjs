@@ -29,6 +29,7 @@ class FakeAudio {
     this.paused = true;
     this.volume = 1;
     this.loop = false;
+    this.currentTime = 0;
   }
 
   play() {
@@ -39,6 +40,8 @@ class FakeAudio {
   pause() {
     this.paused = true;
   }
+
+  addEventListener() {}
 
   cloneNode() {
     return new FakeAudio(this.src);
@@ -63,6 +66,7 @@ const { unitAnimPlayer } = await import('../src/battle/UnitAnimPlayer.js');
 const { Projectile, PROJECTILE_SPEED } = await import('../src/battle/Projectile.js');
 const { BattleSkillSystem } = await import('../src/systems/BattleSkillSystem.js');
 const {
+  ENEMY_GRID_EDGE_FRAC,
   getAttackCooldown,
   getMoveColPerSec,
   scaleBattleAtk,
@@ -102,22 +106,22 @@ function makeUnit(overrides = {}) {
 }
 
 {
-  assert.equal(getInstanceStatMultiplier(1, 0), 0.9);
-  assert.ok(Math.abs(getInstanceStatMultiplier(1, 3) - 1.14) < 1e-12);
+  assert.equal(getInstanceStatMultiplier(1, 0), 0.8);
+  assert.ok(Math.abs(getInstanceStatMultiplier(1, 3) - 1.04) < 1e-12);
   assert.equal(getInstanceStatMultiplier(2, 0), 1);
 
   const anchors = [
-    [1, 30, 400, 2, 1, 0, 4],
-    [7, 180, 600, 7, 1, 3, 7],
-    [20, 120, 500, 3, 1, 0, 7],
-    [27, 300, 1400, 7, 2, 5, 20],
-    [28, 250, 1400, 7, 2, 5, 10],
-    [54, 100, 600, 2, 1, 0, 5],
+    [1, 30, 400, 2, 1, 0, 30],
+    [7, 180, 600, 7, 1, 3, 180],
+    [20, 120, 500, 3, 1, 0, 120],
+    [27, 300, 1400, 7, 2, 5, 300],
+    [28, 250, 1400, 7, 2, 5, 250],
+    [54, 100, 600, 2, 1, 0, 100],
   ];
   for (const [id, atk, hp, atkStyle, viewType, moveSpeed, expected] of anchors) {
     const card = makeCard({ id, atk, hp, atkStyle, viewType, moveSpeed });
     const unit = new BattleUnit({ card, lane: 0, col: 0, team: 'player', instance: null });
-    assert.equal(unit.atk, expected, 'ordinary-quality attack anchor for card ' + id);
+    assert.equal(unit.atk, expected, 'instance-less unit must preserve its card attack value for card ' + id);
   }
 
   const ninjaCard = makeCard({
@@ -130,18 +134,18 @@ function makeUnit(overrides = {}) {
     team: 'player',
     instance: { craftQuality: 1, strengthLv: 3 },
   });
-  assert.equal(ninjaThreeStar.atk, 14.4);
+  assert.equal(ninjaThreeStar.atk, 310);
 
   const ranged = makeCard({ id: 82, hp: 9999, atkStyle: 2, viewType: 1, moveSpeed: 0 });
-  assert.equal(scaleBattleHp(ranged.hp, ranged), 30);
+  assert.equal(scaleBattleHp(ranged.hp, ranged), 7499);
   assert.equal(scaleBattleHp(9999, makeCard({
     id: 88, hp: 9999, type: 2, atkStyle: 2, viewType: 1, moveSpeed: 0,
-  })), 30);
-  assert.ok(scaleBattleAtk(100, makeCard({ id: 83 })) < 75);
+  })), 7499);
+  assert.equal(scaleBattleAtk(100, makeCard({ id: 83 })), 75);
   assert.equal(scaleBattleAtk(100, makeCard({ id: 40 })), 75);
   assert.equal(scaleBattleHp(1000, makeCard({ id: 19, type: 2 })), 750);
-  assert.equal(getMoveColPerSec(5), 0.425);
-  assert.equal(getAttackCooldown(4), 2.3);
+  assert.equal(getMoveColPerSec(5), 0.85);
+  assert.equal(getAttackCooldown(4), 2.1);
 }
 
 function makeSkillHarness(units = []) {
@@ -284,7 +288,7 @@ function makeSkillHarness(units = []) {
   engine.updateUnitMovement(1);
   assert.equal(mover.col, 1, '冻结单位不能继续移动');
 
-  const attacker = makeUnit({ team: 'player', col: 12 });
+  const attacker = makeUnit({ team: 'player', col: ENEMY_GRID_EDGE_FRAC });
   attacker.attackingBase = true;
   const blocker = makeUnit({ team: 'enemy', col: 11 });
   engine.units = [attacker, blocker];
@@ -299,7 +303,7 @@ function makeSkillHarness(units = []) {
   const left = makeUnit({ team: 'player', col: 2 });
   const right = makeUnit({ team: 'enemy', col: 5 });
   engine.units = [left, right];
-  engine.updateUnitMovement(10);
+  for (let tick = 0; tick < 200; tick += 1) engine.updateUnitMovement(0.05);
   assert.ok(
     right.col - left.col >= 0.619,
     'normally approaching movable opponents must not overlap',
@@ -312,6 +316,7 @@ function makeSkillHarness(units = []) {
   assert.equal(engaged.col, 3, 'an engaged unit must not move during its attack cycle');
   engaged._attackLockCol = 3;
   engaged._attackLockUntil = 5;
+  engaged._attackAnimUntil = 5;
   engaged.col = 3.4;
   engine.time = 1;
   engine.updateUnitMovement(0.5);
@@ -336,7 +341,7 @@ function makeSkillHarness(units = []) {
   const engine = new BattleEngine(db, 1, [], null, { trainingMode: true });
   const mushroom = makeUnit({
     team: 'player', lane: 2, col: 3,
-    card: { id: 58, name: 'Mushroom Hermit', atk: 10, atkStyle: 2, viewType: 1, moveSpeed: 0, atkSpeed: 6 },
+    card: { id: 58, spriteRes: 58, name: 'Mushroom Hermit', atk: 10, atkStyle: 2, viewType: 1, moveSpeed: 0, atkSpeed: 6 },
   });
   const target = makeUnit({
     team: 'enemy', lane: 4, col: 9,
@@ -367,7 +372,7 @@ function makeSkillHarness(units = []) {
   unitAnimPlayer.ready.set('58', { meta: mushroomMeta, sheet: {} });
   const mushroom = makeUnit({
     team: 'player', lane: 2, col: 3,
-    card: { id: 58, name: 'Mushroom Hermit', atk: 10, atkStyle: 2, viewType: 1, moveSpeed: 0, atkSpeed: 6 },
+    card: { id: 58, spriteRes: 58, name: 'Mushroom Hermit', atk: 10, atkStyle: 2, viewType: 1, moveSpeed: 0, atkSpeed: 6 },
   });
   const offLaneEnemy = makeUnit({
     team: 'enemy', lane: 4, col: 9,
@@ -382,16 +387,23 @@ function makeSkillHarness(units = []) {
   const hpBefore = offLaneEnemy.hp;
   const baseBefore = engine.enemyHeroHp;
   assert.equal(engine.tryAttack(mushroom), true, 'Mushroom Hermit must attack an enemy in another lane');
-  const expectedAttackDuration = 80 / (9.6 * 1.7);
-  const expectedBubbleStart = 20 / (9.6 * 1.7);
-  const expectedStaffStrike = 34 / (9.6 * 1.7);
-  assert.ok(Math.abs(mushroom.atkTimer - expectedAttackDuration) < 1e-9, 'Mushroom Hermit must wait for the full staff-return animation');
+  const expectedAttackDuration = 80 / 24;
+  const expectedBubbleStart = 20 / 24;
+  const expectedStaffStrike = 34 / 24;
+  assert.ok(
+    Math.abs(mushroom.atkTimer - expectedAttackDuration) < 1e-9,
+    `Mushroom Hermit must wait for the full staff-return animation: ${mushroom.atkTimer}`,
+  );
   assert.ok(Math.abs(engine.skillEffects[0].startAt - expectedBubbleStart) < 1e-9, 'bubble must appear before the staff strike');
   assert.ok(Math.abs(engine.pendingDamageEvents[0].at - expectedStaffStrike) < 1e-9, 'damage must resolve on the staff-strike frame');
   assert.ok(engine.skillEffects[0].startAt < engine.pendingDamageEvents[0].at);
   const bubbleLife = engine.skillEffects[0].life;
   engine.tick(1);
-  assert.equal(engine.skillEffects[0].life, bubbleLife, 'bubble must not expire before it appears');
+  assert.ok(engine.skillEffects[0].life > 0, 'bubble must not expire before it appears');
+  assert.ok(
+    Math.abs(engine.skillEffects[0].life - (bubbleLife - (engine.time - expectedBubbleStart))) < 1e-9,
+    'bubble lifetime must only advance for the portion of the tick after its startAt time',
+  );
   assert.deepEqual(engine.pendingDamageEvents[0].targetUids, [offLaneEnemy.uid]);
   assert.equal(engine.enemyHeroHp, baseBefore, 'Mushroom Hermit must not attack the base');
   engine.tick(engine.pendingDamageEvents[0].at - engine.time);
@@ -456,12 +468,12 @@ function makeSkillHarness(units = []) {
 {
   localStorage.clear();
   QuestView.dispatch('card_craft', { count: 1 });
-  let questState = JSON.parse(localStorage.getItem('clbwz_quest_v3'));
-  assert.equal(questState.sideProgress.s3, 1, 'crafting a card must progress the craft side quest');
+  let questState = JSON.parse(localStorage.getItem('clbwz_quest_v5'));
+  assert.equal(questState.sideProgress.s16, 1, 'crafting a card must progress the craft side quest');
   assert.equal(questState.dailyProgress.d4, 1, 'crafting a card must progress the daily card task');
   QuestView.dispatch('card_strengthen', { count: 1 });
-  questState = JSON.parse(localStorage.getItem('clbwz_quest_v3'));
-  assert.equal(questState.mainProgress.m5, 1, 'strengthening a card must progress the main quest');
+  questState = JSON.parse(localStorage.getItem('clbwz_quest_v5'));
+  assert.equal(questState.dailyProgress.d14, 1, 'strengthening a card must progress the daily strengthen task');
 }
 {
   const db = {

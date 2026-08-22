@@ -9,8 +9,8 @@ export class Card {
     Object.assign(this, raw);
     this.id = raw.card_id;
     this.name = raw.card_name;
-    this.atk = raw.card_atk;
-    this.hp = raw.card_hp;
+    this.atk = this.id === 56 ? 18 : raw.card_atk;
+    this.hp = this.id === 56 ? 180 : raw.card_hp;
     this.cost = raw.cost_a;
     /* 当前规则只保留1~5级；旧数据中的6级统一降为5级。 */
     this.quality = Math.max(1, Math.min(5, Number(raw.card_quality) || 1));

@@ -39,7 +39,10 @@ export class CardGallery {
           <section class="panel">
             <h2>品质分布</h2>
             <ul class="dist-list">
-              ${Object.entries(this.stats.byQuality).map(([q, n]) => `<li><span class="dot" style="background:${CARD_QUALITY[q].color}"></span>${CARD_QUALITY[q].name} <b>${n}</b></li>`).join('')}
+              ${Object.entries(this.stats.byQuality).map(([q, n]) => {
+                const quality = CARD_QUALITY[q] ?? CARD_QUALITY[1];
+                return `<li><span class="dot" style="background:${quality.color}"></span>${quality.name} <b>${n}</b></li>`;
+              }).join('')}
             </ul>
           </section>
         </aside>

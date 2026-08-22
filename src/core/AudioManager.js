@@ -59,6 +59,7 @@ export class AudioManager {
     this._combatBurst = 0;
     this._summonWindow = 0;
     this._summonBurst = 0;
+    this._smithResultPlayer = null;
   }
 
   _get(src) {
@@ -269,7 +270,22 @@ export class AudioManager {
   }
 
   playSmithResult(success) {
-    this.playSfx(success ? 'smithWin' : 'smithFail', { tier: 'smith' });
+    if (this.muted) return;
+    const src = success ? SFX.smithWin : SFX.smithFail;
+    let player = this._smithResultPlayer;
+    if (!player) {
+      player = new Audio(src);
+      player.preload = 'auto';
+      player.addEventListener('ended', () => this.playing.delete(player));
+      this._smithResultPlayer = player;
+    } else {
+      try { player.pause(); } catch { /* ignore */ }
+      player.src = src;
+    }
+    player.currentTime = 0;
+    player.volume = this._tierVolume('smith');
+    this.playing.add(player);
+    player.play().catch(() => {});
   }
 
   toggleMute() {

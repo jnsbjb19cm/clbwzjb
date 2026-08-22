@@ -62,7 +62,13 @@ async function evaluate(expression) {
     awaitPromise: true,
     returnByValue: true,
   });
-  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || 'browser evaluation failed');
+  if (result.exceptionDetails) {
+    throw new Error(
+      result.exceptionDetails.exception?.description
+        || result.exceptionDetails.text
+        || 'browser evaluation failed',
+    );
+  }
   return result.result.value;
 }
 
@@ -244,17 +250,33 @@ const fullscreen = await evaluate(`(() => {
     });
     return Number(cell.dataset.lane) === actual.lane && Number(cell.dataset.col) === actual.col;
   });
+  const projectionErrors = [...field.querySelectorAll('.place-grid-cell')].map((cell) => {
+    const rect = cell.getBoundingClientRect();
+    const logicalX = view.renderer.battleGridX(Number(cell.dataset.col));
+    const logicalY = view.renderer.battleGridY(Number(cell.dataset.lane));
+    const x = canvasRect.left
+      + (logicalX * view.renderer.fieldScale + view.renderer.fieldOffsetX)
+        * canvasRect.width / canvas.width;
+    const y = canvasRect.top
+      + (logicalY * view.renderer.fieldScale + view.renderer.fieldOffsetY)
+        * canvasRect.height / canvas.height;
+    return Math.max(
+      Math.abs(x - (rect.left + rect.width / 2)),
+      Math.abs(y - (rect.top + rect.height / 2)),
+    );
+  });
   return {
     field: { left: fieldRect.left, top: fieldRect.top, right: fieldRect.right, bottom: fieldRect.bottom, width: fieldRect.width, height: fieldRect.height },
     canvas: { left: canvasRect.left, top: canvasRect.top, width: canvasRect.width, height: canvasRect.height },
     mappingsOk,
+    maxProjectionError: Math.max(...projectionErrors),
     unitsVisible,
     teams: [...new Set(view.engine.units.filter((unit) => unit.alive && !unit.pvpNeutral).map((unit) => unit.team))],
   };
 })()`);
 assert.ok(fullscreen.field.left >= 0 && fullscreen.field.right <= 2048, 'fullscreen battlefield must keep both sides in view');
 assert.ok(Math.abs(fullscreen.field.width / fullscreen.field.height - 12 / 5) <= 0.02, 'fullscreen cells must remain square');
-assert.ok(Math.abs(fullscreen.canvas.left - fullscreen.field.left) <= 1 && Math.abs(fullscreen.canvas.width - fullscreen.field.width) <= 1, 'fullscreen canvas must match the DOM grid');
+assert.ok(fullscreen.maxProjectionError <= 2, `fullscreen canvas transform must align with the DOM grid: ${JSON.stringify(fullscreen)}`);
 assert.equal(fullscreen.mappingsOk, true, 'fullscreen cell centers must map correctly after half-width resize');
 assert.equal(fullscreen.unitsVisible, true, 'both player and enemy units must remain on-screen after fullscreen resize');
 assert.deepEqual(fullscreen.teams.sort(), ['enemy', 'player'], 'both teams must remain present after fullscreen resize');
@@ -297,6 +319,135 @@ assert.ok(
   `half-width cells must remain square; got ${sampleCell.width.toFixed(1)}x${sampleCell.height.toFixed(1)}`,
 );
 
+const visualProbe = await evaluate(`(async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const socket = window.__pvpFixtureSocket;
+  const view = window.__pvpFixtureBattle;
+
+  await socket.emitAck('pvp:authority:deploy', { cardId: 58, lane: 4, col: 4 });
+  await sleep(80);
+  await view.renderer.preloadForEngine(view.engine);
+  const mushroomSnapshot = socket.getSnapshot();
+  const mushroom = [...(mushroomSnapshot.units ?? [])].reverse().find(
+    (unit) => !unit.neutral && Number(unit.cardId) === 58,
+  );
+  if (mushroom) {
+    mushroom.lane = 4;
+    mushroom.col = 11;
+    mushroom.state = 'attacking';
+    mushroom.animState = 'attacking';
+    mushroom.attackToken = (Number(mushroom.attackToken) || 0) + 1;
+    mushroom.animUntil = Number(mushroomSnapshot.t || 0) + 3;
+    socket.emitFixture('pvp:authority:snapshot', mushroomSnapshot);
+    await sleep(180);
+  }
+  const mushroomAudit = window.__verifyUnitAnimationViewportFinal?.()?.lastAttack ?? null;
+
+  await view.renderer.requestBulletAnim(54);
+  const originalDrawBulletAnimFrame = view.renderer.drawBulletAnimFrame;
+  const impactCalls = [];
+  view.renderer.drawBulletAnimFrame = function captureIceImpact(...args) {
+    if (args[2] === 'baoza') impactCalls.push({ size: Number(args[5]), anim: args[2] });
+    return originalDrawBulletAnimFrame.apply(this, args);
+  };
+  const originalImpacts = view.engine.impactFx;
+  try {
+    view.engine.impactFx = [{ res: 54, lane: 2, col: 6, t: 0.08, life: 1.1 }];
+    view.renderer.drawImpactFx(view.renderer.ctx, view.engine);
+  } finally {
+    view.engine.impactFx = originalImpacts;
+    view.renderer.drawBulletAnimFrame = originalDrawBulletAnimFrame;
+  }
+  const iceImpact = {
+    cellW: view.renderer.battleGridCellWidth(),
+    size: impactCalls.at(-1)?.size ?? 0,
+    loaded: Boolean(view.renderer.bulletAnims.get('54')),
+  };
+
+  const mediaPrototype = HTMLMediaElement.prototype;
+  const originalPlay = mediaPrototype.play;
+  const played = [];
+  mediaPrototype.play = function captureResultAudio() {
+    played.push(String(this.currentSrc || this.src || ''));
+    return Promise.resolve();
+  };
+
+  try {
+    await view.renderer.requestBattleAtlas();
+    const authorityExit = document.createElement('button');
+    authorityExit.id = 'pvp-exit-ov';
+    let delegatedExitClicks = 0;
+    authorityExit.addEventListener('click', () => { delegatedExitClicks += 1; });
+    document.body.append(authorityExit);
+
+    const winSnapshot = socket.getSnapshot();
+    winSnapshot.status = 'finished';
+    winSnapshot.winner = 'blue';
+    socket.emitFixture('pvp:authority:finished', winSnapshot);
+    await sleep(120);
+    view.updateResultOverlay(view.viewRoot);
+    const winOverlay = view.viewRoot.querySelector('#result-overlay');
+    const winIcon = view.viewRoot.querySelector('#result-icon');
+    const winPixels = winIcon.width && winIcon.height
+      ? [...winIcon.getContext('2d').getImageData(0, 0, winIcon.width, winIcon.height).data]
+        .some((value, index) => index % 4 === 3 && value > 0)
+      : false;
+    const winResult = {
+      visible: !winOverlay.classList.contains('hidden') && getComputedStyle(winOverlay).display !== 'none',
+      exitVisible: view.viewRoot.querySelector('#result-exit')?.getBoundingClientRect().width > 0,
+      iconPixels: winPixels,
+      audioCount: played.filter((src) => src.includes('/win.mp3')).length,
+    };
+    view.viewRoot.querySelector('#result-exit').click();
+    winResult.delegatedExitClicks = delegatedExitClicks;
+    authorityExit.remove();
+
+    window.__destroyPvpWildernessFixture();
+    await window.__renderPvpWildernessBattleFixture();
+    const loseView = window.__pvpFixtureBattle;
+    const loseSocket = window.__pvpFixtureSocket;
+    await loseView.renderer.requestBattleAtlas();
+    const loseSnapshot = loseSocket.getSnapshot();
+    loseSnapshot.status = 'finished';
+    loseSnapshot.winner = 'red';
+    loseSocket.emitFixture('pvp:authority:finished', loseSnapshot);
+    await sleep(120);
+    loseView.updateResultOverlay(loseView.viewRoot);
+    const loseOverlay = loseView.viewRoot.querySelector('#result-overlay');
+    const loseIcon = loseView.viewRoot.querySelector('#result-icon');
+    const losePixels = loseIcon.width && loseIcon.height
+      ? [...loseIcon.getContext('2d').getImageData(0, 0, loseIcon.width, loseIcon.height).data]
+        .some((value, index) => index % 4 === 3 && value > 0)
+      : false;
+    const loseResult = {
+      visible: !loseOverlay.classList.contains('hidden') && getComputedStyle(loseOverlay).display !== 'none',
+      exitVisible: loseView.viewRoot.querySelector('#result-exit')?.getBoundingClientRect().width > 0,
+      iconPixels: losePixels,
+      audioCount: played.filter((src) => src.includes('/lose.mp3')).length,
+    };
+    return { mushroomFound: Boolean(mushroom), mushroomAudit, iceImpact, winResult, loseResult };
+  } finally {
+    mediaPrototype.play = originalPlay;
+  }
+})()`);
+
+assert.equal(visualProbe.mushroomFound, true, 'mushroom fixture unit missing');
+assert.equal(visualProbe.mushroomAudit?.res, 58, 'mushroom attack viewport audit missing');
+assert.equal(visualProbe.mushroomAudit?.usesFullSourceFrame, true, 'mushroom must draw its complete attack source frame');
+assert.equal(visualProbe.mushroomAudit?.viewportContainsDestination, true, 'mushroom visible pixels must stay inside the canvas viewport');
+assert.equal(visualProbe.iceImpact.loaded, true, 'Extreme Ice Coconut impact animation must load');
+assert.ok(
+  visualProbe.iceImpact.size >= visualProbe.iceImpact.cellW * 2.3,
+  `Extreme Ice Coconut impact is too small: ${JSON.stringify(visualProbe.iceImpact)}`,
+);
+for (const [label, result] of [['win', visualProbe.winResult], ['lose', visualProbe.loseResult]]) {
+  assert.equal(result.visible, true, `${label} result overlay must be visible`);
+  assert.equal(result.exitVisible, true, `${label} result exit button must be visible`);
+  assert.equal(result.iconPixels, true, `${label} result icon must draw non-transparent atlas pixels`);
+  assert.equal(result.audioCount, 1, `${label} result audio must play exactly once`);
+}
+assert.equal(visualProbe.winResult.delegatedExitClicks, 1, 'result exit must delegate to the PVP exit action');
+
 await evaluate('window.__destroyPvpWildernessFixture()');
 socket.close();
-console.log('reported battle runtime verification passed', { geometry, resumed });
+console.log('reported battle runtime verification passed', { geometry, resumed, visualProbe });

@@ -1,5 +1,8 @@
 import { COLS, LANES, roundBattleAmount } from '../battle/BattleConfig.js';
-import { getSkillAnimationDuration } from '../battle/SkillAnimationConfig.js';
+import {
+  getSkillResolutionDelay,
+  getSkillVisualDuration,
+} from '../battle/SkillAnimationConfig.js';
 import { audio } from '../core/AudioManager.js';
 import {
   getSkillCooldownSec,
@@ -100,7 +103,7 @@ export class BattleSkillSystem {
 
     this.showEffect(skillId, effect, target);
     this.pendingCasts.push({
-      at: this.engine.time + getSkillAnimationDuration(skillId, 0.9) * 0.42,
+      at: this.engine.time + getSkillResolutionDelay(skillId, 0.9),
       skillId,
       effect,
       target: target ? { lane: target.lane, col: target.col } : null,
@@ -118,13 +121,23 @@ export class BattleSkillSystem {
     // 陨石雨本来就是 position=2 全屏动画，落点分散交给 impactFx 表现。
     if (effect.kind === 'damage_all_enemies') {
       // 原版陨石雨全屏动画循环播放两遍：动画慢放后一遍 1.18s，两遍 = 2.37s
-      const onePass = getSkillAnimationDuration(skillId, 0.9);
       eng.pushSkillEffect?.('damage_all_enemies',
         null, 0, skillId,
-        Math.max(1.2, onePass * 2), true);
+        getSkillVisualDuration(skillId, 0.9), true);
       return;
     }
-    const animationDuration = getSkillAnimationDuration(skillId, 0.9);
+    if (effect.kind === 'firebird') {
+      eng.pushSkillEffect?.(
+        effect.kind,
+        null,
+        0,
+        skillId,
+        getSkillVisualDuration(skillId, 0.9),
+        false,
+      );
+      return;
+    }
+    const animationDuration = getSkillVisualDuration(skillId, 0.9);
     const requestedDuration = effect.duration ?? effect.burnSec ?? 0.9;
     eng.pushSkillEffect?.(
       effect.kind,

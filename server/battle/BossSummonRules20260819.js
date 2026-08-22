@@ -5,133 +5,128 @@ const { BattleUnit } = await import('../../src/battle/BattleUnit.js');
 const PATCH_FLAG = Symbol.for('clbwzzz.bossSummonRules20260819');
 const ENEMY_DEPLOY_MIN_COL = 7;
 const ENEMY_DEPLOY_MAX_COL = 11;
+const ALIEN_SENTINEL_CARD_ID = 38;
+const ALIEN_SENTINEL_DELAY = 5;
+
+export const BOSS_MINION_CARD_IDS = Object.freeze([70, 27, 28, 21, 38, 35, 8, 20, 18, 31]);
+const NORMAL_BOSS_MINION_CARD_IDS = BOSS_MINION_CARD_IDS.filter((id) => id !== ALIEN_SENTINEL_CARD_ID);
 
 const DIFFICULTY_SUMMON_PROFILE = {
-  简单: { batchSize: 3, intervalFactor: 1.0, craftQuality: 1, star: 0 },
-  普通: { batchSize: 3, intervalFactor: 0.8, craftQuality: 2, star: 1 },
-  困难: { batchSize: 5, intervalFactor: 0.65, craftQuality: 3, star: 2 },
+  简单: { batchSize: 3, craftQuality: 1, star: 0 },
+  普通: { batchSize: 3, craftQuality: 2, star: 1 },
+  困难: { batchSize: 5, craftQuality: 3, star: 2 },
 };
 
 function profileOf(battle) {
-  return DIFFICULTY_SUMMON_PROFILE[battle.difficulty]
-    ?? DIFFICULTY_SUMMON_PROFILE.简单;
+  return DIFFICULTY_SUMMON_PROFILE[battle.difficulty] ?? DIFFICULTY_SUMMON_PROFILE.简单;
 }
 
-function deployableCards(battle) {
-  return (battle.db?.cards ?? [])
-    .filter((card) =>
-      card
-      && Number.isInteger(Number(card.id))
-      && Number(card.id) > 0
-      && Number(card.id) !== Number(battle.bossInfo?.cardId)
-      && !card.isActiveSkill?.()
-      && Number(card.type) !== 4)
-    .sort((a, b) => Number(a.id) - Number(b.id));
-}
-
-function expandedPool(battle, { immobileOnly = false } = {}) {
-  const oldIds = Array.isArray(battle.bossInfo?.minionCardIds)
-    ? battle.bossInfo.minionCardIds.map(Number).filter((id) => Number.isInteger(id) && id > 0)
+function normalCardIds(battle) {
+  const configured = Array.isArray(battle.bossInfo?.minionCardIds)
+    ? battle.bossInfo.minionCardIds
     : [];
-  const all = deployableCards(battle)
-    .filter((card) => !immobileOnly || Number(card.moveSpeed) <= 0);
-  const byId = new Map(all.map((card) => [Number(card.id), card]));
+  const ids = [...new Set(configured
+    .map(Number)
+    .filter((id) => BOSS_MINION_CARD_IDS.includes(id) && id !== ALIEN_SENTINEL_CARD_ID))];
+  return ids.length ? ids : NORMAL_BOSS_MINION_CARD_IDS;
+}
 
-  const ordered = [];
-  const seen = new Set();
-  for (const id of oldIds) {
-    const card = byId.get(id);
-    if (!card || seen.has(id)) continue;
-    seen.add(id);
-    ordered.push(card);
+function fixedCards(battle) {
+  const ids = [...normalCardIds(battle), ALIEN_SENTINEL_CARD_ID];
+  return new Map(ids.map((id) => [id, battle.db?.getById?.(id)]).filter(([, card]) => card));
+}
+
+function activeCardCount(battle, cardId) {
+  return battle.activeBossMinions().filter((unit) => Number(unit.cardId) === Number(cardId)).length;
+}
+
+function chooseNormalCard(battle) {
+  const cardIds = normalCardIds(battle);
+  const cards = fixedCards(battle);
+  let cursor = Math.max(0, Math.floor(Number(battle.bossMinionCardCursor) || 0));
+  let probes = 0;
+  const maxProbes = cardIds.length;
+
+  while (probes < maxProbes) {
+    const id = cardIds[cursor % cardIds.length];
+    cursor += 1;
+    probes += 1;
+    const card = cards.get(id);
+    if (!card) continue;
+    const movable = Number(card.moveSpeed) > 0;
+    if (!movable && activeCardCount(battle, id) > 0) continue;
+    battle.bossMinionCardCursor = cursor % cardIds.length;
+    return card;
   }
-  for (const card of all) {
-    const id = Number(card.id);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    ordered.push(card);
+
+  // 固定单位已有同类型存活时不能重复放置；继续选择卡池里的可移动单位。
+  const movable = cardIds
+    .map((id) => cards.get(id))
+    .find((card) => card && Number(card.moveSpeed) > 0);
+  battle.bossMinionCardCursor = cursor % cardIds.length;
+  return movable ?? null;
+}
+
+function preferredColumns(battle) {
+  const configured = Math.round(Number(battle.bossInfo?.minionSpawnCol ?? 10));
+  const preferred = Math.max(ENEMY_DEPLOY_MIN_COL, Math.min(ENEMY_DEPLOY_MAX_COL, configured));
+  return Array.from(
+    { length: ENEMY_DEPLOY_MAX_COL - ENEMY_DEPLOY_MIN_COL + 1 },
+    (_, index) => ENEMY_DEPLOY_MIN_COL + index,
+  ).sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a);
+}
+
+function freeLanesInColumn(battle, col) {
+  const lanes = [];
+  for (let lane = 0; lane < 5; lane += 1) {
+    const occupied = (battle.engine.getUnitsAt?.(lane, col) ?? []).some((unit) =>
+      unit?.alive && unit.pvpNeutral !== true && unit.bossCommanderOnly !== true);
+    if (!occupied) lanes.push(lane);
   }
-  return ordered;
+  return lanes;
+}
+
+function chooseBatchColumn(battle, count) {
+  for (const col of preferredColumns(battle)) {
+    const lanes = freeLanesInColumn(battle, col);
+    if (lanes.length >= count) return { col, lanes: lanes.slice(0, count) };
+  }
+  return null;
 }
 
 function effectiveMinionCap(battle) {
   const profile = profileOf(battle);
   const configured = Math.max(1, Math.floor(Number(battle.bossInfo?.minionCap) || 6));
-  // 旧 cap=6 是“一次1个”时代的值；批量召唤至少要容纳三个完整批次和里程碑补卡。
-  return Math.max(configured, profile.batchSize * 3 + 2);
+  return Math.max(configured, profile.batchSize * 3 + 4);
 }
 
-function enemySpawnCells(battle) {
-  const configured = Math.round(Number(battle.bossInfo?.minionSpawnCol ?? 10));
-  const preferred = Math.max(ENEMY_DEPLOY_MIN_COL, Math.min(ENEMY_DEPLOY_MAX_COL, configured));
-  const columns = Array.from(
-    { length: ENEMY_DEPLOY_MAX_COL - ENEMY_DEPLOY_MIN_COL + 1 },
-    (_, index) => ENEMY_DEPLOY_MIN_COL + index,
-  ).sort((a, b) => Math.abs(a - preferred) - Math.abs(b - preferred) || b - a);
-
-  const cells = [];
-  for (const col of columns) {
-    for (let lane = 0; lane < 5; lane += 1) cells.push({ lane, col });
-  }
-  return cells;
-}
-
-function cellIsFreeForBossSummon(battle, lane, col) {
-  return !(battle.engine.getUnitsAt?.(lane, col) ?? []).some((unit) =>
-    unit?.alive && unit.pvpNeutral !== true,
-  );
-}
-
-function pickBossSpawnCell(battle) {
-  const cells = enemySpawnCells(battle);
-  if (!cells.length) return null;
-  const start = Math.max(0, Math.floor(Number(battle.bossMinionSpawnCursor) || 0)) % cells.length;
-  for (let offset = 0; offset < cells.length; offset += 1) {
-    const index = (start + offset) % cells.length;
-    const cell = cells[index];
-    if (!cellIsFreeForBossSummon(battle, cell.lane, cell.col)) continue;
-    battle.bossMinionSpawnCursor = (index + 1) % cells.length;
-    return cell;
-  }
-  return null;
-}
-
-function spawnOne(battle, { immobileOnly = false } = {}) {
-  if (!battle.bossUnit?.alive) return null;
+function spawnUnit(battle, card, lane, col, { sentinel = false } = {}) {
+  if (!battle.bossUnit?.alive || !card) return null;
   if (battle.activeBossMinions().length >= effectiveMinionCap(battle)) return null;
-
-  const pool = expandedPool(battle, { immobileOnly });
-  if (!pool.length) return null;
   const profile = profileOf(battle);
-  const poolOffset = immobileOnly ? (battle.bossMinionWave ?? 0) : battle.bossMinionCount;
-  const card = pool[Math.max(0, Number(poolOffset) || 0) % pool.length];
-  const spawnCell = pickBossSpawnCell(battle);
-  if (!spawnCell) {
-    battle.engine.pushLog?.(`【${battle.bossInfo.name}】召唤区域已满，本次不再叠放单位`);
-    return null;
-  }
-  const { lane, col } = spawnCell;
   const unit = new BattleUnit({
     card,
     lane,
     col,
     team: 'enemy',
-    instance: {
-      craftQuality: profile.craftQuality,
-      strengthLv: profile.star,
-      star: profile.star,
-    },
+    instance: { craftQuality: profile.craftQuality, strengthLv: profile.star, star: profile.star },
   });
   unit.uid = ++battle.uidSeq;
   unit.pvpBossMinion = true;
   unit.pvpOwnerUserId = null;
 
-  // 保留原有难度数值倍率，同时让品质/星级也真实参与 BattleUnit 的属性构建。
   const minionMult = 1 + Math.max(0, battle.difficultyMult - 1) * 0.5;
   unit.maxHp = Math.max(1, Math.round(unit.maxHp * minionMult * 100) / 100);
   unit.baseMaxHp = unit.maxHp;
   unit.hp = unit.maxHp;
   if (unit.atk > 0) unit.atk = Math.max(1, Math.round(unit.atk * minionMult * 100) / 100);
+
+  if (sentinel) {
+    unit._alienSentinelLane = lane;
+    unit._alienSentinelCol = col;
+    unit._alienSentinelResolveAt = battle.engine.time + ALIEN_SENTINEL_DELAY;
+    unit._alienSentinelResolved = false;
+  }
 
   battle.engine.units.push(unit);
   battle.engine.initUnitSpawnFade?.(unit);
@@ -142,11 +137,31 @@ function spawnOne(battle, { immobileOnly = false } = {}) {
     kind: 'boss-summon',
     team: 'red',
     skillId: 0,
-    effectKind: 'boss-summon',
+    effectKind: sentinel ? 'alien-abduct' : 'boss-summon',
     target: { lane, col },
-    duration: 0.8,
+    duration: sentinel ? ALIEN_SENTINEL_DELAY : 0.8,
   });
   return unit;
+}
+
+function spawnSentinelExtra(battle) {
+  if (activeCardCount(battle, ALIEN_SENTINEL_CARD_ID) > 0) return null;
+  const victim = battle.engine.units
+    .filter((unit) =>
+      unit?.alive
+      && unit.team === 'player'
+      && unit.pvpNeutral !== true
+      && unit.bossCommanderOnly !== true
+      && !unit.isMovable?.())
+    .sort((a, b) => Number(a.uid) - Number(b.uid))[0];
+  if (!victim) return null;
+  return spawnUnit(
+    battle,
+    fixedCards(battle).get(ALIEN_SENTINEL_CARD_ID),
+    Math.floor(victim.lane),
+    Math.floor(victim.col),
+    { sentinel: true },
+  );
 }
 
 export function installBossSummonRules20260819() {
@@ -154,34 +169,34 @@ export function installBossSummonRules20260819() {
   globalThis[PATCH_FLAG] = true;
 
   CoopBossBattle.prototype.getBossMinionInterval = function getBossMinionInterval() {
-    const base = Math.max(3, Number(this.bossInfo?.minionInterval) || 8);
-    return Math.max(2.25, base * profileOf(this).intervalFactor);
+    return 20;
   };
 
   CoopBossBattle.prototype.getBossMinionBatchSize = function getBossMinionBatchSize() {
     return profileOf(this).batchSize;
   };
 
-  CoopBossBattle.prototype.spawnBossMinion = function spawnBossMinionLatest(options = {}) {
-    return spawnOne(this, options);
+  CoopBossBattle.prototype.spawnBossMinion = function spawnBossMinionLatest() {
+    const card = chooseNormalCard(this);
+    const column = chooseBatchColumn(this, 1);
+    if (!card || !column) return null;
+    return spawnUnit(this, card, column.lanes[0], column.col);
   };
 
   CoopBossBattle.prototype.spawnBossMinionBatch = function spawnBossMinionBatch() {
     if (!this.bossUnit?.alive) return [];
     this.bossMinionWave = Math.max(0, Number(this.bossMinionWave) || 0) + 1;
-    const spawned = [];
     const count = this.getBossMinionBatchSize();
-    for (let index = 0; index < count; index += 1) {
-      const unit = spawnOne(this);
-      if (!unit) break;
-      spawned.push(unit);
-    }
+    const card = chooseNormalCard(this);
+    const column = chooseBatchColumn(this, count);
+    if (!card || !column) return [];
 
-    // 每第三个 BOSS 召唤波次额外补一张不可移动卡，不替代常规3/5个批次。
-    if (this.bossMinionWave % 3 === 0) {
-      const supplement = spawnOne(this, { immobileOnly: true });
-      if (supplement) spawned.push(supplement);
-    }
+    // 每波是同一种卡的 3/5 张，同列展开；同种卡血量一致，不再跨卡种重排。
+    const spawned = column.lanes
+      .map((lane) => spawnUnit(this, card, lane, column.col))
+      .filter(Boolean);
+    const sentinel = spawnSentinelExtra(this);
+    if (sentinel) spawned.push(sentinel);
     return spawned;
   };
 

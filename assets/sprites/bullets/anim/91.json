@@ -1,7 +1,7 @@
 {
   "res": "91",
-  "frameW": 160,
-  "frameH": 160,
+  "frameW": 320,
+  "frameH": 320,
   "animations": {
     "yidong": {
       "frameRate": 12,
@@ -9,13 +9,13 @@
         {
           "x": 0,
           "y": 0,
-          "w": 160,
-          "h": 160,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 63,
-            "top": 71,
-            "right": 91,
-            "bottom": 88,
+            "left": 143,
+            "top": 151,
+            "right": 171,
+            "bottom": 168,
             "opaque": 412
           }
         }
@@ -28,40 +28,40 @@
       "frames": [
         {
           "x": 0,
-          "y": 160,
-          "w": 160,
-          "h": 160,
+          "y": 320,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 73,
-            "top": 65,
-            "right": 95,
-            "bottom": 90,
+            "left": 153,
+            "top": 145,
+            "right": 175,
+            "bottom": 170,
             "opaque": 244
           }
         },
         {
           "x": 0,
-          "y": 320,
-          "w": 160,
-          "h": 160,
+          "y": 640,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 72,
-            "top": 62,
-            "right": 100,
-            "bottom": 96,
+            "left": 152,
+            "top": 142,
+            "right": 180,
+            "bottom": 176,
             "opaque": 204
           }
         },
         {
           "x": 0,
-          "y": 480,
-          "w": 160,
-          "h": 160,
+          "y": 960,
+          "w": 320,
+          "h": 320,
           "bounds": {
-            "left": 72,
-            "top": 57,
-            "right": 101,
-            "bottom": 101,
+            "left": 152,
+            "top": 137,
+            "right": 181,
+            "bottom": 181,
             "opaque": 116
           }
         }

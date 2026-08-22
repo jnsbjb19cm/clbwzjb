@@ -4,7 +4,7 @@
  * 为什么单独做这一步：
  * - 旧单位图集每帧通常只有 220x220，蘑菇仙人 res=58 的攻击帧连续出现
  *   right=219 / top=0，说明像素在烘焙阶段已经被切掉；运行时再放宽裁剪也无法找回。
- * - 直接把 130 帧 * 600px 继续纵向堆叠会得到 78000px 高图集，容易超过浏览器/GPU限制。
+ * - 直接把 130 帧 * 800px 纵向堆叠会得到 104000px 高图集，容易超过浏览器/GPU限制。
  * - 因此这里把大帧按多列排列，frame x/y 都写入 JSON，运行时无需额外改协议。
  *
  * 默认只重烘焙已确认有问题的 res=58：
@@ -49,7 +49,13 @@ const ATLAS_DIR = path.join(ROOT, 'assets/atlas');
 const OUT_DIR = path.join(ROOT, 'assets/sprites/unit_anim');
 
 const FRAME_RATE = 12;
-const WIDE_FRAME_SIZE = 600;
+// 600px was still too short for several extreme death/attack poses (for
+// example res 41/62/101/116). Once a source pose touches this debug canvas,
+// the later compact pass cannot recover the missing pixels.
+const WIDE_FRAME_SIZE = 800;
+const EXTRA_WIDE_FRAME_SIZE = new Map([
+  [116, 1000],
+]);
 const MAX_SHEET_HEIGHT = 12_000;
 const DEFAULT_WIDE_RES = [58];
 
@@ -241,7 +247,7 @@ async function bakeWideRes(res, armatureRaw, atlasPath, sprites, armByName, view
     bakeList.push({ key: 'moving', source: syntheticMoving.source, synthetic: true });
   }
 
-  const canvasSize = WIDE_FRAME_SIZE;
+  const canvasSize = EXTRA_WIDE_FRAME_SIZE.get(res) ?? WIDE_FRAME_SIZE;
   const anchorY = anchorYForRes(res, viewTypeMap);
   const bakedAnims = {};
 
@@ -479,7 +485,7 @@ async function main() {
           || bounds.bottom >= meta.frameH - 3);
     });
     if (edgeHits.length) {
-      console.warn(`  wide bake res=${res}: 仍有 ${edgeHits.length} 个攻击帧接近 600px 边缘，请继续检查源骨骼`);
+      console.warn(`  wide bake res=${res}: 仍有 ${edgeHits.length} 个攻击帧接近 ${canvasSize}px 边缘，请继续检查源骨骼`);
     }
     console.log(`  wide bake res=${res}: ${meta.frameW}x${meta.frameH}, sheet ${meta.sheetLayout.width}x${meta.sheetLayout.height}`);
   }

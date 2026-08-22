@@ -1,6 +1,6 @@
 import { BattleUnit } from '../../src/battle/BattleUnit.js';
 import { getAttackPattern, getCardTraits } from '../../src/core/CardTraitRegistry.js';
-import { getSkillAnimationDuration } from '../../src/battle/SkillAnimationConfig.js';
+import { getSkillVisualDuration } from '../../src/battle/SkillAnimationConfig.js';
 import { PvpBattle } from './PvpBattle.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpCombatPolishFinal');
@@ -90,7 +90,7 @@ function pushSkillVisualEvent(battle, userId, castResult) {
     effectKind: castResult.effectKind ?? null,
     target: castResult.target ? { ...castResult.target } : null,
     startedAt: round2(battle.engine.time),
-    duration: round2(getSkillAnimationDuration(castResult.skillId, 0.9)),
+    duration: round2(getSkillVisualDuration(castResult.skillId, 0.9)),
     direction: castResult.team === 'red' ? -1 : 1,
   };
   battle.__pvpVisualEvents.push(event);

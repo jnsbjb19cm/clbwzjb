@@ -66,7 +66,9 @@ function statusFilter(kind) {
     return 'sepia(0.52) saturate(2.1) hue-rotate(334deg) brightness(0.9)';
   }
   if (kind === 'slowed') {
-    return 'grayscale(0.2) sepia(0.35) saturate(1.7) hue-rotate(158deg) brightness(0.94)';
+    // 减速只在脚下画青蓝色风/冰环，不再给整张角色图做 hue-rotate。
+    // 原先的滤镜会把部分本身偏红/蓝的卡牌染成紫色。
+    return 'none';
   }
   return 'none';
 }
@@ -138,16 +140,49 @@ function drawSmallBurnAccent(ctx, layout, phase) {
   ctx.restore();
 }
 
-function drawSmallSlowAccent(ctx, layout) {
+function drawSmallSlowAccent(ctx, layout, now = 0) {
   const { cx, footY, circleSize } = layout;
+  const y = footY - circleSize * 0.15;
+  const phase = now * 2.7;
   ctx.save();
-  ctx.globalAlpha = 0.38;
-  ctx.strokeStyle = STATUS_PALETTE.slowed.rim;
-  ctx.lineWidth = 1.5;
+  ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.20;
+  ctx.fillStyle = 'rgb(74,174,217)';
   ctx.beginPath();
-  ctx.ellipse(cx, footY, circleSize * 0.36, circleSize * 0.11, 0, 0, Math.PI * 2);
-  ctx.stroke();
+  ctx.ellipse(cx, y, circleSize * 0.40, circleSize * 0.125, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 0.78;
+  ctx.strokeStyle = STATUS_PALETTE.slowed.rim;
+  ctx.lineWidth = 1.7;
+  for (let index = 0; index < 3; index += 1) {
+    const start = phase + index * Math.PI * 2 / 3;
+    ctx.beginPath();
+    ctx.ellipse(
+      cx,
+      y,
+      circleSize * (0.34 + index * 0.025),
+      circleSize * (0.085 + index * 0.012),
+      0,
+      start,
+      start + Math.PI * 0.72,
+    );
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 0.66;
+  for (const offset of [-0.18, 0, 0.18]) {
+    const drift = Math.sin(phase + offset * 8) * circleSize * 0.025;
+    const x = cx + offset * circleSize + drift;
+    ctx.beginPath();
+    ctx.moveTo(x - circleSize * 0.04, y - circleSize * 0.08);
+    ctx.lineTo(x, y - circleSize * 0.02);
+    ctx.lineTo(x + circleSize * 0.04, y - circleSize * 0.08);
+    ctx.stroke();
+  }
   ctx.restore();
+
+  return { centerX: cx, centerY: y, footY, color: STATUS_PALETTE.slowed.rim };
 }
 
 function projectileMuzzle(unit, layout, projectile) {
@@ -303,7 +338,7 @@ function installFinalRenderer() {
     const burning = dots.includes('burn');
 
     if (frozen) drawSmallIceAccent(this, ctx, unit, engine, layout);
-    else if (slowed) drawSmallSlowAccent(ctx, layout);
+    const slowAccent = !frozen && slowed ? drawSmallSlowAccent(ctx, layout, now) : null;
     if (poisoned) drawSmallPoisonAccent(ctx, layout, now);
     if (burning) drawSmallBurnAccent(ctx, layout, now);
     if (stunned) {
@@ -316,6 +351,8 @@ function installFinalRenderer() {
       poisoned,
       burning,
       stunned,
+      slowAccent,
+      slowedBodyFilter: slowed ? statusFilter('slowed') : null,
       singleSpritePass: true,
       offscreenUnitRedraw: false,
       palette: STATUS_PALETTE,
@@ -434,7 +471,7 @@ function installFinalRenderer() {
               'baoza',
               x,
               y,
-              cellW * 1.05,
+              cellW * (Number(fx.res) === 54 ? 2.4 : 1.05),
               elapsed,
               false,
               alpha,
@@ -451,7 +488,7 @@ function installFinalRenderer() {
     }
   };
 
-  // 蘑菇仙人的人物攻击动画本身已经包含法阵，且现在另有真实毒子弹链。
+
   // 旧代码又额外塞了一份 fullScreen mushroom_bubble，既重复又造成全屏 overdraw/大圈残留。
   BattleRenderer.prototype.drawSkillFx = function drawSkillsWithoutDuplicateMushroomBubble(ctx, engine) {
     const list = engine?.skillFx ?? engine?.skillEffects ?? [];

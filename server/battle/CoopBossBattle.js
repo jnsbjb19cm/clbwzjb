@@ -22,19 +22,22 @@ const {
   getSkillMpCost,
   isActiveSkillCard,
 } = await import('../../src/core/SkillRegistry.js');
-const { getSkillAnimationDuration } = await import('../../src/battle/SkillAnimationConfig.js');
+const {
+  getSkillResolutionDelay,
+  getSkillVisualDuration,
+} = await import('../../src/battle/SkillAnimationConfig.js');
 const { BOSS_DIFFICULTY_MULT, getBossById } = await import('../../src/data/bossList.js');
 
 const PLAYER_BASE_HP = 3000;
 const BLUE_STATIC_COLS = new Set([0, 1, 2, 3, 4]);
 const BLUE_MOVABLE_COLS = new Set([0, 1, 2]);
 const HIDDEN_ENEMY_BASE_HP = 999_999_999;
-const BOSS_SPECIAL_SKILL = {
-  boss_dot: 539,
-  boss_gravo: 527,
-  boss_fire: 537,
-  boss_forest: 527,
-  boss_ice: 503,
+const DEFAULT_BOSS_SKILL_IDS = {
+  boss_dot: [539, 538, 522],
+  boss_gravo: [522, 538, 523, 527],
+  boss_fire: [537, 522, 538],
+  boss_forest: [527, 538, 522],
+  boss_ice: [503, 522, 537],
 };
 
 function round2(value) {
@@ -67,6 +70,7 @@ function normalizeTarget(effect, target) {
 
 function animState(engine, unit) {
   const now = engine.time;
+  if (!unit.alive) return 'death';
   if (unit.stunnedUntil && now < unit.stunnedUntil) return 'stun';
   if (unit.frozenUntil && now < unit.frozenUntil) return 'frozen';
   if (unit._forcedAnimState && now < Number(unit._forcedAnimUntil || 0)) return unit._forcedAnimState;
@@ -146,6 +150,7 @@ export class CoopBossBattle {
     this.visualEventSeq = 0;
     this.bossSpecialTimer = 0;
     this.bossSpecialCount = 0;
+    this.pendingBossSkills = [];
     this.bossMinionTimer = 0;
     this.bossMinionCount = 0;
     this.spawnBoss();
@@ -190,6 +195,7 @@ export class CoopBossBattle {
           this.engine.spawnFloat?.(boss.lane, boss.col, -dealt);
           this.engine.pushLog?.(`【${boss.name}】-${dealt} HP`);
         }
+        if (!boss.alive && !boss._deathUntil) this.engine.onUnitDeath(boss);
         this.syncBossHud();
         return dealt;
       }
@@ -372,8 +378,8 @@ export class CoopBossBattle {
 
     state.mp -= mpCost;
     state.cooldowns[skillId] = getSkillCooldownSec(card);
-    const duration = getSkillAnimationDuration(skillId, 0.9);
-    const applyAt = this.engine.time + duration * 0.42;
+    const duration = getSkillVisualDuration(skillId, 0.9);
+    const applyAt = this.engine.time + getSkillResolutionDelay(skillId, 0.9);
     state.pending.push({ userId: Number(userId), skillId, card, effect, target, applyAt });
     const event = this.pushVisualEvent({
       kind: 'skill',
@@ -446,59 +452,135 @@ export class CoopBossBattle {
   castBossSpecial() {
     const boss = this.bossUnit;
     if (!boss?.alive) return;
-    const skillId = BOSS_SPECIAL_SKILL[this.bossInfo.id] ?? 527;
-    const duration = getSkillAnimationDuration(skillId, 0.9);
+    const configured = Array.isArray(this.bossInfo.skillIds) ? this.bossInfo.skillIds : [];
+    const skillIds = configured.length >= 2
+      ? configured.map(Number).filter((id) => getSkillEffect(id))
+      : (DEFAULT_BOSS_SKILL_IDS[this.bossInfo.id] ?? [527, 538, 522]);
+    const skillId = skillIds[this.bossSpecialCount % skillIds.length];
+    const effect = getSkillEffect(skillId) ?? {};
+    const duration = getSkillVisualDuration(skillId, 0.9);
+    const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
+    const minions = this.activeBossMinions();
+    let target = null;
+
+    if (skillId === 523 && players.length) {
+      const laneCounts = new Map();
+      for (const unit of players) laneCounts.set(unit.lane, (laneCounts.get(unit.lane) || 0) + 1);
+      const lane = [...laneCounts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+      target = { lane, col: 2 };
+    }
+
     this.pushVisualEvent({
       kind: 'boss-skill',
       team: 'red',
       skillId,
-      effectKind: getSkillEffect(skillId)?.kind ?? 'boss-skill',
+      effectKind: effect.kind ?? 'boss-skill',
+      target,
       duration,
     });
     this.bossSpecialCount += 1;
 
-    const players = this.engine.units.filter((unit) => unit.alive && unit.team === 'player');
-    if (this.bossInfo.id === 'boss_ice') {
+    if (skillId === 503) {
       for (const unit of players) {
-        unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + 3);
-        unit.slowedUntil = Math.max(Number(unit.slowedUntil) || 0, this.engine.time + 6);
+        unit.frozenUntil = Math.max(Number(unit.frozenUntil) || 0, this.engine.time + effect.freezeSec);
+        unit.slowedUntil = Math.max(
+          Number(unit.slowedUntil) || 0,
+          this.engine.time + effect.freezeSec + effect.slowSec,
+        );
       }
       return;
     }
-    if (this.bossInfo.id === 'boss_fire') {
+    if (skillId === 537) {
+      this.pendingBossSkills.push({
+        skillId,
+        effect,
+        applyAt: this.engine.time + getSkillResolutionDelay(skillId, 0.9),
+      });
+      return;
+    }
+    if (skillId === 539) {
       for (const unit of players) {
-        const damage = unit.takeDamage(20 * this.difficultyMult, this.engine.time);
-        if (damage > 0) this.engine.spawnFloat(unit.lane, unit.col, -damage);
         unit.dots ??= [];
-        unit.dots.push({ kind: 'burn', dps: 3 * this.difficultyMult, every: 1, until: this.engine.time + 6 });
-        if (!unit.alive) this.engine.onUnitDeath(unit);
+        unit.dots.push({
+          kind: 'curse',
+          dps: effect.dps * this.difficultyMult,
+          every: 1,
+          until: this.engine.time + effect.duration,
+        });
+        unit.damageTakenBonus = Math.max(
+          Number(unit.damageTakenBonus) || 0,
+          effect.vulnerability,
+        );
+        unit.damageTakenBonusUntil = this.engine.time + effect.duration;
       }
       return;
     }
-    if (this.bossInfo.id === 'boss_dot') {
-      for (const unit of players) {
-        unit.dots ??= [];
-        unit.dots.push({ kind: 'curse', dps: 4 * this.difficultyMult, every: 1, until: this.engine.time + 8 });
-        unit.damageTakenBonus = Math.max(Number(unit.damageTakenBonus) || 0, 3);
-        unit.damageTakenBonusUntil = this.engine.time + 8;
-      }
-      if (this.bossSpecialCount % 3 === 0) {
-        const healed = boss.heal(70 * this.difficultyMult);
-        if (healed > 0) this.engine.spawnFloat(boss.lane, boss.col, healed);
+    if (skillId === 538) {
+      for (const unit of [boss, ...minions]) {
+        const healed = unit.heal((unit === boss ? 70 : effect.amount) * this.difficultyMult);
+        if (healed > 0) this.engine.spawnFloat(unit.lane, unit.col, healed);
+        unit.hots ??= [];
+        unit.hots.push({
+          amount: effect.hotAmount * this.difficultyMult,
+          every: effect.hotEvery,
+          nextAt: this.engine.time + effect.hotEvery,
+          until: this.engine.time + effect.duration,
+        });
       }
       return;
     }
+    if (skillId === 522) {
+      for (const unit of minions) {
+        unit.tempAtkBonus = Math.max(Number(unit.tempAtkBonus) || 0, effect.amount * this.difficultyMult);
+        unit.atkBuffUntil = Math.max(
+          Number(unit.atkBuffUntil) || 0,
+          this.engine.time + effect.duration,
+        );
+      }
+      return;
+    }
+    if (skillId === 523) {
+      for (const unit of players.filter((entry) => entry.lane === target?.lane)) {
+        this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
+      }
+      return;
+    }
+    if (skillId === 527) {
+      const living = players.filter((unit) => unit.alive);
+      for (const unit of living) {
+        this.engine.skills.hitUnit(unit, effect.damage * this.difficultyMult);
+      }
+      const focus = living
+        .filter((unit) => unit.alive)
+        .sort((a, b) => Number(b.maxHp) - Number(a.maxHp) || Number(a.uid) - Number(b.uid))[0];
+      if (focus) {
+        this.engine.skills.hitUnit(focus, effect.damage * living.length * this.difficultyMult);
+      }
+    }
+  }
 
-    const damage = 15 * this.difficultyMult;
-    for (const unit of players) {
-      const dealt = unit.takeDamage(damage, this.engine.time);
-      if (dealt > 0) this.engine.spawnFloat(unit.lane, unit.col, -dealt);
-      if (!unit.alive) this.engine.onUnitDeath(unit);
+  tickPendingBossSkills() {
+    if (!this.pendingBossSkills.length) return;
+    const waiting = [];
+    for (const cast of this.pendingBossSkills) {
+      if (this.engine.time + 1e-6 < cast.applyAt) {
+        waiting.push(cast);
+        continue;
+      }
+      if (cast.skillId !== 537) continue;
+      for (const unit of this.engine.units.filter((entry) => entry.alive && entry.team === 'player')) {
+        this.engine.skills.hitUnit(unit, cast.effect.damage * this.difficultyMult);
+        if (!unit.alive) continue;
+        unit.dots ??= [];
+        unit.dots.push({
+          kind: 'burn',
+          dps: cast.effect.burnDps * this.difficultyMult,
+          every: 1,
+          until: this.engine.time + cast.effect.burnSec,
+        });
+      }
     }
-    if (this.bossInfo.id === 'boss_forest' && this.bossSpecialCount % 3 === 0) {
-      const healed = boss.heal(50 * this.difficultyMult);
-      if (healed > 0) this.engine.spawnFloat(boss.lane, boss.col, healed);
-    }
+    this.pendingBossSkills = waiting;
   }
 
   tick(dt) {
@@ -510,6 +592,7 @@ export class CoopBossBattle {
     this.engine.status = 'playing';
     this.engine.tick(step);
     this.tickPlayerStates(step);
+    this.tickPendingBossSkills();
     this.tickResources(step);
     this.tickBossMinions(step);
 
@@ -537,6 +620,7 @@ export class CoopBossBattle {
 
   publicUnit(unit) {
     const state = animState(this.engine, unit);
+    const now = Number(this.engine.time) || 0;
     return {
       uid: unit.uid,
       cardId: unit.cardId,
@@ -549,6 +633,20 @@ export class CoopBossBattle {
       atk: round2(unit.atk),
       craftQuality: unit.craftQuality,
       strengthLv: unit.strengthLv,
+      alive: unit.alive !== false,
+      slowedUntil: round2(unit.slowedUntil),
+      frozenUntil: round2(unit.frozenUntil),
+      stunnedUntil: round2(unit.stunnedUntil),
+      dots: (Array.isArray(unit.dots) ? unit.dots : [])
+        .filter((dot) => Number(dot?.until) > now)
+        .map((dot) => ({
+          kind: String(dot.kind ?? ''),
+          dps: round2(dot.dps),
+          every: round2(dot.every),
+          until: round2(dot.until),
+        })),
+      deathStartedAt: unit._deathAnimStartedAt == null ? null : round2(unit._deathAnimStartedAt),
+      deathUntil: unit._deathUntil == null ? null : round2(unit._deathUntil),
       ownerUserId: unit.pvpOwnerUserId ?? null,
       state,
       animState: state,
@@ -596,7 +694,9 @@ export class CoopBossBattle {
         red: round2(this.bossUnit?.hp ?? 0),
       },
       players: this.members.map((member) => ({ ...member })),
-      units: this.engine.units.filter((unit) => unit.alive).map((unit) => this.publicUnit(unit)),
+      units: this.engine.units
+        .filter((unit) => unit.alive || (unit._deathUntil && now < unit._deathUntil))
+        .map((unit) => this.publicUnit(unit)),
       logs: this.engine.logs?.slice(-5) ?? this.engine.log?.slice(-5) ?? [],
       visualEvents: this.visualEvents.filter(
         (event) => now - Number(event.startedAt || 0) <= Math.max(5, Number(event.duration || 0) + 1),

@@ -249,7 +249,7 @@ export class App {
     if (special.firstClear) {
       for (const entry of special.rewards) {
         if (entry.type === 3) {
-          total\u91d1\u5e01 += entry.amount;
+          totalGold += entry.amount;
           specialText.push(`\u9996\u901a\u91d1\u5e01 +${entry.amount}`);
         } else if (entry.type === 27) {
           totalExp += entry.amount;

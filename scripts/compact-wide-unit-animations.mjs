@@ -44,9 +44,13 @@ function cropPlan(meta) {
 
   const contentW = union.right - union.left + 1;
   const contentH = union.bottom - union.top + 1;
+  const mushroom = Number(meta.res) === 58;
+  const safetyPad = mushroom ? 4 : SAFETY_PAD;
+  const minFrame = mushroom ? 224 : MIN_FRAME;
+  const roundTo = mushroom ? 8 : ROUND_TO;
   const target = Math.min(
     Math.max(sourceW, sourceH),
-    roundUp(Math.max(MIN_FRAME, contentW + SAFETY_PAD * 2, contentH + SAFETY_PAD * 2)),
+    roundUp(Math.max(minFrame, contentW + safetyPad * 2, contentH + safetyPad * 2), roundTo),
   );
 
   const centerX = (union.left + union.right + 1) / 2;
@@ -54,7 +58,7 @@ function cropPlan(meta) {
   const cropX = clamp(Math.round(centerX - target / 2), 0, Math.max(0, sourceW - target));
   const cropY = clamp(Math.round(centerY - target / 2), 0, Math.max(0, sourceH - target));
 
-  return { sourceW, sourceH, target, cropX, cropY, union };
+  return { sourceW, sourceH, target, cropX, cropY, union, safetyPad };
 }
 
 function translateBounds(bounds, dx, dy, frameSize) {
@@ -227,7 +231,7 @@ async function compactRes(res) {
     frameH: plan.sourceH,
     cropX: plan.cropX,
     cropY: plan.cropY,
-    safetyPad: SAFETY_PAD,
+    safetyPad: plan.safetyPad,
   };
   fs.writeFileSync(jsonPath, JSON.stringify(meta, null, 2));
 

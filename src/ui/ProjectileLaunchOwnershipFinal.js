@@ -23,6 +23,19 @@ function finite(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
+function fieldToClient(renderer, x, y) {
+  const canvas = renderer?.canvas;
+  const rect = canvas?.getBoundingClientRect?.();
+  if (!canvas || !rect?.width || !rect?.height) return { x: 0, y: 0 };
+  const scale = Math.max(0.0001, finite(renderer.fieldScale, 1) || 1);
+  const pixelX = x * scale + finite(renderer.fieldOffsetX);
+  const pixelY = y * scale + finite(renderer.fieldOffsetY);
+  return {
+    x: rect.left + pixelX * rect.width / Math.max(1, canvas.width),
+    y: rect.top + pixelY * rect.height / Math.max(1, canvas.height),
+  };
+}
+
 function clamp01(value) {
   return Math.max(0, Math.min(1, finite(value)));
 }
@@ -255,6 +268,8 @@ function installLaunchOwnedRenderer() {
         owner: projectile.owner,
         trajectory: projectile.trajectory,
         sourceRes: numericResourceId(projectile.sourceRes),
+        sourceLane: projectile.sourceLane ?? projectile.lane,
+        visualLane: startLane + (endLane - startLane) * progress,
         rawX: finite(projectile.x),
         stableX: visual.x,
         progress,
@@ -274,6 +289,18 @@ function installLaunchOwnedRenderer() {
     // 兼容既有诊断/回归入口：最终 renderer 已取代旧 RuntimeStability 的 projectile draw，
     // 但旧 verifier 仍是公开测试缝。镜像同一份最终 audit，避免出现“实际绘制正确、诊断字段空”的假红。
     this._runtimeStabilityProjectileAudit = this._launchOwnedProjectileAudit;
+    this._runtimeCoordinateProjectileAudit = this._launchOwnedProjectileAudit;
+    this._coordinateProjectileAudit = this._launchOwnedProjectileAudit.map((item) => {
+      const draw = fieldToClient(this, item.drawX, item.drawY);
+      const muzzle = fieldToClient(this, item.muzzleX, item.muzzleY);
+      return {
+        ...item,
+        drawClientX: draw.x,
+        drawClientY: draw.y,
+        muzzleClientX: muzzle.x,
+        muzzleClientY: muzzle.y,
+      };
+    });
   };
 }
 

@@ -85,17 +85,18 @@ function applyReferenceRect(view, root = view?.viewRoot) {
   const field = root?.querySelector?.('.battlefield-wrap');
   if (!(field instanceof HTMLElement)) return null;
 
-  const width = window.innerWidth * REFERENCE_RECT.width;
-  const height = window.innerHeight * REFERENCE_RECT.height;
-  const left = window.innerWidth * REFERENCE_RECT.left;
-  const top = window.innerHeight * REFERENCE_RECT.top;
+  // Preserve square 12x5 cells inside the reference rectangle. Narrow/tall
+  // viewports contain and center the field instead of stretching its visuals.
+  const maxWidth = window.innerWidth * REFERENCE_RECT.width;
+  const maxHeight = window.innerHeight * REFERENCE_RECT.height;
+  const cellSize = Math.min(maxWidth / 12, maxHeight / 5);
+  const width = cellSize * 12;
+  const height = cellSize * 5;
+  const centerX = window.innerWidth * (REFERENCE_RECT.left + REFERENCE_RECT.width / 2);
+  const centerY = window.innerHeight * (REFERENCE_RECT.top + REFERENCE_RECT.height / 2);
+  const left = centerX - width / 2;
+  const top = centerY - height / 2;
 
-  /*
-   * 12x5 是逻辑网格，不再为了“单格必须正方形”把整张棋盘重新 contain/居中。
-   * 参考图给的是完整矩形：9.2% / 23.3% / 78% / 61.3%。
-   * 旧 Round3 desiredReferenceRect() 会先取 min(width/12,height/5)，再把较短的一边
-   * 居中，因此 1600x900 时 top 从 209.7px 漂成 225.55px (25.06%)。
-   */
   field.style.setProperty('position', 'fixed', 'important');
   field.style.setProperty('inset', 'auto', 'important');
   field.style.setProperty('right', 'auto', 'important');

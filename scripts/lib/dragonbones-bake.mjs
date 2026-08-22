@@ -730,9 +730,6 @@ function adjustSlotSample(armName, animName, slot, sample) {
   if (armName === 'MC18' && !isAttackAnimName(animName) && slot.parent === 'bullet') {
     return { ...sample, visible: false, displayIndex: -1 };
   }
-  if (armName === 'MC18' && !isAttackAnimName(animName) && slot.parent === '8.png') {
-    return { ...sample, visible: false, displayIndex: -1 };
-  }
   if (armName === 'MC2' && slot.parent === '5.png') {
     if (isIdleAnimName(animName) || /^default_\d+$/.test(animName)) {
       return { ...sample, visible: false, displayIndex: -1 };
@@ -906,6 +903,12 @@ function renderMc20IdleFrame(ctx, arm, animName, frameIndex, spriteMap, options 
     }
   }
 
+  // 原始层级：灰色盖子(图层5)与面包(图层4)都在机身(图层1)后方。
+  for (const boneName of ['图层 5', '图层 4']) {
+    const slot = arm.slots.find((entry) => entry.parent === boneName);
+    if (slot) renderSlot(ctx, arm, animData, animName, slot, frameIndex, bonePose, spriteMap, common);
+  }
+
   const mount = resolveMc20NestMount(arm, bonePose, parentMatrix, '图层 1');
   if (!mount) return false;
 
@@ -966,6 +969,12 @@ function renderMc20AttackFrame(ctx, arm, animName, frameIndex, spriteMap, option
     }
   }
 
+  // 原始攻击层级：运动盖子(图层8)、弹起面包(图层7)、机身(图层3)。
+  for (const boneName of ['图层 8', '图层 7']) {
+    const slot = arm.slots.find((entry) => entry.parent === boneName);
+    if (slot) renderSlot(ctx, arm, animData, animName, slot, frameIndex, bonePose, spriteMap, common);
+  }
+
   const mount = resolveMc20AttackMount(arm, bonePose, parentMatrix);
   if (!mount) return false;
 
@@ -979,44 +988,17 @@ function renderMc20AttackFrame(ctx, arm, animName, frameIndex, spriteMap, option
   ctx.save();
   applyMatrix(ctx, mount.combined);
 
-  const showBread = shouldShowMc20LaunchBread(frameIndex);
-  if (!showBread) {
-    renderMc20ChildLayers(
-      ctx,
-      child,
-      childAnim,
-      childFi,
-      spriteMap,
-      armByName,
-      animName,
-      ['图层 1', '图层 2', '图层 3'],
-      false,
-    );
-  } else {
-    renderMc20ChildLayers(ctx, child, childAnim, childFi, spriteMap, armByName, animName, ['图层 1']);
-  }
-
-  const breadSlot = arm.slots.find((s) => s.parent === '图层 7');
-  const breadDisplay = breadSlot?.displays?.[0];
-  if (showBread && breadSlot && breadDisplay?.name) {
-    const layer7Bone = resolveBonePose(arm, '图层 7', bonePose);
-    const layer7World = multiplyMatrix(
-      parentMatrix,
-      layer7Bone.matrix,
-    );
-    const localBread = multiplyMatrix(invertMatrix(mount.combined), layer7World);
-    const riseByFrame = [12, 20, 28, 36, 42];
-    localBread.ty -= riseByFrame[Math.max(0, Math.min(4, frameIndex - 4))];
-    drawSlot(ctx, spriteMap.get(breadDisplay.name), localBread, breadDisplay, null, {
-      armName: 'MC20',
-      slotParent: '图层 7',
-      rootAnimName: animName,
-    });
-  }
-
-  if (showBread) {
-    renderMc20ChildLayers(ctx, child, childAnim, childFi, spriteMap, armByName, animName, ['图层 2']);
-  }
+  renderMc20ChildLayers(
+    ctx,
+    child,
+    childAnim,
+    childFi,
+    spriteMap,
+    armByName,
+    animName,
+    ['图层 1', '图层 2', '图层 3'],
+    false,
+  );
 
   ctx.restore();
 
@@ -1091,22 +1073,11 @@ function renderNestedArmature(ctx, display, parentMatrix, armByName, spriteMap, 
 }
 
 function shouldClipMc20BodyTop(armName, slotParent, displayName, rootAnimName) {
-  return armName === 'soldier20/面包机_1'
-    && slotParent === '图层 1'
-    && displayName === 'soldier20-面包机1.png'
-    && isMc20AttackBreadVisible(rootAnimName);
+  return false;
 }
 
 function shouldClipMc20BreadBottom(armName, slotParent, displayName, rootAnimName) {
-  if (!isMc20AttackBreadVisible(rootAnimName)) return false;
-  if (armName === 'soldier20/面包机_1'
-    && slotParent === '图层 3'
-    && displayName === 'soldier20-补间 2') {
-    return true;
-  }
-  return armName === 'MC20'
-    && slotParent === '图层 7'
-    && displayName === 'soldier20-补间 3';
+  return false;
 }
 
 export function drawSlot(ctx, img, globalMatrix, display, colorTransform = null, drawOpts = {}) {

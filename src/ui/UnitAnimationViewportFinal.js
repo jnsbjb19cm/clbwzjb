@@ -168,12 +168,24 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
   let { dx, dy } = placeAtScale(scale);
   let dw = frameW * scale;
   let dh = frameH * scale;
+  const visibleFrameBounds = frame.bounds ?? {
+    left: 0,
+    top: 0,
+    right: frameW - 1,
+    bottom: frameH - 1,
+  };
+  const visibleSourceLeft = flipX
+    ? frameW - 1 - visibleFrameBounds.right
+    : visibleFrameBounds.left;
+  const visibleSourceTop = visibleFrameBounds.top;
+  const visibleSourceW = visibleFrameBounds.right - visibleFrameBounds.left + 1;
+  const visibleSourceH = visibleFrameBounds.bottom - visibleFrameBounds.top + 1;
 
   // 如果完整帧本身比 viewport 更大，先等比缩小；一般卡牌不会触发，主要防极端大动作。
   const fit = Math.min(
     1,
-    viewport.width > 0 ? viewport.width / Math.max(1, dw) : 1,
-    viewport.height > 0 ? viewport.height / Math.max(1, dh) : 1,
+    viewport.width > 0 ? viewport.width / Math.max(1, visibleSourceW * scale) : 1,
+    viewport.height > 0 ? viewport.height / Math.max(1, visibleSourceH * scale) : 1,
   );
   if (fit < 0.999999) {
     scale *= fit;
@@ -187,11 +199,17 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
 
   // 完整帧靠边时整体向 viewport 内平移，人物脚点只在“否则会被 canvas 裁切”时让位。
   // 这比缩 source rect 安全：法阵/武器/尾迹仍保留完整像素。
-  if (viewport.right > viewport.left && dw <= viewport.width + 1e-6) {
-    dx = Math.max(viewport.left, Math.min(viewport.right - dw, dx));
+  if (viewport.right > viewport.left && visibleSourceW * scale <= viewport.width + 1e-6) {
+    const visibleLeft = dx + visibleSourceLeft * scale;
+    const visibleRight = visibleLeft + visibleSourceW * scale;
+    if (visibleLeft < viewport.left) dx += viewport.left - visibleLeft;
+    else if (visibleRight > viewport.right) dx -= visibleRight - viewport.right;
   }
-  if (viewport.bottom > viewport.top && dh <= viewport.height + 1e-6) {
-    dy = Math.max(viewport.top, Math.min(viewport.bottom - dh, dy));
+  if (viewport.bottom > viewport.top && visibleSourceH * scale <= viewport.height + 1e-6) {
+    const visibleTop = dy + visibleSourceTop * scale;
+    const visibleBottom = visibleTop + visibleSourceH * scale;
+    if (visibleTop < viewport.top) dy += viewport.top - visibleTop;
+    else if (visibleBottom > viewport.bottom) dy -= visibleBottom - viewport.bottom;
   }
 
   let alpha = 1;
@@ -206,7 +224,14 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
 
   const srcX = frame.x;
   const srcY = frame.y;
-  const screenDest = transformedDestination(viewport, dx, dy, dw, dh);
+  const fullScreenDest = transformedDestination(viewport, dx, dy, dw, dh);
+  const screenDest = transformedDestination(
+    viewport,
+    dx + visibleSourceLeft * scale,
+    dy + visibleSourceTop * scale,
+    visibleSourceW * scale,
+    visibleSourceH * scale,
+  );
   const viewportContainsDestination = viewport.canvasW > 0 && viewport.canvasH > 0
     && screenDest.left >= -0.5
     && screenDest.top >= -0.5
@@ -243,6 +268,8 @@ function drawFullSourceFrame(player, ctx, unit, engine, pack, state, boxX, boxY,
     canvasW: viewport.canvasW,
     canvasH: viewport.canvasH,
     screenDest,
+    fullScreenDest,
+    visibleFrameBounds: { ...visibleFrameBounds },
     viewportContainsDestination,
   };
   return true;

@@ -582,7 +582,14 @@ async function main() {
 
   if (partial && prevManifest) {
     const touched = new Set([...manifest.baked, ...manifest.missing, ...manifest.skippedAnim]);
-    for (const res of prevManifest.baked ?? []) {
+    // 老 manifest 可能为空或只记录上一次局部烘焙。以磁盘上的完整 png+json
+    // 资源为事实来源补回未触碰卡牌，避免 `bake 18 20` 把清单缩成两三项。
+    const existingUntouched = [...resSet].filter((res) => (
+      !touched.has(res)
+      && fs.existsSync(path.join(OUT_DIR, `${res}.json`))
+      && fs.existsSync(path.join(OUT_DIR, `${res}.png`))
+    ));
+    for (const res of [...(prevManifest.baked ?? []), ...existingUntouched]) {
       if (!touched.has(res) && fs.existsSync(path.join(OUT_DIR, `${res}.json`))) {
         manifest.baked.push(res);
       }
@@ -590,8 +597,8 @@ async function main() {
     for (const res of prevManifest.skippedAnim ?? []) {
       if (!touched.has(res)) manifest.skippedAnim.push(res);
     }
-    manifest.baked.sort((a, b) => a - b);
-    manifest.skippedAnim.sort((a, b) => a - b);
+    manifest.baked = [...new Set(manifest.baked)].sort((a, b) => a - b);
+    manifest.skippedAnim = [...new Set(manifest.skippedAnim)].sort((a, b) => a - b);
   }
 
   fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));

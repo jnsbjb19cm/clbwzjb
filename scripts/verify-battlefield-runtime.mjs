@@ -28,7 +28,10 @@ assert(!cardDatabase.includes('applyBalanceOverride'), 'CardDatabase 不再应�
 assert(cardDatabase.includes('cardsJson.map((raw) => new Card(raw))'), 'CardDatabase 直接读取 card.json');
 assert(battleEngine.includes('this.cooldowns[handIndex] = unit.cardCooldown'), '部署冷却使用 CardStatFormula 计算结果');
 assert(!battleEngine.includes('card.cooldown / 6'), 'BattleEngine 不再恢复旧的 cooldown/6 死逻辑');
-assert(statFormula.includes('cd: Math.max(6, baseCooldown - M)'), '运行时冷却公式仅保留下限和星级缩减');
+assert(
+  statFormula.includes('const cooldown = Math.max(6,'),
+  '运行时冷却公式保留6秒下限、星级缩减与属性洗练',
+);
 
 const expectedCards = [
   { id: 1, atk: 4, hp: 30, cd: 9, cost: 6 },
@@ -63,7 +66,10 @@ const represented = new Set([
   ...(manifest.skippedFragment ?? []),
 ].map(Number));
 
-const visibleCards = cards.filter((card) => Number(card.show_card ?? 1) !== 0);
+const visibleCards = cards.filter((card) => (
+  Number(card.show_card ?? 1) !== 0
+  && Number(card.card_view_type ?? card.viewType) !== 10
+));
 const unrepresented = visibleCards.filter((card) => {
   const res = Number(card.res);
   return Number.isFinite(res) && !represented.has(res);

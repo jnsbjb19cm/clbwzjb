@@ -169,7 +169,7 @@ await check('Multiplayer placement keeps original movable rules and own 5x5 for 
   );
 });
 
-await check('Alien Sentinel deploys onto enemy cell and resolves 1000 damage after 5 seconds', () => {
+await check('Alien Sentinel deploys onto an enemy cell, abducts it, then disappears', () => {
   const battle = new PvpBattle({
     roomId: 804,
     teamBlue: [{ userId: 1, nickname: '蓝方', team: 'blue' }],
@@ -189,10 +189,15 @@ await check('Alien Sentinel deploys onto enemy cell and resolves 1000 damage aft
   for (let i = 0; i < 99; i += 1) battle.tick(0.05);
   assert.equal(victim.hp, hp0, 'T<5s 不得提前结算吸取伤害');
   for (let i = 0; i < 3; i += 1) battle.tick(0.05);
-  assert.equal(hp0 - victim.hp, 1000, 'T>=5s 必须由服务器权威对同格敌方不可移动目标结算1000伤害');
+  assert.equal(victim.alive, false, 'T>=5s 必须由服务器权威吸走同格敌方不可移动目标');
+  assert.equal(
+    battle.engine.units.some((unit) => Number(unit.uid) === Number(deployed.unit.uid) && unit.alive),
+    false,
+    '吸取完成后外星哨兵必须消失',
+  );
 });
 
-await check('BOSS minion batches scale 3/5, spread across free cells, and periodically supplement immobile cards', () => {
+await check('BOSS minion batches scale 3/5 and place one card type in one free column', () => {
   const create = (difficulty, roomId) => new CoopBossBattle({
     roomId,
     members: [{ userId: roomId, nickname: '合作玩家' }],
@@ -221,10 +226,8 @@ await check('BOSS minion batches scale 3/5, spread across free cells, and period
     hardBatch.every((unit) => unit.craftQuality >= easyBatch[0].craftQuality && unit.star >= easyBatch[0].star),
     '更高难度召唤物的品质/星级不得低于简单难度',
   );
-  assert.ok(
-    hard.getBossMinionInterval() < easy.getBossMinionInterval(),
-    '更高难度的BOSS出怪间隔必须更短',
-  );
+  assert.equal(easy.getBossMinionInterval(), 20, '简单难度每波固定间隔20秒');
+  assert.equal(hard.getBossMinionInterval(), 20, '困难难度每波固定间隔20秒');
 
   const spread = create('简单', 807);
   const spreadFirst = spread.spawnBossMinionBatch();
@@ -237,21 +240,19 @@ await check('BOSS minion batches scale 3/5, spread across free cells, and period
     activeCells.length,
     `BOSS召唤物不得堆叠到同一格，当前格子=${activeCells.join(',')}`,
   );
-
-  const oldPool = new Set(easy.bossInfo.minionCardIds.map(Number));
-  let sawExpandedCard = easyBatch.some((unit) => !oldPool.has(Number(unit.cardId)));
-  let milestoneBatch = [];
-  for (let wave = 2; wave <= 3; wave += 1) {
-    for (const unit of easy.activeBossMinions()) unit.alive = false;
-    const batch = spawnNextBatch(easy);
-    if (batch.some((unit) => !oldPool.has(Number(unit.cardId)))) sawExpandedCard = true;
-    if (wave === 3) milestoneBatch = batch;
+  for (const [label, batch] of [['第一批', spreadFirst], ['第二批', spreadSecond]]) {
+    assert.equal(new Set(batch.map((unit) => Number(unit.cardId))).size, 1, `${label}必须是同一种卡牌`);
+    assert.equal(new Set(batch.map((unit) => Math.round(unit.col))).size, 1, `${label}必须在同一列`);
   }
-  assert.equal(sawExpandedCard, true, 'BOSS召唤池不能永远局限在旧的固定3张卡');
-  assert.ok(
-    milestoneBatch.some((unit) => !unit.isMovable()),
-    '召唤波次里必须存在定期补充不可移动卡牌的里程碑批次',
-  );
+  const firstType = spreadFirst[0];
+  const secondType = spreadSecond[0];
+  if (!firstType.isMovable() && !secondType.isMovable()) {
+    assert.notEqual(
+      Number(firstType.cardId),
+      Number(secondType.cardId),
+      '场上已有同类型不可移动卡牌时，下一波不得重复放置该类型',
+    );
+  }
 });
 
 if (failures.length) {

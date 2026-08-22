@@ -1007,7 +1007,9 @@
         }
       ],
       "loop": false,
-      "releaseFrame": 11
+      "releaseFrame": 10,
+      "releaseSource": "dragonbones-throw-apex-20260810"
     }
-  }
+  },
+  "parabolaReleaseFrame": 10
 }

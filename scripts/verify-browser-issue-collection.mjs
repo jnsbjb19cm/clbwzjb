@@ -102,7 +102,13 @@ async function waitFor(expression, label, timeoutMs = 5000) {
     if (await evaluate(`Boolean(${expression})`)) return;
     await delay(50);
   }
-  throw new Error(`等待超时：${label}`);
+  const state = await evaluate(`(() => ({
+    url: location.href,
+    readyState: document.readyState,
+    bodyText: document.body?.innerText?.slice(0, 800) ?? '',
+    bodyClass: document.body?.className ?? '',
+  }))()`);
+  throw new Error(`等待超时：${label}; state=${JSON.stringify(state)}; runtime=${JSON.stringify(runtimeErrors)}; responses=${JSON.stringify(failedResponses)}`);
 }
 
 async function click(selector) {
@@ -201,6 +207,13 @@ async function enterAndExitBattle() {
 
 await enterAndExitBattle();
 await enterAndExitBattle();
+
+await click('.bottom-nav-btn[data-route=gallery]');
+await waitFor(`document.querySelector('#card-grid')`, '图鉴渲染');
+assert.ok(
+  await evaluate(`document.querySelectorAll('#card-grid .card-item').length > 0`),
+  '图鉴应至少渲染一张卡牌',
+);
 
 await delay(500);
 socket.close();

@@ -146,15 +146,20 @@ function resolveAlienSentinels(battle) {
       .sort((a, b) => Number(a.uid) - Number(b.uid))[0];
     if (!victim) {
       engine.pushLog?.('【外星哨兵】5秒吸取结束，但原格已无敌方不可移动单位');
-      continue;
+    } else {
+      const hpBefore = Number(victim.hp) || 0;
+      victim.takeDamage(Math.max(ALIEN_SENTINEL_DAMAGE, hpBefore), engine.time);
+      const dealt = Math.max(0, hpBefore - (Number(victim.hp) || 0));
+      if (dealt > 0) engine.spawnFloat?.(victim.lane, victim.col, -dealt);
+      engine.pushLog?.(`【外星哨兵】吸走 ${victim.name}`);
+      if (!victim.alive) engine.onUnitDeath?.(victim);
     }
 
-    const hpBefore = Number(victim.hp) || 0;
-    victim.takeDamage(ALIEN_SENTINEL_DAMAGE, engine.time);
-    const dealt = Math.max(0, hpBefore - (Number(victim.hp) || 0));
-    if (dealt > 0) engine.spawnFloat?.(victim.lane, victim.col, -dealt);
-    engine.pushLog?.(`【外星哨兵】吸取 ${victim.name}，造成 ${ALIEN_SENTINEL_DAMAGE} 伤害`);
-    if (!victim.alive) engine.onUnitDeath?.(victim);
+    // 吸取是一次性行为：无论目标是否仍在原格，结算后哨兵都立即消失。
+    sentinel.hp = 0;
+    sentinel.alive = false;
+    sentinel._deathUntil = engine.time;
+    engine.onUnitDeath?.(sentinel);
   }
 }
 

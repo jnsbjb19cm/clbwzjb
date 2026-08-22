@@ -89,7 +89,8 @@ test('unit/projectile/skill rendering performs zero DOM layout reads in the repe
   expect(result.cachedCompensation).toBeGreaterThan(0);
   expect(result.unitSize?.usesCachedDisplayCompensation).toBeTruthy();
   expect(result.runtimeCoords?.pureFieldMath).toBeTruthy();
-  expect(result.halo?.animatedQualityLightCircle).toBeFalsy();
+  expect(result.halo?.animatedQualityLightCircle).toBeTruthy();
+  expect(result.halo?.sourcePack).toBe('qualityLightCircle');
   expect(result.stability?.enabled).toBeTruthy();
   expect(result.stability?.persistentQualityHaloRemoved).toBeTruthy();
   expect(result.stability?.duplicateMushroomBubbleRemoved).toBeTruthy();
