@@ -1,1 +1,29 @@
-背包可以浮于其他UI上方，强化铺可以浮于准备房间和大厅上方，但强化铺是整个铺满的点x就可返回所在的房间或者大厅
+第一削弱火龙；火龙攻击削弱为18+召唤方资源总和，第二，火龙生命值削弱，削弱至180点
+第二，现在的图鉴UI进入后失效
+(索引):1 [Intervention]
+    Images loaded lazily and replaced with placeholders. Load events are deferred. See https://go.microsoft.com/fwlink/?linkid=2048113
+CardGallery.js:42 Uncaught TypeError: Cannot read properties of undefined (reading 'color')
+    at CardGallery.js:42:129
+    at Array.map (<anonymous>)
+    at CardGallery.render (CardGallery.js:42:54)
+    at App.navigate (App.js:333:15)
+    at App.navigateWithMainCityCornerNav (MainCityBottomNavFinal.js:23:37)
+    at App.navigateWithSharedHeroSkills (PvpAuthoritySyncFinal.js:412:29)
+    at HTMLButtonElement.<anonymous> (App.js:157:14)
+
+第三，BOSS放卡逻辑有问题，必须固定卡牌10种，且必须包含：玉米炮手，战盔巨头怪、忍者软泥怪 
+巨盾核桃卫兵、外星哨兵、石巨人、大耳怪、怪物面包机、花生神射手、跳跃大耳怪
+且出怪逻辑为：每波间隔20s，此外， 可移动卡牌必定会出现，不可移动卡牌会看场上是否有该类型的卡牌，否则不会放置；；另外，卡牌三/5放置的逻辑是3/5个卡牌
+出在同一列的。且血厚的放在前方，如巨盾核桃卫兵等，但必须符合放卡逻辑（外星哨兵是额外的）
+外星哨兵更正：可放置于敌方单位的格子上，吸取走敌方不可移动单位，吸走后消失，此外，死亡也要消失
+另外，蘑菇仙人动画被截断，应该是json文件的定义绘画面积过小，修改一下（其他的卡牌也要确保正确显示
+D:\丛林\battle\assets\sprites 是 子弹的特效和其他卡牌的参考（仅供参考，使用需要告知我（
+现在有些字但没有特效爆炸；
+另外，打赢痴情的多特的任意模式，应该解锁下一关  愤怒的格拉沃
+
+此外去网上搜索丛林保卫战，这个丛林保卫战是非常好的参考，、
+另外，现在的子弹判定有问题，对于子弹，正常为如果在子弹飞行过程中，有敌方卡牌召唤在当前位置，那就需要命中这个单位，也就是俗称的“挡子弹“
+另外，现在的所有子弹都表现不佳，具体表现不佳方面为：卡牌的子弹飞行不够优美；
+战斗胜利的胜利界面需要是丛林保卫战那个样子的，而不是现在的错误地什么既不显示退出，也没法退出，而且要显示胜利失败图标音效
+铁匠铺的成功音效/失败音效改为，仅播放一个，如果在播放期间再次播放，重置这个的播放时间，再次播放，），怎么不吵到人怎么来
+另外，我打算更换大厅音乐，丛林保卫战的大厅音乐就不错

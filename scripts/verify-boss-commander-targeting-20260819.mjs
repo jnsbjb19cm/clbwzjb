@@ -17,7 +17,7 @@ const battle = new CoopBossBattle({
 
 const boss = battle.bossUnit;
 assert.equal(boss.lane, 3, 'precondition: 痴情的多特 stays on lane=3');
-assert.equal(boss.col, 11, 'precondition: 痴情的多特 stays on col=11');
+assert.equal(boss.col, 10, 'precondition: 痴情的多特 stays on enemy front second col=10');
 assert.equal(boss.bossCommanderOnly, true, 'precondition: 痴情的多特 is commander-only');
 
 // 花生射手保持真实卡牌射程，只把它放到敌方最后一列前，确保 commander 与基地都在天然射程内。

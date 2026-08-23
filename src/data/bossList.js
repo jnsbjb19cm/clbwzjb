@@ -3,7 +3,7 @@
  * 供：世界地图、战斗大厅创建 BOSS 房间、服务端多人 BOSS 对战共用。
  *
  * lane/col 使用全局 0-based 战场坐标：玩家侧 0..4，中间 5..6，敌方侧 7..11。
- * 因此“敌方第四行第一列”（以敌方基地向战场方向数第一列）= lane=3,col=11。
+ * 因此“敌方第四行第二列”（以敌方基地向战场方向数）= lane=3,col=10。
  */
 export const BOSS_LIST = [
   {
@@ -19,10 +19,10 @@ export const BOSS_LIST = [
     cd: 14,
     img: '剧毒巫师',
     lane: 3,
-    col: 11,
+    col: 10,
     immobile: true,
     commanderOnly: true,
-    displayScale: 2.05,
+    displayScale: 2.25,
     // 出怪是独立 BOSS 机制；多特本体不普通攻击，只负责指挥、技能和召怪。
     // 多特：灵巧突袭 + 后排机关。外星哨兵(38)由独立吸取机制额外召唤。
     minionCardIds: [28, 20, 18],
@@ -48,10 +48,10 @@ export const BOSS_LIST = [
     cd: 12,
     img: '带刀中尉',
     lane: 3,
-    col: 11,
+    col: 10,
     immobile: true,
     commanderOnly: true,
-    displayScale: 1.55,
+    displayScale: 2,
     minionCardIds: [27, 21, 35, 31],
     minionInterval: 20,
     minionSpawnCol: 10,
@@ -75,10 +75,10 @@ export const BOSS_LIST = [
     cd: 10,
     img: '火球术士',
     lane: 3,
-    col: 11,
+    col: 10,
     immobile: true,
     commanderOnly: true,
-    displayScale: 1.55,
+    displayScale: 2,
     minionCardIds: [70, 27, 20, 18],
     minionInterval: 20,
     minionSpawnCol: 10,
@@ -102,10 +102,10 @@ export const BOSS_LIST = [
     cd: 16,
     img: '狂暴法师',
     lane: 3,
-    col: 11,
+    col: 10,
     immobile: true,
     commanderOnly: true,
-    displayScale: 1.55,
+    displayScale: 2,
     minionCardIds: [70, 21, 35, 8],
     minionInterval: 20,
     minionSpawnCol: 10,
@@ -129,10 +129,10 @@ export const BOSS_LIST = [
     cd: 8,
     img: '极寒大法师',
     lane: 3,
-    col: 11,
+    col: 10,
     immobile: true,
     commanderOnly: true,
-    displayScale: 1.55,
+    displayScale: 2,
     minionCardIds: [28, 18, 31, 21],
     minionInterval: 20,
     minionSpawnCol: 10,

@@ -1,5 +1,3 @@
-import { BattleEngine } from '../../src/battle/BattleEngine.js';
-
 const PATCH_FLAG = Symbol.for('clbwzzz.pvpSpecialSymmetryFinal');
 
 /**
@@ -10,21 +8,6 @@ export function installPvpSpecialSymmetryFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
 
-  const previousOnUnitDeath = BattleEngine.prototype.onUnitDeath;
-  BattleEngine.prototype.onUnitDeath = function onUnitDeathWithPvpSymmetry(unit) {
-    const shouldSplitForRed = Boolean(
-      this.pvp
-      && unit?.cardId === 28
-      && unit.team === 'enemy'
-      && !unit.__pvpRedSplitApplied,
-    );
-    const result = previousOnUnitDeath.call(this, unit);
-    if (shouldSplitForRed && !unit.alive) {
-      unit.__pvpRedSplitApplied = true;
-      for (let index = 0; index < 2; index += 1) {
-        this.spawnSummon(29, unit.lane, unit.col, unit.team);
-      }
-    }
-    return result;
-  };
+  // BattleEngine.onUnitDeath now applies card 28's two-child split to both
+  // teams. The former red-side wrapper would duplicate that into four units.
 }

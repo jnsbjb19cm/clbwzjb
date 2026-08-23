@@ -35,6 +35,7 @@ export class RoomView {
     stageId,
     mapId,
     stageName,
+    enemyRandomMode = false,
     autoCreate = false,
     onPlayerUpdate,
     onNavigate,
@@ -49,6 +50,7 @@ export class RoomView {
     this.stageId = stageId;
     this.mapId = mapId;
     this.stageName = stageName;
+    this.enemyRandomMode = Boolean(enemyRandomMode);
     this.shouldAutoCreate = Boolean(autoCreate);
     this.onPlayerUpdate = onPlayerUpdate;
     this._autoCreateStarted = false;
@@ -540,6 +542,13 @@ export class RoomView {
 
   // ---------------- 对战战场 ----------------
   enterBattle() {
+    if (this.room?.mode === 'pve') {
+      this.onNavigate?.('battle', {
+        stageId: Number(this.room.stageId || this.stageId || 1),
+        enemyRandomMode: this.enemyRandomMode,
+      });
+      return;
+    }
     this.root.querySelector('#lobby-room-inside').classList.add('hidden');
     const panel = this.root.querySelector('#lobby-battle');
     panel.classList.remove('hidden');

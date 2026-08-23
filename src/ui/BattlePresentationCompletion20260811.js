@@ -278,7 +278,8 @@ function installBossScale() {
   BattleRenderer.prototype.drawUnitSprite = function drawBossScaleCompletion(ctx, engine, unit, layout, options = {}) {
     const boss = Boolean(unit?.isBoss || unit?.pvpBoss);
     const configured = boss ? Math.max(1, finite(unit?.__bossDisplayScale, finite(unit?.bossScale, BOSS_BASELINE_SCALE))) : BOSS_BASELINE_SCALE;
-    const extra = boss ? Math.max(1, configured / BOSS_BASELINE_SCALE) : 1;
+    // bossScale 是相对普通单位的最终倍率，不再除以旧版 1.55 基准。
+    const extra = boss ? configured : 1;
     if (!boss || extra <= 1.001 || !layout) {
       return previousDrawUnitSprite.call(this, ctx, engine, unit, layout, options);
     }

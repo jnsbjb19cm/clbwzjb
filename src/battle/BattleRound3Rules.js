@@ -70,14 +70,10 @@ function exactPlayerPlacement(engine, lane, col, handIndex, options = {}) {
   );
 
   if (movable) {
-    // 可移动卡沿用原规则：敌军/己方不可移动卡不挡部署；同格已有己方可移动单位则拒绝。
-    if (cellUnits.some((unit) => unit.team === 'player' && unit.isMovable?.())) {
-      if (!silent) engine.lastDeployError = '该格已有己方可移动单位';
-      return false;
-    }
+    // 可移动卡只检查己方前三列；同格任何单位都不占用它的部署资格。
   } else if (sentinel) {
-    if (!cellUnits.some((unit) => unit.team !== 'player')) {
-      if (!silent) engine.lastDeployError = '外星哨兵只能放置在有敌方单位的格子上';
+    if (!cellUnits.some((unit) => unit.team !== 'player' && !unit.isMovable?.())) {
+      if (!silent) engine.lastDeployError = '外星哨兵只能放置在敌方不可移动单位的格子上';
       return false;
     }
   } else {

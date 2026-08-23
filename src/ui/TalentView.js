@@ -9,11 +9,12 @@ import {
 } from '../core/SkillRegistry.js';
 
 export class TalentView {
-  constructor(cardDb, heroSkills, player = null, { onPlayerUpdate } = {}) {
+  constructor(cardDb, heroSkills, player = null, { onPlayerUpdate, onNavigate } = {}) {
     this.cardDb = cardDb;
     this.heroSkills = heroSkills;
     this.player = player ?? { level: 1 };
     this.onPlayerUpdate = onPlayerUpdate;
+    this.onNavigate = onNavigate;
     this.pickSlot = 0;
   }
 
@@ -29,10 +30,13 @@ export class TalentView {
       <div class="page talent-page">
         <header class="talent-header">
           <div><h1>天赋树</h1><p>从中央向四个方向解锁；大技能必须先点亮对应小技能。</p></div>
-          <div class="talent-points"><b>${available}</b><span>可用天赋点</span></div>
+          <div class="talent-header-actions">
+            <div class="talent-points"><b>${available}</b><span>可用天赋点</span></div>
+            <button type="button" id="talent-back-bag" class="btn-sm talent-back-bag">返回背包</button>
+          </div>
         </header>
         <section class="talent-tree-panel">
-          <div class="talent-tree-board" id="talent-tree-board">
+          <div class="talent-tree-board talent-tree-canvas" id="talent-tree-board">
             ${this.renderConnections()}
             ${TALENT_NODES.map((node) => this.renderTalentNode(node)).join('')}
           </div>
@@ -66,7 +70,8 @@ export class TalentView {
   renderTalentNode(node) {
     const unlocked = this.heroSkills.isTalentUnlocked(node.id);
     const available = this.heroSkills.canUnlockTalent(node.id, this.player.level, this.player.extraTalentPoints || 0);
-    const classes = unlocked ? 'unlocked' : available ? 'available' : 'locked';
+    const classes = (unlocked ? 'unlocked' : available ? 'available' : 'locked')
+      + (node.kind === 'minor' ? ' minor' : '');
     const skill = node.skillId ? this.cardDb.getById(node.skillId) : null;
     const icon = skill ? getSkillIcon(skill) : node.id === 'core' ? '✦' : '◆';
     const prereqNames = node.prerequisites
@@ -100,6 +105,10 @@ export class TalentView {
 
   bindEvents(root) {
     const tip = root.querySelector('#talent-tip');
+    root.querySelector('#talent-back-bag')?.addEventListener('click', () => {
+      audio.playSfx('click');
+      this.onNavigate?.('bag');
+    });
     root.querySelector('#talent-tree-board')?.addEventListener('click', (event) => {
       const button = event.target.closest('[data-node]');
       if (!button) return;

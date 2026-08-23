@@ -253,7 +253,7 @@ export function installBattleAttackTimingFix() {
 
     // 飞鞋怪在首次物理接触之前绝不能提前进入普通攻击动画；否则攻击动画锁会让它
     // 停在接触距离之外，永远触发不了首碰（23 vs 5 首次相遇卡死的实际根因）。
-    if (Number(unit.cardId) === 23 && !unit._firstContactStun) return false;
+    if (Number(unit.cardId) === 23 && !unit._firstContactStun && !unit.attackingBase) return false;
 
     if (Number(unit.cardId) === 23 && unit._firstContactStun) {
       const specialUntil = Math.max(

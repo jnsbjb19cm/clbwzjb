@@ -12,10 +12,10 @@ import { MaterialCombineSystem } from '../systems/MaterialCombineSystem.js';
 import { audio } from '../core/AudioManager.js';
 
 const TABS = [
-  { id: 'craft', label: '制作' },
+  { id: 'craft', label: '造卡' },
   { id: 'strengthen', label: '强化' },
-  { id: 'starup', label: '升星' },
-  { id: 'decompose', label: '分解' },
+  { id: 'starup', label: '加工' },
+  { id: 'decompose', label: '拆解' },
   { id: 'material', label: '材料' },
 ];
 
@@ -56,10 +56,10 @@ export class SmithyView {
 
   render(root) {
     root.innerHTML = `
-      <div class="page smithy-page">
+      <div class="page smithy-page jungle-smithy-forge">
         <header class="smithy-header">
-          <h1>铁匠铺</h1>
-          <p class="smithy-hint">可制作1-4级卡牌</p>
+          <div><h1>系统炼造</h1><p class="smithy-hint">造卡 · 强化 · 加工 · 拆解</p></div>
+          <div class="smithy-wallet" aria-label="炼造资源"><span>金币 <b id="smithy-gold"></b></span><span>红钻 <b id="smithy-gem"></b></span></div>
         </header>
         <div class="smithy-tabs">
           ${TABS.map((t) => `<button type="button" class="smithy-tab" data-tab="${t.id}">${t.label}</button>`).join('')}
@@ -79,6 +79,10 @@ export class SmithyView {
   }
 
   renderBody(root) {
+    const gold = root.querySelector('#smithy-gold');
+    const gem = root.querySelector('#smithy-gem');
+    if (gold) gold.textContent = Math.max(0, Number(this.player?.gold) || 0);
+    if (gem) gem.textContent = Math.max(0, Number(this.player?.gem) || 0);
     root.querySelectorAll('.smithy-tab').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === this.tab);
     });

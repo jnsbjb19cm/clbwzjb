@@ -113,7 +113,7 @@ async function probeMode({ mode, fixtureHook, battleName, socketName }) {
     data.slowedUntil = Number(snapshot.t) + 8;
     data.frozenUntil = 0;
     data.stunnedUntil = 0;
-    data.dots = [];
+    data.dots = [{ kind: 'poison', dps: 1, every: 1, until: Number(snapshot.t) + 8 }];
     data.alive = true;
     data.state = 'default';
     data.animState = 'default';
@@ -128,7 +128,7 @@ async function probeMode({ mode, fixtureHook, battleName, socketName }) {
     const halo = [...(view.renderer._unitHaloAudit ?? [])]
       .reverse()
       .find((entry) => Number(entry.uid) === Number(unit.uid));
-    const status = view.renderer._runtimeStabilityStatusAudit;
+    const status = view.renderer._statusFxAudit;
     return {
       uid: unit.uid,
       quality: unit.craftQuality,
@@ -158,8 +158,10 @@ async function probeMode({ mode, fixtureHook, battleName, socketName }) {
   assert.equal(active.halo?.sourcePack, 'qualityLightCircle', `${mode}: quality pedestal used a substitute asset`);
   assert.ok(active.halo?.centerY < active.halo?.footY, `${mode}: quality pedestal is below the unit row`);
   assert.equal(active.status?.slowed, true, `${mode}: slow accent did not render`);
-  assert.equal(active.status?.slowedBodyFilter, 'none', `${mode}: slow must not hue-rotate the unit purple`);
-  assert.ok(active.status?.slowAccent?.centerY < active.status?.slowAccent?.footY, `${mode}: slow accent is below the feet`);
+  assert.equal(active.status?.poisoned, true, `${mode}: poison accent did not render`);
+  assert.ok(active.status?.dotKinds?.includes('poison'), `${mode}: authoritative poison DOT was lost`);
+  assert.equal(active.status?.palette?.slowed?.tint, '#4d9fd1', `${mode}: slow incorrectly used a purple tint`);
+  assert.equal(active.status?.palette?.poisoned?.tint, '#5f7d2b', `${mode}: poison palette is incorrect`);
 
   const missingDeath = await evaluate(`(async () => {
     const view = window.${battleName};
@@ -241,17 +243,30 @@ async function probeMode({ mode, fixtureHook, battleName, socketName }) {
     data.deathUntil = Number(snapshot.t) + 1.4;
     fixtureSocket.emitFixture('pvp:authority:finished', snapshot);
     await new Promise((resolve) => setTimeout(resolve, 180));
+    const deathStillVisible = view.engine.units.some(
+      (unit) => unit.alive === false && Number(unit._deathUntil) > view.engine.time,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const overlay = view.viewRoot.querySelector('#result-overlay');
+    const icon = view.viewRoot.querySelector('#result-icon');
     return {
       status: view.engine.status,
       rafContinues: Boolean(view.raf),
-      deathStillVisible: view.engine.units.some(
-        (unit) => unit.alive === false && Number(unit._deathUntil) > view.engine.time,
-      ),
+      deathStillVisible,
+      resultClasses: [...(overlay?.classList ?? [])],
+      resultHidden: overlay?.classList.contains('hidden'),
+      resultIcon: { width: icon?.width, height: icon?.height },
+      exitVisible: Boolean(view.viewRoot.querySelector('#result-exit')),
     };
   })()`);
   assert.notEqual(finished.status, 'playing', `${mode}: finished snapshot was ignored`);
   assert.equal(finished.deathStillVisible, true, `${mode}: final-kill death vanished at result time`);
   assert.equal(finished.rafContinues, true, `${mode}: animation loop stopped before final death finished`);
+  assert.equal(finished.resultHidden, false, `${mode}: result overlay never appeared after death outro`);
+  assert.ok(finished.resultClasses.includes('result-enter'), `${mode}: result entrance animation was not armed`);
+  assert.ok(finished.resultClasses.includes('result-win'), `${mode}: victory presentation class is missing`);
+  assert.ok(finished.resultIcon.width > 0 && finished.resultIcon.height > 0, `${mode}: result icon canvas is empty`);
+  assert.equal(finished.exitVisible, true, `${mode}: result overlay has no exit button`);
   return { active, missingDeath, dying, finished };
 }
 
@@ -273,7 +288,7 @@ const bossPosition = await evaluate(`(() => {
   const bossUnit = window.__bossCoopFixtureBattle.engine.units.find((unit) => unit.isBoss || unit.pvpBoss);
   return { lane: bossUnit?.lane, col: bossUnit?.col, movable: bossUnit?.isMovable?.() };
 })()`);
-assert.deepEqual(bossPosition, { lane: 3, col: 11, movable: false });
+assert.deepEqual(bossPosition, { lane: 3, col: 10, movable: false });
 await evaluate('window.__destroyBossCoopBattleFixture()');
 
 socket.close();

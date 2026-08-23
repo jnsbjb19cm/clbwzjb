@@ -454,6 +454,7 @@ export class PvpBattle {
       units: engine.units
         .filter((unit) => unit.alive || (unit._deathUntil && engine.time < unit._deathUntil))
         .map((unit) => this.publicUnit(unit)),
+      lootDrops: (engine.lootDrops ?? []).map((drop) => ({ ...drop })),
       logs: engine.logs?.slice(-5) ?? engine.log?.slice(-5) ?? [],
     };
     return this.lastSnapshot;

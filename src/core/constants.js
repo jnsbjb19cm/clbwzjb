@@ -154,6 +154,7 @@ export const CARD_QUALITY = {
   3: { id: 3, name: '精良', color: '#2196f3' },
   4: { id: 4, name: '史诗', color: '#9c27b0' },
   5: { id: 5, name: '传说', color: '#ff9800' },
+  6: { id: 6, name: '逆天', color: '#f44336' },
   999: { id: 999, name: '特殊', color: '#607d8b' },
 };
 

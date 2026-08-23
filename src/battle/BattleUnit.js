@@ -90,7 +90,10 @@ export class BattleUnit {
   }
 
   isFlying() {
-    return this.viewType === 6 && !this._baseLandingRequested && !this._aerialLanded;
+    return this.viewType === 6
+      && !this._aerialLandingRequested
+      && !this._baseLandingRequested
+      && !this._aerialLanded;
   }
 
   isRanged() {

@@ -12,6 +12,7 @@ import {
 export { isBossUnlocked, markBossCleared } from '../core/BossProgress.js';
 
 const STORAGE_KEY = 'clbwz_worldmap_v1';
+const BOSS_MAP_SELECT_ART = new URL('../../resources/background/bossmap1.png', import.meta.url).href;
 const LOGICAL_W = 1100;
 const LOGICAL_H = 600;
 const ART_W = 1363;
@@ -128,10 +129,8 @@ export class WorldMapView {
     const modalWin = root.closest('.city-modal-window');
     if (modalWin) modalWin.style.background = 'transparent';
     content.innerHTML = `
-      <div style="position:absolute;inset:0;background:transparent url('/bossmap.png') center/contain no-repeat;overflow:hidden;pointer-events:none;"></div>
-      <div style="position:absolute;inset:0;">
-      <div style="position:absolute;inset:0;background:transparent url('/bossmap.png') center/contain no-repeat;overflow:hidden;pointer-events:none;"></div>
-      <div style="position:absolute;inset:0;">
+      <div class="worldmap-select-art" style="background-image:url('${BOSS_MAP_SELECT_ART}')">
+      <div class="worldmap-select-hotspots">
         <!-- 冒险大陆 -->
         <button type="button" class="map-select-btn" data-map="continent"
           style="position:absolute;left:60.6%;top:32%;transform:translate(-50%,-50%);color:#f5d78c;font-weight:700;font-size:18px;background:none;border:none;cursor:pointer;text-shadow:0 1px 3px #000;">冒险大陆</button>
@@ -155,7 +154,7 @@ export class WorldMapView {
         <!-- 锁定区域 -->
         <span style="position:absolute;left:61.6%;top:81.6%;transform:translate(-50%,-50%);color:#666;font-size:18px;">暂未开放</span>
         <span style="position:absolute;left:61.6%;top:95.6%;transform:translate(-50%,-50%);color:#666;font-size:18px;">暂未开放</span>
-      </div>
+      </div></div>
     `;
     content.querySelectorAll('[data-map="continent"]').forEach(b => {
       if (b.classList.contains('map-go-btn')) b.addEventListener('click', () => { this.selectedMap = 'continent'; this.renderMap(root); });
@@ -170,7 +169,7 @@ export class WorldMapView {
     const BOSSES = BOSS_LIST;
 
     content.innerHTML = `
-      <div style="position:absolute;inset:0;background:transparent url('/bossmap.png') center/contain no-repeat;overflow:hidden;pointer-events:none;"></div>
+      <div class="worldmap-select-art worldmap-select-art-muted" style="background-image:url('${BOSS_MAP_SELECT_ART}')"></div>
       <div style="position:absolute;inset:0;">
       <div style="position:relative;width:100%;height:100%;background:linear-gradient(180deg,#1a3a1a 0%,#0d1f0d 50%,#061206 100%);color:#fff;overflow:auto;padding:20px;">
         <button type="button" style="position:absolute;top:10px;left:10px;background:#333;color:#fff;border:none;padding:6px 12px;cursor:pointer;border-radius:4px;"
@@ -386,6 +385,7 @@ export class WorldMapView {
         stageId: stage.id,
         mapId: stage.map_id,
         stageName: stageName(stage, index),
+        enemyRandomMode: this.state.randomEnemy,
         autoCreate: true,
       });
     });

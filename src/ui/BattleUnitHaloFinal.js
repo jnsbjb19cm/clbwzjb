@@ -6,6 +6,7 @@ import { schedulePvpAuthorityVisualLifetimeFinal } from './PvpAuthorityVisualLif
 import { scheduleBattleFxAssetBudgetFinal } from './BattleFxAssetBudgetFinal.js';
 import { scheduleBattleAttackTimingCalibrationFinal } from './BattleAttackTimingCalibrationFinal.js';
 import { scheduleProjectileLaunchOwnershipFinal } from './ProjectileLaunchOwnershipFinal.js';
+import { reassertBattleStatusFxPerformanceFinal } from './BattleStatusFxPerformanceFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleUnitHaloFinal');
 
@@ -59,7 +60,10 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
   ctx.translate(0, y);
   ctx.scale(1, 0.36);
   ctx.translate(0, -y);
-  const originalPackRendered = this.drawGlobalFxPack?.(
+  // 大军团场景停用逐单位骨骼光圈，只保留下方的廉价品质底座。
+  // 这样品质仍可辨认，同时避免几十个单位每帧各跑一套动画包。
+  const allowAnimatedPack = Number(this._visibleUnitCount ?? 0) < 60;
+  const originalPackRendered = allowAnimatedPack && this.drawGlobalFxPack?.(
     ctx,
     'qualityLightCircle',
     x,
@@ -95,6 +99,7 @@ export function drawCraftQualityPedestal(ctx, unit, layout) {
     usesRadialGradient: false,
     usesOffscreenCanvas: false,
     animatedQualityLightCircle: originalPackRendered,
+    highUnitCountThrottled: !allowAnimatedPack,
     sourcePack: 'qualityLightCircle',
   });
 }
@@ -133,5 +138,6 @@ export function installBattleUnitHaloFinal() {
   // 再把新的轻量品质底座作为真正最终 drawUnitHalo 放回去，避免再次被后装补丁清空。
   queueMicrotask(() => {
     BattleRenderer.prototype.drawUnitHalo = drawCraftQualityPedestal;
+    reassertBattleStatusFxPerformanceFinal();
   });
 }

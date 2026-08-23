@@ -163,9 +163,7 @@ export function canUnitHitBase(unit) {
   if (unit.attackingBase) return true;
   const baseFrac = getOpponentBaseFracCol(unit.team);
   const colDist = Math.abs(baseFrac - unit.col);
-  const canHit = colDist <= unit.range + BASE_RANGE_SLACK;
-  if (canHit && unit.isFlying?.()) unit._landed = true; // 飞行到基地落地
-  return canHit;
+  return colDist <= unit.range + BASE_RANGE_SLACK;
 }
 
 /** 含格子间隙在内的点击判定，避免点不中 */

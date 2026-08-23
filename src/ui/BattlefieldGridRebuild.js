@@ -10,6 +10,7 @@ import {
 import { resolveBattleBackground } from '../battle/BattleBackground.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battlefieldGridRebuild');
+const ALIEN_SENTINEL_CARD_ID = 38;
 const TRANSPARENT_DRAG_IMAGE = document.createElement('canvas');
 TRANSPARENT_DRAG_IMAGE.width = 1;
 TRANSPARENT_DRAG_IMAGE.height = 1;
@@ -187,6 +188,20 @@ export function installBattlefieldGridRebuild() {
     const handIndex = this.engine?.selectedHandIndex;
     const card = this.engine?.selectedCard;
     if (!card || !Number.isInteger(handIndex)) return 'place-forbidden';
+
+    // 外星哨兵的合法落点由战斗权威层判断，可越过己方半场限制，
+    // 直接放在敌方不可移动单位所在格。
+    const sentinel = Number(card.id) === ALIEN_SENTINEL_CARD_ID;
+    if (sentinel) {
+      if (BUFFER_COLS.includes(col)) return 'place-forbidden';
+      try {
+        return this.engine.canDeploy(lane, col, handIndex, { silent: true })
+          ? 'place-ok'
+          : 'place-forbidden';
+      } catch {
+        return 'place-forbidden';
+      }
+    }
 
     /* 中央2列与敌方5列永远不可作为己方落点。 */
     if (BUFFER_COLS.includes(col) || col < PLAYER_PLACE_MIN || col > PLAYER_PLACE_MAX) {

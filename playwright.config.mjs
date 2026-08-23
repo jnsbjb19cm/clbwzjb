@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const systemBrowserExecutable = process.env.CLBWZ_PLAYWRIGHT_EXECUTABLE;
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.mjs',
@@ -18,10 +20,16 @@ export default defineConfig({
   outputDir: 'test-results',
   use: {
     baseURL: 'http://127.0.0.1:4173',
+    launchOptions: systemBrowserExecutable
+      ? { executablePath: systemBrowserExecutable }
+      : undefined,
     viewport: { width: 1920, height: 1080 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
-    video: 'retain-on-failure',
+    // Reusing an installed system browser avoids a browser download in local
+    // sandboxes; disable video there because Playwright's separate ffmpeg bundle
+    // is intentionally absent.
+    video: systemBrowserExecutable ? 'off' : 'retain-on-failure',
     /*
      * ef577a2 已启用登录门。浏览器回归测试只验证本地 UI/战斗表现，
      * 不启动 Node/SQLite 后端，因此预置测试 token；App.restore 即使收到

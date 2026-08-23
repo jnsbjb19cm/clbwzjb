@@ -583,6 +583,13 @@ export class CoopBossBattle {
     this.pendingBossSkills = waiting;
   }
 
+  getBossSkillInterval() {
+    const base = Math.max(5, Number(this.bossInfo.cd) || 10);
+    if (this.difficulty === '困难') return Math.max(4, base * 0.6);
+    if (this.difficulty === '普通') return Math.max(5, base * 0.8);
+    return base;
+  }
+
   tick(dt) {
     if (this.status !== 'playing') return;
     const step = Math.max(0, Number(dt) || 0);
@@ -597,7 +604,7 @@ export class CoopBossBattle {
     this.tickBossMinions(step);
 
     this.bossSpecialTimer += step;
-    const interval = Math.max(5, Number(this.bossInfo.cd) || 10);
+    const interval = this.getBossSkillInterval();
     if (this.bossSpecialTimer >= interval) {
       this.bossSpecialTimer %= interval;
       this.castBossSpecial();
@@ -697,6 +704,7 @@ export class CoopBossBattle {
       units: this.engine.units
         .filter((unit) => unit.alive || (unit._deathUntil && now < unit._deathUntil))
         .map((unit) => this.publicUnit(unit)),
+      lootDrops: (this.engine.lootDrops ?? []).map((drop) => ({ ...drop })),
       logs: this.engine.logs?.slice(-5) ?? this.engine.log?.slice(-5) ?? [],
       visualEvents: this.visualEvents.filter(
         (event) => now - Number(event.startedAt || 0) <= Math.max(5, Number(event.duration || 0) + 1),

@@ -51,12 +51,21 @@ export class BattleEngine {
     stageId = 1,
     deckSlotIndices = [],
     cardInventory = null,
-    { skillLoadout = [], heroMpMax = HERO_MP_START, trainingMode = false, pvp = false } = {},
+    {
+      skillLoadout = [],
+      heroMpMax = HERO_MP_START,
+      trainingMode = false,
+      pvp = false,
+      lootEnabled = !pvp,
+      rng = Math.random,
+    } = {},
   ) {
     this.db = db;
     this.cardInventory = cardInventory;
     this.skillLoadout = skillLoadout;
     this.trainingMode = trainingMode;
+    this.lootEnabled = Boolean(lootEnabled) && !trainingMode;
+    this.rng = typeof rng === 'function' ? rng : Math.random;
     this.heroMpMax = heroMpMax;
     this.heroMp = heroMpMax;
     this.mpTimer = 0;
@@ -91,6 +100,8 @@ export class BattleEngine {
     this.pendingDamageEvents = [];
     this.impactFx = [];
     this.bumpFx = [];
+    this.lootDrops = [];
+    this._lootDropSeq = 0;
     this.deck = this.buildDeck(deckSlotIndices);
     this.selectedHandIndex = null;
     this.placingActive = false;
@@ -180,12 +191,18 @@ export class BattleEngine {
   isValidEnemyTarget(attacker, enemy) {
     if (enemy.team === attacker.team || !enemy.alive) return false;
     if (enemy.isLowTarget()) return false;
+    // 可移动单位在空中阶段只与同高度单位交战。地面移动单位不会
+    // 锁定空中单位，空中单位也不会被地面单位拖停。
+    if (
+      attacker.isMovable?.()
+      && Boolean(attacker.isFlying?.()) !== Boolean(enemy.isFlying?.())
+    ) return false;
     if (attacker.isParabola?.() && enemy.pvpNeutral === true) return false;
     return true;
   }
 
   getEnemiesInLane(unit, lane) {
-    const dir = unit.team === 'player' ? 1 : -1;
+    const dir = this.getMoveDir(unit);
     const gridCol = this.getUnitGridCol(unit);
     const found = [];
 
@@ -224,14 +241,57 @@ export class BattleEngine {
 
   /** 地刺/陷阱不挡路；普通敌方单位挡路 */
   blocksMovement(blocker, mover) {
-    return blocker.alive && blocker.team !== mover.team && !blocker.isLowTarget();
+    if (!blocker.alive || blocker.team === mover.team || blocker.isLowTarget()) return false;
+    // 空地单位互相穿行；只有空中单位相撞后落地，才重新参与地面阻挡。
+    if (Boolean(blocker.isFlying?.()) !== Boolean(mover.isFlying?.())) return false;
+    return true;
   }
 
   hasBlockingEnemyInCell(unit, gridCol) {
     return this.getUnitsAt(unit.lane, gridCol).some((u) => this.blocksMovement(u, unit));
   }
 
+  requestAerialLanding(unit, { atBase = false } = {}) {
+    if (!unit?.alive || unit.viewType !== 6 || unit.cardId === 40 || unit._aerialLanded) return false;
+    unit._aerialWasFlying = true;
+    unit._aerialLandingRequested = true;
+    if (atBase) unit._baseLandingRequested = true;
+    const duration = Math.max(
+      0.45,
+      Math.min(1.2, unitAnimPlayer.resolveAnimationDuration(unit, 'toGround', 0.72)),
+    );
+    unit._aerialLandingUntil = Math.max(
+      Number(unit._aerialLandingUntil) || 0,
+      this.time + duration,
+    );
+    return true;
+  }
+
+  finishAerialLanding(unit) {
+    if (!unit?._aerialLandingRequested) return false;
+    if (this.time + 1e-9 < (Number(unit._aerialLandingUntil) || 0)) return false;
+    unit._aerialLanded = true;
+    unit._aerialLandingRequested = false;
+    return true;
+  }
+
+  landCollidingAerialUnits(unit) {
+    if (!unit?.isFlying?.()) return false;
+    const contact = this.units.find((other) =>
+      other !== unit
+      && other?.alive
+      && other.team !== unit.team
+      && other.lane === unit.lane
+      && other.isFlying?.()
+      && Math.abs(Number(other.col) - Number(unit.col)) < 0.62);
+    if (!contact) return false;
+    this.requestAerialLanding(unit);
+    this.requestAerialLanding(contact);
+    return true;
+  }
+
   getMoveDir(unit) {
+    if (unit?._burrowEmerged) return unit.team === 'player' ? -1 : 1;
     return unit.team === 'player' ? 1 : -1;
   }
 
@@ -329,7 +389,16 @@ export class BattleEngine {
     if (!card) return false;
 
     const isMovable = card.moveSpeed > 0;
-    if (!canPlayerPlaceCol(col, isMovable)) {
+    const cellUnits = this.getUnitsAt(lane, col);
+    const isAlienSentinel = Number(card.id) === 38;
+    const sentinelTarget = isAlienSentinel && cellUnits.some(
+      (unit) => unit.alive && unit.team === 'enemy' && !unit.isMovable?.() && !unit.isFlying?.(),
+    );
+    if (isAlienSentinel && !sentinelTarget) {
+      if (!silent) this.lastDeployError = '外星哨兵只能放在敌方不可移动单位所在格';
+      return false;
+    }
+    if (!isAlienSentinel && !canPlayerPlaceCol(col, isMovable)) {
       if (!silent) {
         this.lastDeployError = isMovable
           ? '可移动单位只能放在靠我方 3 列'
@@ -338,11 +407,10 @@ export class BattleEngine {
       return false;
     }
 
-    const cellUnits = this.getUnitsAt(lane, col);
     const blocking = cellUnits.filter(
       (u) => u.team === 'player' && u.alive && !u.isMovable?.(),
     );
-    if (blocking.length > 0 && !isMovable) {
+    if (!isAlienSentinel && blocking.length > 0 && !isMovable) {
       if (!silent) this.lastDeployError = '该格已有单位，不可移动卡牌不能叠放';
       return false;
     }
@@ -527,6 +595,16 @@ export class BattleEngine {
 
     for (const unit of snapshot) {
       if (!unit.alive) continue;
+      if (unit.attackingBase && unit.cardId !== 40 && unit.isFlying?.()) {
+        this.requestAerialLanding(unit, { atBase: true });
+      }
+      this.finishAerialLanding(unit);
+      // 落地动画是战斗状态的一部分：动画完成前不移动、不攻击。
+      if (unit._aerialLandingRequested) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
       if (unit.isFrozen(this.time)) continue;
 
       // 蒲公英医生/精灵：常态化攻击就是治疗(每5秒，与图鉴描述一致)
@@ -571,6 +649,7 @@ export class BattleEngine {
       // 接触型特殊功能：吞噬/吸走/魅惑/冰冻(功能性防御单位，不主动攻击)
       const contactHandler = { 34: 'trySwallow', 38: 'tryAbduct', 53: 'tryCharm', 88: 'tryIceShield' }[unit.cardId];
       if (contactHandler) {
+        if (unit.cardId === 38 && this.finishAbductionIfReady(unit)) continue;
         this[contactHandler](unit);
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
@@ -737,7 +816,8 @@ export class BattleEngine {
         u.team !== unit.team &&
         u.lane === unit.lane &&
         Math.abs(u.col - unit.col) < 0.62 &&
-        !u.isLowTarget?.(),
+        !u.isLowTarget?.() &&
+        this.isValidEnemyTarget(unit, u),
     );
   }
 
@@ -777,16 +857,33 @@ export class BattleEngine {
 
   /** 外星哨兵：吸走低品质敌方地面单位，吸收过程5秒 */
   tryAbduct(unit) {
-    if (!unit.alive || (unit._abductCdUntil && this.time < unit._abductCdUntil)) return false;
-    const victims = this.contactEnemies(unit).filter((u) => !u.isFlying?.() && (u.quality ?? 1) < 5);
+    if (!unit.alive || unit._abductUntil || (unit._abductCdUntil && this.time < unit._abductCdUntil)) return false;
+    const victims = this.contactEnemies(unit).filter(
+      (u) => !u.isFlying?.() && !u.isMovable?.() && (u.quality ?? 1) < 5,
+    );
     if (!victims.length) return false;
-    unit._abductCdUntil = this.time + 2;
+    unit._abductCdUntil = this.time + 5;
+    unit._abductUntil = this.time + 5;
+    unit._abductVictimUids = victims.map((victim) => victim.uid);
     for (const v of victims) {
       v.frozenUntil = Math.max(v.frozenUntil ?? 0, this.time + 5);
-      v.dots = v.dots ?? [];
-      v.dots.push({ kind: 'abduct', dps: Math.max(1, v.maxHp / 5), until: this.time + 5, every: 1 });
       this.pushLog(`【${unit.name}】吸走 ${v.name}，吸收中…`);
     }
+    return true;
+  }
+
+  finishAbductionIfReady(unit) {
+    if (!unit?._abductUntil || this.time < unit._abductUntil) return false;
+    const victimUids = new Set(unit._abductVictimUids ?? []);
+    for (const victim of this.units) {
+      if (!victim.alive || !victimUids.has(victim.uid)) continue;
+      victim.takeDamage(Math.max(1, victim.hp), this.time);
+      if (!victim.alive) this.onUnitDeath(victim);
+    }
+    unit.takeDamage(Math.max(1, unit.hp), this.time);
+    if (!unit.alive) this.onUnitDeath(unit);
+    unit._abductUntil = 0;
+    unit._abductVictimUids = [];
     return true;
   }
 
@@ -863,7 +960,7 @@ export class BattleEngine {
     if (unit.atk <= 0) return false;
     if (isSuicideCard(unit)) return this.trySuicideBomber(unit);
     // 飞鞋怪：首次碰到目标前不普通攻击（第一次攻击 = 接触时的特殊攻击击晕）
-    if (unit.cardId === 23 && !unit._firstContactStun) return false;
+    if (unit.cardId === 23 && !unit._firstContactStun && !unit.attackingBase) return false;
     // 跳跃中不攻击：让跳跃动画完整播放，落地后再正常攻击
     if (unit._jumpUntil && this.time < unit._jumpUntil) return false;
     // 减速：攻速减半(冷却计时器递减减半)
@@ -1154,13 +1251,40 @@ export class BattleEngine {
     for (const unit of this.units) {
       if (!unit.alive || !unit.isMovable()) continue;
 
+      this.finishAerialLanding(unit);
+      if (unit._aerialLandingRequested) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
+
+      // 两个仍在空中的敌对单位相撞时，双方先落地，再按地面规则交战。
+      if (this.landCollidingAerialUnits(unit)) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
+
       // 钻地单位(地道工兵/钻地大蒜)：从地下直达敌方阵营最后一格，爬出后攻击基地
-      if (unit.atkStyle === 6) {
+      if (unit.atkStyle === 6 && !unit._burrowEmerged && !unit._burrowFinished) {
         this.updateBurrowMovement(unit, dt);
         continue;
       }
 
+      if (unit._burrowEmergeUntil && this.time < unit._burrowEmergeUntil) {
+        unit.renderX = unit.col;
+        unit.renderY = unit.lane;
+        continue;
+      }
+
       if (unit.attackingBase) {
+        // 飞行水蜜桃在基地直接自爆；其余空中单位先落地再攻击基地。
+        if (unit.cardId !== 40 && unit.isFlying?.()) {
+          this.requestAerialLanding(unit, { atBase: true });
+          unit.renderX = unit.col;
+          unit.renderY = unit.lane;
+          continue;
+        }
         if (this.hasBaseLaneBlocker(unit)) continue;
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
@@ -1254,10 +1378,27 @@ export class BattleEngine {
 
       let nextCol = unit.col + dir * speed * dt;
 
+      // 钻地卡从敌后爬出后先反向清理敌方后排；走到敌方前沿才转回正常推进方向。
+      if (unit._burrowEmerged) {
+        const turnCol = unit.team === 'player' ? 7 : 4;
+        const reachedTurn = dir < 0 ? nextCol <= turnCol : nextCol >= turnCol;
+        if (reachedTurn) {
+          unit.col = turnCol;
+          unit._burrowEmerged = false;
+          unit._burrowFinished = true;
+          unit._burrowFacingReversed = false;
+          unit.renderX = unit.col;
+          unit.renderY = unit.lane;
+          this.pushLog(`【${unit.name}】完成敌后突袭，转回正面推进`);
+          continue;
+        }
+      }
+
       // 单位中心连续走到网格外沿再切换基地攻击；不能在半格阈值处瞬移到整列中心。
       if (dir < 0 && nextCol <= PLAYER_GRID_EDGE_FRAC) {
         unit.col = PLAYER_GRID_EDGE_FRAC;
         unit.attackingBase = true;
+        this.requestAerialLanding(unit, { atBase: true });
         this.pushLog(`【${unit.name}】开始攻击基地`);
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
@@ -1265,6 +1406,7 @@ export class BattleEngine {
       } else if (dir > 0 && nextCol >= ENEMY_GRID_EDGE_FRAC) {
         unit.col = ENEMY_GRID_EDGE_FRAC;
         unit.attackingBase = true;
+        this.requestAerialLanding(unit, { atBase: true });
         this.pushLog(`【${unit.name}】开始攻击基地`);
         unit.renderX = unit.col;
         unit.renderY = unit.lane;
@@ -1320,8 +1462,14 @@ export class BattleEngine {
     const arrived = dir > 0 ? nextCol >= targetCol - 0.05 : nextCol <= targetCol + 0.05;
     if (arrived) {
       unit.col = targetCol;
-      unit.attackingBase = true;
-      this.pushLog(`【${unit.name}】爬出地面，开始攻击基地`);
+      unit._burrowTargetCol = null;
+      unit._burrowEmerged = true;
+      unit._burrowFacingReversed = true;
+      unit.attackingBase = false;
+      const emergeDuration = unitAnimPlayer.animDurationOf(unit.res, 'toGround', 0.8);
+      unit._burrowEmergeUntil = this.time + emergeDuration;
+      unitAnimPlayer.triggerState(unit, this, 'toGround', emergeDuration);
+      this.pushLog(`【${unit.name}】在敌方后排爬出，开始从背后攻击`);
     } else {
       unit.col = nextCol;
       // 钻地移动音(move_43，节流)
@@ -1343,6 +1491,39 @@ export class BattleEngine {
       this.heroHp = roundBattleAmount(Math.max(0, this.heroHp - dmg));
       this.pushLog(`己方基地 -${dmg} HP`);
     }
+  }
+
+  rollDeathDrop(unit) {
+    if (
+      !this.lootEnabled
+      || !unit
+      || unit._lootRolled
+      || unit.team !== 'enemy'
+      || unit.pvpNeutral === true
+      || unit.bossCommanderOnly === true
+      || unit.isBoss === true
+      || unit.pvpBoss === true
+    ) return null;
+
+    unit._lootRolled = true;
+    const level = Math.max(1, Math.min(5, Math.floor(Number(unit.quality) || 1)));
+    const chance = Math.min(0.42, 0.14 + level * 0.055);
+    const roll = Number(this.rng());
+    if (!Number.isFinite(roll) || roll >= chance) return null;
+
+    const drop = {
+      id: ++this._lootDropSeq,
+      itemId: 10000 + level,
+      count: 1,
+      lane: Math.max(0, Math.min(LANES - 1, Math.floor(Number(unit.lane) || 0))),
+      col: Math.max(0, Math.min(COLS - 1, Number(unit.col) || 0)),
+      sourceUid: Number(unit.uid) || 0,
+      sourceCardId: Number(unit.cardId) || 0,
+      createdAt: Number(this.time) || 0,
+    };
+    this.lootDrops.push(drop);
+    this.pushLog(`【${unit.name}】掉落 ${level}级强化粉`);
+    return drop;
   }
 
   onUnitDeath(unit) {
@@ -1369,8 +1550,12 @@ export class BattleEngine {
       return;
     }
 
+    if (unit._deathResolved) return;
+    unit._deathResolved = true;
+    this.rollDeathDrop(unit);
+
     // 软泥忍者怪：死亡后分身出2只小软泥
-    if (unit.cardId === 28 && unit.team === 'player') {
+    if (unit.cardId === 28) {
       for (let i = 0; i < 2; i++) this.spawnSummon(29, unit.lane, unit.col, unit.team);
     }
     // 真.西瓜太郎：死亡后爆炸，对周围3x3格范围内敌方单位造成伤害
@@ -1803,11 +1988,7 @@ export class BattleEngine {
       this.pushLog(`胜利！击破敌方基地 · ${this.stage.stage_name}`);
       return;
     }
-    const enemies = this.units.filter((u) => u.team === 'enemy');
-    if (this.wave.done && enemies.length === 0) {
-      this.status = 'win';
-      this.pushLog(`通关：${this.stage.stage_name}`);
-    }
+    // 清完一波并不等于摧毁基地；冒险战只能由任一方基地 HP 归零结算。
   }
 
   pushLog(msg) {

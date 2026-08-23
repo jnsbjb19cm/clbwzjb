@@ -22,7 +22,7 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(audit?.boss?.hp).toBe(5000);
   expect(audit?.boss?.cardId).toBe(75);
   expect(audit?.boss?.lane).toBe(3);
-  expect(audit?.boss?.col).toBe(11);
+  expect(audit?.boss?.col).toBe(10);
   expect(audit?.boss?.commanderOnly).toBeTruthy();
   expect(audit?.boss?.displayScale).toBeGreaterThanOrEqual(2);
   expect(audit?.bossUnits).toBe(1);
@@ -31,7 +31,7 @@ test('multiplayer BOSS challenge uses one authoritative shared boss and correct 
   expect(audit?.title).toContain('痴情的多特：简单');
   expect(audit?.bridge?.unitCardId).toBe(75);
   expect(audit?.bridge?.unitLane).toBe(3);
-  expect(audit?.bridge?.unitCol).toBe(11);
+  expect(audit?.bridge?.unitCol).toBe(10);
   expect(audit?.bridge?.unitMovable).toBeFalsy();
   expect(audit?.bridge?.unitDisplayScale).toBeGreaterThanOrEqual(2);
 

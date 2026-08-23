@@ -22,16 +22,11 @@ function clamp01(value) {
 }
 
 function getDisplayScale(renderer) {
-  const rect = renderer?.canvas?.getBoundingClientRect?.();
-  if (!rect?.width || !rect?.height || !renderer.canvas.width || !renderer.canvas.height) {
-    return { x: 1, y: 1, compensateX: 1 };
-  }
-  const x = rect.width / renderer.canvas.width;
-  const y = rect.height / renderer.canvas.height;
+  const compensateX = Number(renderer?.battleDisplayCompensation);
   return {
-    x,
-    y,
-    compensateX: x > 0 ? y / x : 1,
+    x: 1,
+    y: Number.isFinite(compensateX) && compensateX > 0 ? compensateX : 1,
+    compensateX: Number.isFinite(compensateX) && compensateX > 0 ? compensateX : 1,
   };
 }
 

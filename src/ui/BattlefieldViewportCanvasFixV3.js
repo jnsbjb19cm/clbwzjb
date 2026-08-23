@@ -49,6 +49,12 @@ function fitCanvasToViewport(view, root) {
   const screenScaleX = viewportRect.width / Math.max(1, canvasWidth);
   const screenScaleY = viewportRect.height / Math.max(1, canvasHeight);
   renderer.battleDisplayCompensation = screenScaleX > 0 ? screenScaleY / screenScaleX : 1;
+  renderer.battleCanvasClientRect = {
+    left: viewportRect.left,
+    top: viewportRect.top,
+    width: viewportRect.width,
+    height: viewportRect.height,
+  };
 
   /* CSS 尺寸位于已经缩放的 game-container 内，因此必须除以舞台缩放。 */
   canvas.style.setProperty('left', `${-displayLeft / Math.max(stageScaleX, 0.0001)}px`, 'important');

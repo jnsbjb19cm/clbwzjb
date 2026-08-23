@@ -684,10 +684,21 @@ export class BattleView {
     if (!overlay) return;
     if (this.engine.status === 'playing') {
       overlay.classList.add('hidden');
+      overlay.classList.remove('result-enter', 'result-win', 'result-lose');
+      delete overlay.dataset.result;
       return;
     }
     overlay.classList.remove('hidden');
     const win = this.engine.status === 'win';
+    const resultKey = win ? 'win' : 'lose';
+    overlay.classList.toggle('result-win', win);
+    overlay.classList.toggle('result-lose', !win);
+    if (overlay.dataset.result !== resultKey) {
+      overlay.dataset.result = resultKey;
+      overlay.classList.remove('result-enter');
+      void overlay.offsetWidth;
+      overlay.classList.add('result-enter');
+    }
     if (!this._resultAudioPlayed) {
       audio.stopAll();
       audio.playBattleResult(win);
@@ -701,6 +712,7 @@ export class BattleView {
         mode: this.pvp?.mode ?? 'pve',
         bossId: this.pvp?.bossId ?? this.boss?.id ?? null,
         difficulty: this.pvp?.difficulty ?? this.boss?.difficulty ?? null,
+        drops: (this.engine.lootDrops ?? []).map((drop) => ({ ...drop })),
       });
     }
     root.querySelector('#result-desc').textContent = win

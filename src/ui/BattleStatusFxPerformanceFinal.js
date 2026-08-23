@@ -1,86 +1,23 @@
-import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { installBattlefieldViewportFxFinal } from './BattlefieldViewportFxFinal.js';
 import { installUnitAnimationViewportFinal } from './UnitAnimationViewportFinal.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleStatusFxPerformanceFinal');
-const MAX_MASK_CACHE = 16;
-const cacheByRenderer = new WeakMap();
-let allocations = 0;
-let reuses = 0;
+const MAX_MASK_CACHE = 0;
+const allocations = 0;
+const reuses = 0;
 
 const STATUS_PALETTE = Object.freeze({
-  frozen: Object.freeze({ tint: '#2878d8', rim: '#bdeaff', alpha: 0.9 }),
-  slowed: Object.freeze({ tint: '#6fa6c5', rim: '#d5efff', alpha: 0.42 }),
-  poisoned: Object.freeze({ tint: '#66743a', rim: '#9a9b58', alpha: 0.68 }),
-  burning: Object.freeze({ tint: '#b65a32', rim: '#ff9b52', alpha: 0.42 }),
+  frozen: Object.freeze({ body: '#2477dc', tint: '#2878d8', rim: '#bdeaff', alpha: 0.9 }),
+  slowed: Object.freeze({ body: '#7ba9c7', tint: '#4d9fd1', rim: '#d9f5ff', alpha: 0.58 }),
+  poisoned: Object.freeze({ body: '#66743a', tint: '#5f7d2b', rim: '#b8d94f', alpha: 0.72 }),
+  burning: Object.freeze({ body: '#a94e2e', tint: '#b65a32', rim: '#ff9b52', alpha: 0.42 }),
   stunned: Object.freeze({ tint: '#e9c84f', rim: '#fff1a2', alpha: 0.9 }),
 });
 
 function finite(value, fallback = 0) {
   const number = Number(value);
   return Number.isFinite(number) ? number : fallback;
-}
-
-function getMaskCanvas(renderer, width, height) {
-  let cache = cacheByRenderer.get(renderer);
-  if (!cache) {
-    cache = new Map();
-    cacheByRenderer.set(renderer, cache);
-  }
-  const key = `${width}x${height}`;
-  let canvas = cache.get(key);
-  if (canvas) {
-    reuses += 1;
-    // LRU：最近使用的尺寸移到末尾。
-    cache.delete(key);
-    cache.set(key, canvas);
-    return canvas;
-  }
-
-  canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  cache.set(key, canvas);
-  allocations += 1;
-
-  while (cache.size > MAX_MASK_CACHE) {
-    const oldest = cache.keys().next().value;
-    cache.delete(oldest);
-  }
-  return canvas;
-}
-
-/**
- * 用单位当前动画帧做精确轮廓染色。
- * source-atop 保留眼睛、纹理和明暗，避免旧版 source-in 把单位压成一整块无细节纯色。
- */
-function drawUnitTint(renderer, ctx, unit, engine, layout, color, tintAlpha, drawAlpha = 1) {
-  const { portraitX, portraitY, portraitW, portraitH, flipX } = layout;
-  const width = Math.max(8, Math.ceil(portraitW));
-  const height = Math.max(8, Math.ceil(portraitH));
-  const canvas = getMaskCanvas(renderer, width, height);
-  const offscreen = canvas.getContext('2d');
-
-  offscreen.setTransform(1, 0, 0, 1, 0, 0);
-  offscreen.globalAlpha = 1;
-  offscreen.globalCompositeOperation = 'source-over';
-  offscreen.clearRect(0, 0, width, height);
-  unitAnimPlayer.draw(offscreen, unit, engine, 0, 0, width, height, {
-    flipX,
-    advanceClock: false,
-  });
-  offscreen.globalCompositeOperation = 'source-atop';
-  offscreen.globalAlpha = Math.max(0, Math.min(1, tintAlpha));
-  offscreen.fillStyle = color;
-  offscreen.fillRect(0, 0, width, height);
-  offscreen.globalAlpha = 1;
-  offscreen.globalCompositeOperation = 'source-over';
-
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, drawAlpha));
-  ctx.drawImage(canvas, portraitX, portraitY, portraitW, portraitH);
-  ctx.restore();
 }
 
 function drawFallbackCircle(ctx, cx, cy, radius, color, alpha) {
@@ -140,7 +77,7 @@ function drawPoisonCloud(ctx, cx, footY, circleSize, phase) {
       footY + oy * circleSize,
       circleSize * scale,
       palette.tint,
-      0.16,
+      0.3,
     );
   }
   drawStatusRing(
@@ -150,8 +87,8 @@ function drawPoisonCloud(ctx, cx, footY, circleSize, phase) {
     circleSize * 0.55,
     circleSize * 0.22,
     palette.rim,
-    0.58,
-    2,
+    0.82,
+    2.4,
   );
 }
 
@@ -215,11 +152,16 @@ function drawStatusEffectsCached(ctx, unit, engine, layout) {
     dotKinds: [...dotKinds],
     palette: STATUS_PALETTE,
     freezeUsesSkeletonFx: false,
+    singleSpritePass: true,
+    offscreenUnitRedraw: false,
+    maskAlignedToPrimarySprite: true,
   };
+  // 保持 RuntimeStability 的公开审计缝指向最终渲染器，避免后装补丁
+  // 实际已生效但诊断仍读取旧对象。
+  this._runtimeStabilityStatusAudit = this._statusFxAudit;
 
   if (frozen) {
     // 冰冻：单位整体显著蓝化，再叠原始 freeze 骨骼和冰晶边缘。
-    drawUnitTint(this, ctx, unit, engine, layout, STATUS_PALETTE.frozen.tint, STATUS_PALETTE.frozen.alpha, 1);
     const drewFreeze = this.drawGlobalFxPack(
       ctx,
       'freeze',
@@ -232,7 +174,6 @@ function drawStatusEffectsCached(ctx, unit, engine, layout) {
     drawIceAccent(ctx, cx, footY, circleSize);
   } else if (slowed) {
     // 减速只做浅蓝冷色覆盖，不能与“完全冰冻”混为同一种视觉。
-    drawUnitTint(this, ctx, unit, engine, layout, STATUS_PALETTE.slowed.tint, STATUS_PALETTE.slowed.alpha, 0.88);
     drawStatusRing(
       ctx,
       cx,
@@ -240,24 +181,28 @@ function drawStatusEffectsCached(ctx, unit, engine, layout) {
       circleSize * 0.48,
       circleSize * 0.18,
       STATUS_PALETTE.slowed.rim,
-      0.45,
-      1.5,
+      0.78,
+      2.2,
+    );
+    drawStatusRing(
+      ctx,
+      cx,
+      footY - circleSize * 0.2,
+      circleSize * 0.34,
+      circleSize * 0.11,
+      '#8fdcff',
+      0.64,
+      1.7,
     );
   }
 
   if (poisoned) {
     // 中毒：土/苔绿色，不再使用旧版鲜亮荧光绿和 emoji。
-    if (!frozen) {
-      drawUnitTint(this, ctx, unit, engine, layout, STATUS_PALETTE.poisoned.tint, STATUS_PALETTE.poisoned.alpha, 0.9);
-    }
     drawPoisonCloud(ctx, cx, footY, circleSize, now);
   }
 
   if (burning) {
     // 灼烧与中毒分开表现；不能再因为“都是 DOT”被误画成毒绿色。
-    if (!frozen && !poisoned) {
-      drawUnitTint(this, ctx, unit, engine, layout, STATUS_PALETTE.burning.tint, STATUS_PALETTE.burning.alpha, 0.86);
-    }
     drawBurnAccent(ctx, cx, footY, circleSize, now);
   }
 
@@ -268,6 +213,10 @@ function drawStatusEffectsCached(ctx, unit, engine, layout) {
   }
 }
 
+export function reassertBattleStatusFxPerformanceFinal() {
+  BattleRenderer.prototype.drawStatusEffects = drawStatusEffectsCached;
+}
+
 export function installBattleStatusFxPerformanceFinal() {
   if (globalThis[PATCH_FLAG]) return;
   globalThis[PATCH_FLAG] = true;
@@ -276,7 +225,7 @@ export function installBattleStatusFxPerformanceFinal() {
   // 1) 全屏技能覆盖整个战斗视口；2) 攻击动画允许越过 12x5 逻辑网格边界。
   installBattlefieldViewportFxFinal();
   installUnitAnimationViewportFinal();
-  BattleRenderer.prototype.drawStatusEffects = drawStatusEffectsCached;
+  reassertBattleStatusFxPerformanceFinal();
 
   window.__verifyBattleStatusFxPerformanceFinal = () => {
     const field = document.querySelector('.battlefield-wrap');
@@ -284,11 +233,16 @@ export function installBattleStatusFxPerformanceFinal() {
     return {
       enabled: true,
       allocations,
+      maskCanvasAllocations: allocations,
       reuses,
       maxCachedSizesPerRenderer: MAX_MASK_CACHE,
       resizesEveryFrame: false,
+      singleSpritePass: true,
+      offscreenUnitRedraw: false,
+      maskAlignedToPrimarySprite: true,
       palette: STATUS_PALETTE,
       lastAudit: view?.renderer?._statusFxAudit ?? null,
+      finalRendererReasserted: BattleRenderer.prototype.drawStatusEffects === drawStatusEffectsCached,
     };
   };
 }

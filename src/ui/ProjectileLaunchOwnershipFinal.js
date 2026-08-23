@@ -25,7 +25,7 @@ function finite(value, fallback = 0) {
 
 function fieldToClient(renderer, x, y) {
   const canvas = renderer?.canvas;
-  const rect = canvas?.getBoundingClientRect?.();
+  const rect = renderer?.battleCanvasClientRect;
   if (!canvas || !rect?.width || !rect?.height) return { x: 0, y: 0 };
   const scale = Math.max(0.0001, finite(renderer.fieldScale, 1) || 1);
   const pixelX = x * scale + finite(renderer.fieldOffsetX);

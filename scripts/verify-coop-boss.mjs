@@ -47,7 +47,7 @@ assert.equal(battle.engine.wave.done, true, 'BOSS挑战不应混入普通无限�
 assert.equal(battle.bossUnit.cardId, 75, '痴情的多特必须使用剧毒巫师75');
 assert.equal(Number(battle.bossUnit.res), 75, '痴情的多特战场资源必须是剧毒巫师75');
 assert.equal(battle.bossUnit.lane, 3, '痴情的多特必须在第四行');
-assert.equal(battle.bossUnit.col, 11, '敌方自己的第一列必须映射为全局第12列(col=11)');
+assert.equal(battle.bossUnit.col, 10, 'BOSS必须位于玩家视角敌方第二列(col=10)');
 assert.equal(battle.bossUnit.isMovable(), false, '痴情的多特必须固定不移动');
 assert.equal(battle.bossInfo.commanderOnly, true, '痴情的多特数据必须明确为指挥型BOSS');
 assert.ok(Number(battle.bossUnit.bossScale) >= 2, '痴情的多特必须使用显著放大的BOSS体型');
@@ -132,7 +132,7 @@ assert.equal(bossSnapshot.players.length, 2);
 assert.equal(bossSnapshot.boss.name, '痴情的多特');
 assert.equal(bossSnapshot.boss.cardId, 75);
 assert.equal(bossSnapshot.boss.lane, 3);
-assert.equal(bossSnapshot.boss.col, 11);
+assert.equal(bossSnapshot.boss.col, 10);
 assert.ok(bossSnapshot.boss.displayScale >= 2);
 assert.equal(bossSnapshot.heroHp.red, battle.bossUnit.hp, '红侧HUD应显示共享BOSS生命');
 assert.ok(bossSnapshot.units.some((unit) => unit.bossMinion), 'snapshot must publish spawned BOSS minions');

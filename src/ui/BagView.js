@@ -10,7 +10,7 @@ import { audio } from '../core/AudioManager.js';
 import { ItemUseSystem } from '../systems/ItemUseSystem.js';
 
 const MODE_TABS = [
-  { id: 'item', label: '道具' },
+  { id: 'item', label: '背包' },
   { id: 'card', label: '卡牌' },
   { id: 'talent', label: '天赋' },
 ];
@@ -47,7 +47,7 @@ export class BagView {
 
   render(root) {
     root.innerHTML = `
-      <div class="page bag-page">
+      <div class="page bag-page jungle-bag-workbench">
         <header class="bag-header">
           <h1>背包</h1><button type="button" id="bag-debug-btn" title="测试补发道具" style="margin-left:12px;font-size:12px;opacity:0.4;cursor:pointer;">🧪补发</button>
           <p class="bag-capacity" id="bag-capacity-text">已用 <b id="bag-used">0</b> / <b id="bag-max">0</b> 格</p>
@@ -60,6 +60,18 @@ export class BagView {
         </div>
         <div class="bag-toolbar" id="bag-toolbar"></div>
         <div class="bag-body">
+          <aside class="bag-profile-panel" aria-label="角色资料">
+            <div class="bag-profile-title"><span>角色资料</span><b id="bag-profile-level"></b></div>
+            <div class="bag-role-frame">
+              <span class="bag-role-mark" aria-hidden="true">勇</span>
+              <i class="bag-equip-slot bag-equip-head"></i><i class="bag-equip-slot bag-equip-weapon"></i>
+              <i class="bag-equip-slot bag-equip-body"></i><i class="bag-equip-slot bag-equip-ring"></i>
+            </div>
+            <dl class="bag-profile-stats">
+              <div><dt>生命</dt><dd id="bag-profile-hp"></dd></div><div><dt>荣誉</dt><dd id="bag-profile-honor"></dd></div>
+              <div><dt>竞技</dt><dd id="bag-profile-arena"></dd></div><div><dt>金币</dt><dd id="bag-profile-gold"></dd></div>
+            </dl>
+          </aside>
           <div id="bag-grid" class="bag-grid"></div>
           <aside id="bag-detail" class="bag-detail empty">
             <p id="bag-detail-hint">点击物品查看详情</p>
@@ -69,6 +81,11 @@ export class BagView {
       </div>
     `;
 
+    root.querySelector('#bag-profile-level').textContent = `Lv.${Math.max(1, Number(this.player?.level) || 1)}`;
+    root.querySelector('#bag-profile-hp').textContent = Math.max(1, Number(this.player?.hp) || 1000);
+    root.querySelector('#bag-profile-honor').textContent = Math.max(0, Number(this.player?.honor) || 0);
+    root.querySelector('#bag-profile-arena').textContent = Math.max(0, Number(this.player?.arena) || 0);
+    root.querySelector('#bag-profile-gold').textContent = Math.max(0, Number(this.player?.gold) || 0);
 
     this.bindModeEvents(root);
     this.refresh(root);

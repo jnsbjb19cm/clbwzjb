@@ -13,9 +13,10 @@ function normalizeDeck(value) {
 }
 
 function bossTitle(room, snapshot = null) {
-  return snapshot?.title
-    || room?.name
-    || `${snapshot?.boss?.name || 'BOSS'}：${snapshot?.boss?.difficulty || room?.difficulty || '简单'}`;
+  const bossName = snapshot?.boss?.name;
+  const difficulty = snapshot?.boss?.difficulty || room?.difficulty || '简单';
+  if (bossName) return `${bossName}：${difficulty}`;
+  return snapshot?.title || room?.name || `BOSS：${difficulty}`;
 }
 
 function decorateBossBattle(view, snapshot = null) {

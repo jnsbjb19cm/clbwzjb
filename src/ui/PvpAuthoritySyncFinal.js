@@ -266,6 +266,12 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
     if (finite(unit._deathUntil) > engine.time) units.push(unit);
   }
   engine.units = units;
+  engine.lootDrops = (snapshot.lootDrops ?? engine.lootDrops ?? []).map((drop) => ({
+    ...drop,
+    lane: finite(drop.lane),
+    col: localCol(view, drop.col),
+    createdAt: finite(drop.createdAt),
+  }));
 
   const existingProjectiles = new Map((engine.projectiles ?? []).map((item) => [Number(item.id), item]));
   engine.projectiles = (snapshot.projectiles ?? []).map((data) =>

@@ -80,12 +80,8 @@ function unitScaleGroup(unit) {
 }
 
 function displayCompensation(renderer) {
-  const canvas = renderer?.canvas;
-  const rect = canvas?.getBoundingClientRect?.();
-  if (!canvas || !rect?.width || !rect?.height || !canvas.width || !canvas.height) return 1;
-  const scaleX = rect.width / canvas.width;
-  const scaleY = rect.height / canvas.height;
-  return scaleX > 0 ? scaleY / scaleX : 1;
+  const cached = Number(renderer?.battleDisplayCompensation);
+  return Number.isFinite(cached) && cached > 0 ? cached : 1;
 }
 
 function withUndistortedScale(renderer, x, y, scale, draw) {

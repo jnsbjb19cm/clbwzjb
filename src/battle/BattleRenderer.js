@@ -26,6 +26,7 @@ import { guardBattleRuntime } from './BattleRuntimeDiagnostics.js';
 import effectAtlas from '../data/atlas/preload_effect.json' with { type: 'json' };
 import skillPosData from '../data/skillPosition.json' with { type: 'json' };
 import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
+import itemAtlasData from '../data/atlas/preload_items.json' with { type: 'json' };
 
 // 技能动画位置(skillPosition.xml)：1=单格 2=全屏 4=格左右 5=英雄位 6=固定x
 const SKILL_FX_POS = new Map();
@@ -95,6 +96,9 @@ function parseHexColor(hex) {
 function getHaloColor(craftQuality) {
   return resolveCraftQuality(normalizeCraftQuality(craftQuality)).color;
 }
+const ITEM_RECTS = new Map(
+  (itemAtlasData.sprites ?? []).map((sprite) => [Number(sprite.name), sprite]),
+);
 
 function drawFirebirdFx(ctx, fx, alpha) {
   const progress = Math.max(0, Math.min(1, Number(fx.t) / Math.max(0.001, Number(fx.duration))));
@@ -328,6 +332,8 @@ export class BattleRenderer {
     this.bulletAnimLoading = new Map();
     this.battleAtlasImage = null;
     this.battleAtlasLoading = null;
+    this.itemAtlasImage = null;
+    this.itemAtlasLoading = null;
     this.hoverLane = -1;
     this.hoverCol = -1;
   }
@@ -350,6 +356,25 @@ export class BattleRenderer {
       image.src = '/atlas/battle.png';
     });
     return this.battleAtlasLoading;
+  }
+
+  requestItemAtlas() {
+    if (this.itemAtlasImage) return Promise.resolve(this.itemAtlasImage);
+    if (this.itemAtlasLoading) return this.itemAtlasLoading;
+    this.itemAtlasLoading = new Promise((resolve) => {
+      const image = new Image();
+      image.onload = () => {
+        this.itemAtlasImage = image;
+        this.itemAtlasLoading = null;
+        resolve(image);
+      };
+      image.onerror = () => {
+        this.itemAtlasLoading = null;
+        resolve(null);
+      };
+      image.src = '/items.png';
+    });
+    return this.itemAtlasLoading;
   }
 
   /** 加载弹道动画包(Bullet{res}：yidong 飞行 + baoza 爆炸) */
@@ -480,6 +505,7 @@ export class BattleRenderer {
   }
 
   ensureSprites(engine) {
+    void this.requestItemAtlas();
     const resSet = engine.getBattleSpriteRes();
     for (const res of resSet) {
       this.requestSprite(res);
@@ -504,6 +530,7 @@ export class BattleRenderer {
     await unitAnimPlayer.preload(resSet);
     await Promise.all([
       this.requestEffectAtlas(),
+      this.requestItemAtlas(),
       skillAnimPlayer.preload((engine.skillLoadout ?? []).filter(Boolean)),
       // 状态特效包(冰冻/眩晕/碰撞/品质光环)：预加载，避免首次出现时才请求，
       // 否则 1.5s 的冰冻/眩晕在特效包加载完成前就结束了(用户看到"特效没显示")。
@@ -605,7 +632,7 @@ export class BattleRenderer {
     } else {
       portraitY = laneFootY - portraitH;
     }
-    const flipX = unit.team === 'enemy';
+    const flipX = (unit.team === 'enemy') !== Boolean(unit._burrowFacingReversed);
     const anchor = calcFootAnchor(img, portraitX, portraitY, portraitW, portraitH, { flipX });
     const circleSize = Math.min(
       Math.max(anchor.bodyWidth * 1.2, CELL_W * 0.55),
@@ -845,6 +872,7 @@ export class BattleRenderer {
     const alive = engine.units.filter(
       (u) => u.alive || (u._deathUntil && engine.time < u._deathUntil),
     );
+    this._visibleUnitCount = alive.length;
     const ground = sortUnits(alive.filter(
       (u) => !isEffectivelyFlying(u) && !isDeferredTopLayerUnit(u),
     ));
@@ -919,6 +947,56 @@ export class BattleRenderer {
     }
     for (const unit of alive) {
       if (layouts.has(unit)) unit._prevRenderX = unit.col;
+    }
+  }
+
+  drawLootDrops(ctx, engine) {
+    const now = Number(engine.time) || 0;
+    for (const drop of engine.lootDrops ?? []) {
+      const age = now - Number(drop.createdAt || 0);
+      if (age < 0 || age > 3.2) continue;
+      const appear = Math.min(1, age / 0.18);
+      const fade = age > 2.55 ? Math.max(0, (3.2 - age) / 0.65) : 1;
+      const alpha = appear * fade;
+      const cx = cellCenterX(drop.col);
+      const cy = cellCenterY(drop.lane) - 18 - Math.sin(age * 5.5) * 5 - Math.min(13, age * 5);
+      const size = 42 + Math.sin(age * 6) * 2;
+      const sprite = ITEM_RECTS.get(Number(drop.itemId));
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, size * 0.82);
+      glow.addColorStop(0, 'rgba(255,248,178,.92)');
+      glow.addColorStop(0.48, 'rgba(117,218,255,.44)');
+      glow.addColorStop(1, 'rgba(117,218,255,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.82, 0, Math.PI * 2);
+      ctx.fill();
+      if (this.itemAtlasImage && sprite) {
+        ctx.drawImage(
+          this.itemAtlasImage,
+          sprite.x, sprite.y, sprite.width, sprite.height,
+          cx - size / 2, cy - size / 2, size, size,
+        );
+      } else {
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#f8dd72';
+        ctx.fillRect(-size * 0.28, -size * 0.28, size * 0.56, size * 0.56);
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#fff6bd';
+      ctx.strokeStyle = 'rgba(35,48,31,.92)';
+      ctx.lineWidth = 3;
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText('掉落', cx, cy + size * 0.68);
+      ctx.fillText('掉落', cx, cy + size * 0.68);
+      ctx.restore();
     }
   }
 
@@ -1082,6 +1160,7 @@ export class BattleRenderer {
     renderPhase('renderer.ensure-sprites', () => this.ensureSprites(engine));
     renderPhase('renderer.deploy-effects', () => this.drawDeployEffects(ctx, engine));
     renderPhase('renderer.units', () => this.drawUnits(ctx, engine));
+    renderPhase('renderer.loot-drops', () => this.drawLootDrops(ctx, engine));
     renderPhase('renderer.skill-effects', () => this.drawSkillFx(ctx, engine));
     renderPhase('renderer.impact-effects', () => this.drawImpactFx(ctx, engine));
     renderPhase('renderer.bump-effects', () => this.drawBumpFx(ctx, engine));

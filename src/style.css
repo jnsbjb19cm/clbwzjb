@@ -1803,6 +1803,7 @@ body.battle-immersive .top-ui {
   place-items: center;
   background: rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(4px);
+  overflow: hidden;
 }
 
 .result-overlay.hidden {
@@ -1810,12 +1811,106 @@ body.battle-immersive .top-ui {
 }
 
 .result-card {
+  position: relative;
+  isolation: isolate;
   padding: 28px 36px;
   background: rgba(15, 26, 18, 0.95);
   border: 2px solid var(--accent);
   border-radius: 16px;
   text-align: center;
   min-width: 280px;
+  box-shadow: 0 22px 55px rgba(0, 0, 0, .56), inset 0 0 28px rgba(255, 244, 166, .08);
+}
+
+.result-card::before {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  width: 440px;
+  height: 440px;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 92, .22) 0 7deg, transparent 7deg 18deg);
+  mask-image: radial-gradient(circle, #000 0 28%, transparent 70%);
+  opacity: 0;
+}
+
+.result-card::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 224, 102, .84);
+  box-shadow: 0 0 32px rgba(255, 208, 75, .48);
+  opacity: 0;
+}
+
+.result-overlay.result-lose .result-card::after {
+  border-color: rgba(166, 204, 226, .72);
+  box-shadow: 0 0 28px rgba(93, 133, 163, .35);
+}
+
+.result-overlay.result-enter {
+  animation: result-backdrop-in .36s ease-out both;
+}
+
+.result-overlay.result-enter .result-card {
+  animation: result-card-arrival .64s cubic-bezier(.17, .86, .28, 1.18) both;
+}
+
+.result-overlay.result-enter.result-win .result-card::before {
+  animation: result-rays 6s linear infinite, result-rays-in .7s ease-out both;
+}
+
+.result-overlay.result-enter .result-card::after {
+  animation: result-frame-flash .9s .18s ease-out both;
+}
+
+.result-overlay.result-enter #result-icon {
+  animation: result-icon-arrival .82s .14s cubic-bezier(.18, .88, .25, 1.25) both;
+}
+
+.result-overlay.result-enter .result-actions {
+  animation: result-actions-rise .42s .48s ease-out both;
+}
+
+@keyframes result-backdrop-in {
+  from { opacity: 0; backdrop-filter: blur(0); }
+  to { opacity: 1; backdrop-filter: blur(4px); }
+}
+
+@keyframes result-card-arrival {
+  0% { opacity: 0; transform: translateY(34px) scale(.72); }
+  72% { opacity: 1; transform: translateY(-5px) scale(1.035); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes result-icon-arrival {
+  0% { opacity: 0; transform: scale(.38) rotate(-5deg); filter: brightness(2.1) blur(5px); }
+  64% { opacity: 1; transform: scale(1.08) rotate(1deg); filter: brightness(1.5) blur(0); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes result-rays {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes result-rays-in {
+  from { opacity: 0; }
+  to { opacity: .8; }
+}
+
+@keyframes result-frame-flash {
+  0% { opacity: 0; transform: scale(.9); }
+  45% { opacity: 1; }
+  100% { opacity: .7; transform: scale(1); }
+}
+
+@keyframes result-actions-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .result-card h2 {
@@ -4552,6 +4647,157 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
 }
 .pvp-hand-card.selected { outline: 2px solid #ffd75e; transform: translateY(-4px); }
 
+/* jungle-original-workbench-20260823 */
+.worldmap-content {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #07140e;
+}
+.worldmap-select-art {
+  position: relative;
+  width: min(100%, calc(100vh * 1.77474));
+  max-height: 100%;
+  aspect-ratio: 1363 / 768;
+  overflow: hidden;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, .52));
+}
+.worldmap-select-art-muted {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-height: none;
+  opacity: .3;
+  filter: saturate(.72) brightness(.66);
+  pointer-events: none;
+}
+.worldmap-select-hotspots {
+  position: absolute;
+  inset: 0;
+}
+.worldmap-select-hotspots .map-go-btn {
+  box-shadow: inset 0 0 0 1px rgba(255, 238, 160, .32), 0 3px 8px rgba(0, 0, 0, .5);
+}
+
+.city-modal-window:has(.jungle-bag-workbench),
+.city-modal-window:has(.jungle-smithy-forge),
+.city-modal-window:has(.talent-tree-canvas) {
+  width: min(1280px, 97vw);
+  height: min(790px, 94vh);
+}
+
+.jungle-bag-workbench {
+  background:
+    linear-gradient(90deg, rgba(38, 75, 34, .74), rgba(37, 78, 42, .52)),
+    url('/background/backpack.png') center / cover no-repeat !important;
+  border-color: #c7a54d;
+}
+.jungle-bag-workbench .bag-header {
+  min-height: 62px;
+  background: linear-gradient(180deg, rgba(127, 174, 63, .97), rgba(57, 110, 42, .97));
+  border-bottom: 3px solid #d6bd62;
+  box-shadow: inset 0 -5px 10px rgba(25, 62, 29, .35);
+}
+.jungle-bag-workbench .bag-mode-tabs {
+  background: linear-gradient(90deg, rgba(39, 79, 37, .98), rgba(62, 111, 45, .95));
+  border-right: 3px solid #c2a14f;
+}
+.jungle-bag-workbench .bag-toolbar {
+  background: linear-gradient(180deg, rgba(80, 131, 51, .96), rgba(43, 91, 46, .96));
+  border-bottom-color: #c7b25e;
+}
+.jungle-bag-workbench .bag-body {
+  background: radial-gradient(circle at 48% 18%, rgba(182, 210, 107, .22), transparent 42%),
+    linear-gradient(135deg, rgba(83, 129, 57, .9), rgba(30, 77, 48, .94));
+}
+.jungle-bag-workbench .bag-profile-panel,
+.jungle-bag-workbench .bag-detail {
+  background:
+    linear-gradient(rgba(255, 244, 199, .9), rgba(211, 177, 102, .94)),
+    repeating-linear-gradient(0deg, rgba(101, 74, 30, .035) 0 1px, transparent 1px 5px);
+  border: 3px solid #9a6a28;
+  box-shadow: inset 0 0 0 2px rgba(255, 252, 212, .52), 0 7px 18px rgba(17, 45, 26, .32);
+}
+.jungle-bag-workbench .bag-grid {
+  border: 3px solid #b5c86a;
+  background: linear-gradient(145deg, rgba(38, 90, 47, .94), rgba(19, 57, 38, .96));
+}
+.jungle-bag-workbench .bag-slot {
+  border: 2px solid #b5c774;
+  background: linear-gradient(145deg, #87ad50, #3c6b35);
+  box-shadow: inset 0 0 0 2px rgba(31, 75, 40, .45), 0 2px 5px rgba(0, 0, 0, .35);
+}
+
+.jungle-smithy-forge {
+  background:
+    linear-gradient(rgba(7, 45, 59, .4), rgba(3, 27, 43, .58)),
+    url('/background/bbckt.png') center / cover no-repeat !important;
+  border-color: #c9a44a;
+}
+.jungle-smithy-forge .smithy-header {
+  background: linear-gradient(180deg, rgba(56, 149, 171, .96), rgba(18, 76, 102, .97));
+  border-bottom: 3px solid #d1b858;
+}
+.jungle-smithy-forge .smithy-tabs {
+  background: linear-gradient(90deg, rgba(13, 67, 87, .98), rgba(14, 49, 68, .96));
+  border-right: 3px solid #c09b4c;
+}
+.jungle-smithy-forge .smithy-body {
+  background: radial-gradient(ellipse at 50% 36%, rgba(255, 214, 102, .2), transparent 25%),
+    linear-gradient(135deg, rgba(29, 111, 131, .82), rgba(4, 41, 62, .94));
+}
+.jungle-smithy-forge .smithy-panel,
+.jungle-smithy-forge .starup-panel,
+.jungle-smithy-forge .starup-card-list {
+  border: 3px solid #b8994d;
+  background: linear-gradient(145deg, rgba(29, 101, 121, .94), rgba(7, 46, 69, .96));
+}
+.jungle-smithy-forge .smithy-pick-card {
+  border: 2px solid #7ec3c9;
+  background: linear-gradient(145deg, rgba(27, 96, 114, .96), rgba(8, 49, 69, .97));
+}
+
+.talent-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.talent-back-bag {
+  min-height: 42px;
+  padding: 8px 15px;
+  border: 2px solid #e5ce69;
+  border-radius: 8px;
+  color: #fff5aa;
+  background: linear-gradient(#618f3e, #315d31);
+  cursor: pointer;
+}
+.talent-tree-canvas {
+  min-height: 720px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(228, 218, 104, .15), transparent 34%),
+    radial-gradient(circle, rgba(190, 218, 106, .12) 1px, transparent 1px);
+  background-size: auto, 24px 24px;
+}
+.talent-node.minor {
+  width: 72px;
+  min-height: 56px;
+  padding: 5px;
+  border-width: 2px;
+}
+.talent-node.minor span { font-size: 1rem; }
+.talent-node.minor strong { max-width: 62px; font-size: .67rem; }
+.talent-node.minor small { font-size: .58rem; }
+
+@media (max-width: 780px) {
+  .worldmap-select-art { width: 100%; }
+  .talent-header-actions { align-items: stretch; flex-direction: column; }
+  .talent-tree-canvas { min-width: 780px; min-height: 680px; transform: none; }
+  .talent-tree-panel { overflow: auto; }
+}
+
 /* PVP 战场容器：复用野外 battle-page 结构 */
 .lobby-battle .battle-page.battle-immersive-page { width: 100%; height: 100vh; }
 .lobby-battle .battle-game-wrap.battle-scene { width: 100%; height: 100vh; position: relative; overflow: hidden; }
@@ -4580,3 +4826,42 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   font-weight: 700; font-size: 15px; pointer-events: none; opacity: 0; transition: opacity .2s;
 }
 .deploy-tip.visible { opacity: 1; }
+
+/* Original-game inspired smithy chrome; live crafting panels remain interactive. */
+.smithy-header { position:relative; display:flex; align-items:center; justify-content:space-between; gap:18px; min-height:72px; padding-left:28px; box-shadow:inset 0 -4px 0 rgba(5,39,59,.55),0 4px 14px rgba(0,0,0,.28); }
+.smithy-header::after { content:''; position:absolute; inset:6px 10px; pointer-events:none; border:1px solid rgba(238,222,135,.45); border-radius:8px; }
+.smithy-header h1 { margin:0; color:#fff1a1; letter-spacing:.14em; text-shadow:0 2px 1px #123a4d,0 0 10px rgba(255,230,127,.45); }
+.smithy-header .smithy-hint { margin:3px 0 0; color:#d7f0dd; }
+.smithy-wallet { display:flex; gap:8px; position:relative; z-index:1; }
+.smithy-wallet span { min-width:112px; padding:7px 12px; border:1px solid #d2ba62; border-radius:18px; background:linear-gradient(#173d50,#082635); color:#d9edf0; box-shadow:inset 0 0 0 2px rgba(96,164,177,.18); }
+.smithy-wallet b { color:#ffe378; float:right; }
+.smithy-tabs { position:relative; padding-top:25px; border-right:3px solid #b28b3f; box-shadow:inset -5px 0 12px rgba(0,0,0,.22); }
+.smithy-tabs::before { content:'炼造'; position:absolute; top:3px; left:0; right:0; color:#dcecb9; text-align:center; font-weight:900; letter-spacing:.22em; text-shadow:0 2px #082d3d; }
+.smithy-tab { position:relative; box-shadow:inset 0 0 0 1px rgba(205,241,237,.2),0 3px 5px rgba(0,0,0,.28); }
+.smithy-tab.active::after { content:''; position:absolute; right:-14px; top:50%; transform:translateY(-50%); border:8px solid transparent; border-left-color:#d9dd69; }
+.smithy-body { position:relative; overflow:auto; box-shadow:inset 0 0 55px rgba(0,11,24,.58); }
+.smithy-body::before { content:''; position:absolute; width:280px; height:150px; left:50%; top:38%; transform:translate(-50%,-50%); border-radius:50%; pointer-events:none; background:radial-gradient(ellipse,rgba(255,214,96,.24),rgba(36,141,157,.18) 45%,transparent 72%); filter:blur(2px); }
+.smithy-panel { position:relative; z-index:1; border-width:2px; border-color:#b8984d; box-shadow:inset 0 0 0 2px rgba(102,205,219,.13),0 7px 18px rgba(0,0,0,.28); }
+.smithy-panel h2,.smithy-panel h3 { color:#fff0a0; text-shadow:0 2px #183c4d; }
+.smithy-pick-card { box-shadow:inset 0 0 0 1px rgba(157,231,235,.14),0 3px 8px rgba(0,0,0,.25); }
+.smithy-pick-card.selected { border-color:#ffe179; box-shadow:0 0 0 2px rgba(255,220,100,.42),0 0 18px rgba(255,218,82,.36); }
+
+.bag-profile-panel { min-height:300px; padding:10px; border:2px solid #a67b32; border-radius:9px; color:#40351e; background:linear-gradient(145deg,rgba(255,240,189,.98),rgba(197,164,91,.96)); box-shadow:inset 0 0 0 3px rgba(255,248,205,.42),0 7px 18px rgba(18,43,23,.32); }
+.bag-profile-title { display:flex; justify-content:space-between; align-items:center; padding:4px 8px 8px; color:#4d3b1d; font-weight:900; }
+.bag-profile-title b { padding:3px 8px; border-radius:12px; background:#4d7835; color:#fff0a2; }
+.bag-role-frame { position:relative; width:min(100%,190px); height:196px; margin:0 auto 9px; border:2px solid #8d6b2c; border-radius:48% 48% 14px 14px; background:radial-gradient(circle at 50% 35%,rgba(245,255,208,.9),rgba(112,157,70,.76) 52%,rgba(40,85,47,.92)); box-shadow:inset 0 0 24px rgba(30,71,34,.55); }
+.bag-role-frame::before { content:''; position:absolute; inset:7px; border:1px solid rgba(255,238,154,.76); border-radius:inherit; }
+.bag-role-mark { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:grid; place-items:center; width:82px; height:116px; border-radius:44% 44% 36% 36%; background:linear-gradient(#568b43,#244e38); color:#e8eda8; font-size:2.35rem; font-weight:900; text-shadow:0 3px #1e4834; box-shadow:0 8px 0 rgba(32,67,41,.36); }
+.bag-equip-slot { position:absolute; width:34px; height:34px; border:2px solid #ddc56e; border-radius:6px; background:linear-gradient(#477b3c,#294e32); box-shadow:inset 0 0 7px rgba(0,0,0,.4); }
+.bag-equip-slot::after { content:'+'; position:absolute; inset:0; display:grid; place-items:center; color:rgba(245,236,166,.66); font-style:normal; font-weight:900; }
+.bag-equip-head { left:8px; top:18px; }.bag-equip-weapon { right:8px; top:58px; }.bag-equip-body { left:8px; top:94px; }.bag-equip-ring { right:8px; top:132px; }
+.bag-profile-stats { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:0; }
+.bag-profile-stats div { display:flex; justify-content:space-between; gap:6px; padding:5px 7px; border:1px solid rgba(107,83,33,.48); border-radius:5px; background:rgba(255,250,208,.5); }
+.bag-profile-stats dt { color:#6a5428; }.bag-profile-stats dd { margin:0; color:#274b2b; font-weight:900; }
+.bag-body { grid-template-columns:minmax(188px,220px) minmax(330px,1fr) minmax(240px,290px); }
+.bag-mode-tabs { position:relative; padding-top:38px; }
+.bag-mode-tabs::before { content:'资料'; position:absolute; top:10px; left:0; right:0; color:#e9efa9; text-align:center; font-weight:900; letter-spacing:.2em; }
+.bag-mode-tab { box-shadow:inset 0 0 0 1px rgba(244,255,194,.2),0 3px 5px rgba(0,0,0,.25); }
+.bag-grid { box-shadow:inset 0 0 26px rgba(8,39,20,.6),0 6px 15px rgba(0,0,0,.22); }
+@media (max-width:1180px) { .bag-body { grid-template-columns:minmax(180px,220px) minmax(330px,1fr); } .bag-detail { grid-column:1/-1; min-height:180px; } }
+@media (max-width:780px) { .bag-profile-panel { min-height:auto; } .smithy-wallet { display:none; } }

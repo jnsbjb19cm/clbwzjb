@@ -154,6 +154,7 @@ function resolveHpAnim(pack, unit, prefix) {
 
 export function isEffectivelyFlying(unit) {
   return unit.viewType === AERIAL_VIEW_TYPE
+    && !unit._aerialLandingRequested
     && !unit._baseLandingRequested
     && !unit._aerialLanded
     && unit.hp / Math.max(1, unit.maxHp) > LAND_HP_RATIO;

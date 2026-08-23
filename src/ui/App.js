@@ -240,12 +240,24 @@ export class App {
     if (next) this.showGlobalNotice(next.title, next.desc);
   }
 
-  handleBattleResult({ won, stage }) {
+  handleBattleResult({ won, stage, drops = [] }) {
     const reward = getBattleRewards(stage, won);
     let totalGold = reward.gold;
     let totalExp = reward.exp;
     const special = won ? markWorldStageCleared(stage.stage_id ?? stage.id) : { firstClear: false, rewards: [] };
     const specialText = [];
+    const dropTotals = new Map();
+    for (const drop of Array.isArray(drops) ? drops : []) {
+      const itemId = Number(drop?.itemId);
+      const count = Math.max(1, Math.min(99, Math.floor(Number(drop?.count) || 1)));
+      if (!this.itemDb.getById(itemId)) continue;
+      dropTotals.set(itemId, (dropTotals.get(itemId) ?? 0) + count);
+    }
+    for (const [itemId, count] of dropTotals) {
+      const item = this.itemDb.getById(itemId);
+      if (this.inventory.addItem(itemId, count)) specialText.push(`战斗掉落：${item.name} ×${count}`);
+      else specialText.push(`掉落未拾取（背包已满）：${item.name} ×${count}`);
+    }
     if (special.firstClear) {
       for (const entry of special.rewards) {
         if (entry.type === 3) {
@@ -385,7 +397,10 @@ export class App {
       shop.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'talent') {
-      const talent = new TalentView(this.db, this.heroSkills, this.player, { onPlayerUpdate: () => this.updatePlayerDisplay() });
+      const talent = new TalentView(this.db, this.heroSkills, this.player, {
+        onPlayerUpdate: () => this.updatePlayerDisplay(),
+        onNavigate: (nextRoute) => this.navigate(nextRoute),
+      });
       talent.render(renderRoot);
       this.updateResourceDisplay('--', '--');
     } else if (route === 'battle') {
@@ -415,6 +430,7 @@ export class App {
         stageId: opts?.stageId,
         mapId: opts?.mapId,
         stageName: opts?.stageName,
+        enemyRandomMode: opts?.enemyRandomMode ?? false,
         autoCreate: opts?.autoCreate,
         onPlayerUpdate: () => this.updatePlayerDisplay(),
         onNavigate: (r, o) => this.navigate(r, o),
