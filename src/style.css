@@ -4939,3 +4939,11 @@ html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; }
   letter-spacing: .04em;
   white-space: nowrap;
 }
+/* 技能卡图标（sprites/cards 卡图） */
+.skill-card-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 4px;
+}

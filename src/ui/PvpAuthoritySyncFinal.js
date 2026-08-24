@@ -104,9 +104,12 @@ function updateUnitFromSnapshot(view, unit, data, immediate) {
   );
   unit.strengthLv = Math.max(0, Math.round(finite(data.strengthLv, unit.strengthLv || 0)));
   unit.star = unit.strengthLv;
-  unit.slowedUntil = Math.max(0, finite(data.slowedUntil));
-  unit.frozenUntil = Math.max(0, finite(data.frozenUntil));
-  unit.stunnedUntil = Math.max(0, finite(data.stunnedUntil));
+  // 状态时间按快照战斗时间(t)基准对齐；与本地值取 max（保留本地引擎减速/冰冻）
+  const snapshot = view.__pvpLatestSnapshot;
+  const timeOffset = Number(engine.time) - Number(snapshot?.t || engine.time);
+  unit.slowedUntil = Math.max(Number(unit.slowedUntil || 0), Math.max(0, finite(data.slowedUntil) + timeOffset));
+  unit.frozenUntil = Math.max(Number(unit.frozenUntil || 0), Math.max(0, finite(data.frozenUntil) + timeOffset));
+  unit.stunnedUntil = Math.max(Number(unit.stunnedUntil || 0), Math.max(0, finite(data.stunnedUntil) + timeOffset));
   unit.dots = (Array.isArray(data.dots) ? data.dots : []).map((dot) => ({
     kind: String(dot?.kind ?? ''),
     dps: finite(dot?.dps),
@@ -227,6 +230,22 @@ function applySnapshot(view, snapshot, { force = false } = {}) {
   view.__pvpAuthoritySnapshotTime = nextSnapshotTime;
   const firstSnapshot = !view.__pvpHasAuthoritySnapshot;
   view.__pvpHasAuthoritySnapshot = true;
+  // 快照切换引擎时间时，把本地引擎设置的状态时间(减速/冰冻/眩晕)按偏移平移，
+  // 否则本地减速(本地时间基准)会被快照时间覆盖后立刻失效 → PVP 减速特效不显示。
+  const previousEngineTime = engine.time;
+  const timeShift = nextSnapshotTime - previousEngineTime;
+  if (firstSnapshot || Math.abs(timeShift) > 0.0001) {
+    for (const unit of engine.units ?? []) {
+      if (unit.slowedUntil && unit.slowedUntil > previousEngineTime) unit.slowedUntil += timeShift;
+      if (unit.frozenUntil && unit.frozenUntil > previousEngineTime) unit.frozenUntil += timeShift;
+      if (unit.stunnedUntil && unit.stunnedUntil > previousEngineTime) unit.stunnedUntil += timeShift;
+      if (Array.isArray(unit.dots)) {
+        for (const dot of unit.dots) {
+          if (dot.until && dot.until > previousEngineTime) dot.until += timeShift;
+        }
+      }
+    }
+  }
   engine.time = nextSnapshotTime;
 
   const existingUnits = new Map((engine.units ?? []).map((unit) => [Number(unit.__authorityUid ?? unit.uid), unit]));

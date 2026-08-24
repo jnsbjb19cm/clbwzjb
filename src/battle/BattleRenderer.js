@@ -307,6 +307,30 @@ function drawBumpDeployVfx(ctx, fx) {
     const flash = 1 - progress / 0.18;
     drawBumpEllipse(ctx, cx, footY, baseW * 0.42, baseH * 0.42, '#ffffff', flash * 0.72);
   }
+
+  // 召唤法阵：双圆环 + 八角符文线（卡牌召唤的魔法阵特效）
+  ctx.save();
+  const summonRingScale = 0.5 + progress * 1.6;
+  const R = baseW * summonRingScale;
+  const a = Math.max(0, remain * 0.85);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, CELL_W * 0.028 * (1 - progress * 0.5));
+  ctx.globalAlpha = a;
+  ctx.beginPath();
+  ctx.arc(cx, footY, R, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, footY, R * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
+  // 八角符文放射线
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (Math.PI / 4) * i + progress * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * R * 0.62, footY + Math.sin(ang) * R * 0.62);
+    ctx.lineTo(cx + Math.cos(ang) * R, footY + Math.sin(ang) * R);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 export class BattleRenderer {
@@ -712,7 +736,7 @@ export class BattleRenderer {
 
   /** 状态特效：冰冻/减速/眩晕/中毒(问题5 + 问题7 视觉侧) */
   drawStatusEffects(ctx, unit, engine, layout) {
-    const { cellTop, cx, footY, circleSize } = layout;
+    const { cellTop, cx, footY, circleSize, portraitX, portraitY, portraitW, portraitH } = layout;
     const now = engine.time;
     const frozen = unit.frozenUntil && now < unit.frozenUntil;
     const stunned = unit.stunnedUntil && now < unit.stunnedUntil;
@@ -770,9 +794,22 @@ export class BattleRenderer {
         ctx.fillText('❄', cx, cellTop + 16);
       }
     } else if (slowed) {
-      // 减速：深蓝蒙版(更浅，贴合轮廓)
-      drawStatusMask(0.3);
-      ctx.fillStyle = '#cfe3ee';
+      // 减速：暴风雪同款蓝色「整个卡牌变蓝」（蓝色覆盖整个肖像，无下方冰晶）
+      ctx.save();
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = '#4aa8ff';
+      ctx.fillRect(portraitX, portraitY, portraitW, portraitH);
+      ctx.restore();
+      // 蓝色光罩（更明显）
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#7fd4ff';
+      ctx.beginPath();
+      ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawStatusMask(0.5);
+      ctx.fillStyle = '#dff3ff';
       ctx.font = 'bold 13px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('❄', cx, cellTop + 16);

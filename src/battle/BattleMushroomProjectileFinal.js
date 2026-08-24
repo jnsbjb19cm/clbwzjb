@@ -48,24 +48,9 @@ export function installBattleMushroomProjectileFinal() {
 
   const previousTryMushroomAttack = BattleEngine.prototype.tryMushroomAttack;
   BattleEngine.prototype.tryMushroomAttack = function tryMushroomAttackWithToxicProjectiles(unit) {
-    const targets = (this.units ?? []).filter((target) => isValidMushroomTarget(this, unit, target));
-    const result = previousTryMushroomAttack.call(this, unit);
-    if (!result || Number(unit?.res) !== MUSHROOM_RES || !targets.length) return result;
-
-    const attackDuration = unitAnimPlayer.resolveAttackDuration(unit);
-    const projectileDelay = unitAnimPlayer.resolveAnimationFrameDelay(
-      unit,
-      'attacking',
-      20,
-      Math.min(0.22, attackDuration * 0.25),
-    );
-
-    for (const target of targets) {
-      pushVisualToxicProjectile(this, unit, target, projectileDelay);
-    }
-    return result;
+    // 蘑菇仙人攻击直接作用于敌方全体（原实现），不生成小毒子弹
+    return previousTryMushroomAttack.call(this, unit);
   };
-
   const previousUpdateProjectiles = BattleEngine.prototype.updateProjectiles;
   BattleEngine.prototype.updateProjectiles = function updateProjectilesWithVisualImpact(dt) {
     const visualFlights = (this.projectiles ?? []).filter(

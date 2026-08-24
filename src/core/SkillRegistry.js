@@ -79,6 +79,9 @@ export function getSkillCooldownSec(card) {
 
 export function getSkillIcon(card) {
   if (!card) return '✦';
+  // 技能卡有卡图（sprites/cards/{res}.png）：优先用图片，回退 emoji
+  const res = Number(card.spriteRes ?? card.res ?? card.card_id);
+  if (res) return `<img class="skill-card-icon" src="/sprites/cards/${res}.png" alt="" draggable="false" />`;
   const name = card.name ?? '';
   if (name.includes('治疗') || name.includes('医疗') || name.includes('圣光') || name.includes('复苏')) return '💚';
   if (name.includes('冻结') || name.includes('暴风') || name.includes('冰')) return '❄';

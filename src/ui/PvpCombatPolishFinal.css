@@ -120,9 +120,9 @@ body.pvp-battle-active .deploy-tip {
 
 @media (max-width: 900px), (max-height: 620px) {
   body.pvp-battle-active .pvp-authority-column {
-    width: clamp(118px, 15.6vw, 160px) !important;
-    min-width: clamp(118px, 15.6vw, 160px) !important;
-    max-width: clamp(118px, 15.6vw, 160px) !important;
+    width: clamp(280px, 26vw, 480px) !important;
+    min-width: clamp(280px, 26vw, 480px) !important;
+    max-width: clamp(280px, 26vw, 480px) !important;
   }
 
   body.pvp-battle-active .pvp-column-player {

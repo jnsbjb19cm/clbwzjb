@@ -24,15 +24,15 @@ const POINTER_DRAG_THRESHOLD = 6;
  * 使用 import.meta.url 交给 Vite 处理，开发环境与 build 后路径保持一致。
  */
 const ICE_BACK_URL = new URL(
-  '../../resources/xinsucai/backice.png',
+  '../../resources/xinsucai/backrock.png',
   import.meta.url,
 ).href;
 const ICE_LEFT_URL = new URL(
-  '../../resources/xinsucai/leftice.png',
+  '../../resources/xinsucai/leftrock.png',
   import.meta.url,
 ).href;
 const ICE_RIGHT_URL = new URL(
-  '../../resources/xinsucai/rightice.png',
+  '../../resources/xinsucai/rightrock.png',
   import.meta.url,
 ).href;
 
@@ -47,17 +47,22 @@ function referenceCellTop(lane) {
   return REFERENCE_GRID_Y + lane * (REFERENCE_CELL_H + GRID_GAP);
 }
 
-function installGeometry(root) {
+function installGeometry(root, mapScene = 'rock') {
   const viewport = root?.querySelector?.('.battle-game-wrap');
   const game = root?.querySelector?.('.game-container');
   const wrap = root?.querySelector?.('.battlefield-wrap');
   const overlay = root?.querySelector?.('#place-grid-overlay');
   if (!viewport || !game || !wrap) return;
 
+  // 背景/柱子按场景（PVP dice 随机 / 默认黄沙）：grass=草地+蘑菇柱，ice=冰川+冰柱，rock=黄沙+岩柱
+  const scene = mapScene === 'ice' ? 'ice' : mapScene === 'grass' ? 'grass' : 'rock';
+  const back = scene === 'ice' ? 'backice' : scene === 'grass' ? 'grassbg' : 'backrock';
+  const left = scene === 'ice' ? 'leftice' : scene === 'grass' ? 'mushroomleft' : 'leftrock';
+  const right = scene === 'ice' ? 'rightice' : scene === 'grass' ? 'mushroomright' : 'rightrock';
   viewport.classList.add('ice-reference-preview');
-  viewport.style.setProperty('--ice-back-url', `url("${ICE_BACK_URL}")`);
-  viewport.style.setProperty('--ice-left-url', `url("${ICE_LEFT_URL}")`);
-  viewport.style.setProperty('--ice-right-url', `url("${ICE_RIGHT_URL}")`);
+  viewport.style.setProperty('--ice-back-url', `url("/battle/background/${back}.png")`);
+  viewport.style.setProperty('--ice-left-url', `url("/battle/background/${left}.png")`);
+  viewport.style.setProperty('--ice-right-url', `url("/battle/background/${right}.png")`);
 
   game.classList.add('battlefield-fullscreen-repair', 'battlefield-reference-exact');
   game.style.setProperty('--battle-grid-x', `${GRID_ORIGIN_X}px`);
@@ -362,14 +367,14 @@ export function installBattlefieldFullscreenRepair() {
   };
 
   BattleView.prototype.fitBattleScale = function fitBattleExactlyToViewport(root) {
-    installGeometry(root);
+    installGeometry(root, this.pvp?.mapScene);
     updateFullscreenScale(root);
   };
 
   const originalRenderBattle = BattleView.prototype.renderBattle;
   BattleView.prototype.renderBattle = async function renderBattleWithFullscreenRepair(root) {
     const result = await originalRenderBattle.call(this, root);
-    installGeometry(root);
+    installGeometry(root, this.pvp?.mapScene);
     updateFullscreenScale(root);
     addZoneClasses(root);
     installPointerDragging(this, root);

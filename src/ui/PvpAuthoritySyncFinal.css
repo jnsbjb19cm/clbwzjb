@@ -84,7 +84,7 @@ body.pvp-battle-active .pvp-authority-column {
   position: absolute !important;
   top: 0 !important;
   bottom: 0 !important;
-  width: clamp(110px, 15vw, 280px) !important;
+  width: clamp(280px, 26vw, 480px) !important;
   height: 100% !important;
   display: block !important;
   background-repeat: no-repeat !important;
@@ -113,7 +113,7 @@ body.pvp-battle-active .pvp-authority-status {
   top: 10px !important;
   transform: translateX(-50%) !important;
   z-index: 90 !important;
-  min-width: 180px !important;
+  min-width: 280px !important;
   padding: 6px 14px !important;
   border: 1px solid rgba(181, 255, 203, 0.7) !important;
   border-radius: 999px !important;
@@ -131,6 +131,6 @@ body.pvp-battle-active .pvp-authority-status.synced {
 
 @media (max-width: 900px), (max-height: 620px) {
   body.pvp-battle-active .pvp-authority-column {
-    width: clamp(72px, 12vw, 140px) !important;
+    width: clamp(280px, 26vw, 480px) !important;
   }
 }

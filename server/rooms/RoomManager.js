@@ -93,7 +93,8 @@ export class RoomManager {
       size,
       maxTeamSize,
       stageId: String(stageId || ''),
-      mapId: String(mapId || ''),
+      // PVP 默认黄沙场景(7=黄沙/沙丘)；房主可 dice 随机 2=草地/4=冰川
+      mapId: String(mapId || (mode === 'pvp' ? '7' : '')),
       status: 'waiting',
       createdAt: Date.now(),
       members: new Map(),

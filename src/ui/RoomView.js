@@ -455,12 +455,24 @@ export class RoomView {
     if (room) this.room = room;
     if (!this.room || !this.root) return;
     this.myTeam = this.room.members?.find((m) => String(m.userId) === String(this.currentUserId()))?.team ?? this.myTeam;
+    // 房主随机地图广播（room.mapId）→ 全员同步场景（2=草地、4=冰川、7=黄沙）
+    if (this.room.mode === 'pvp' && typeof window !== 'undefined') {
+      const sceneByMap = { '2': 'grass', '4': 'ice', '7': 'rock' };
+      const synced = sceneByMap[String(this.room.mapId)];
+      if (synced) window.__pvpMapScene = synced;
+    }
     this.renderRoomInside();
   }
 
   renderRoomInside() {
     const panel = this.root.querySelector('#lobby-room-inside');
     if (!panel || !this.room) return;
+    // PVP 房间显示房主随机的地图（全员同步 room.mapId → 地图名）
+    if (this.room.mode === 'pvp' && typeof window !== 'undefined') {
+      const sceneByMap = { '2': '草地', '4': '冰川', '7': '黄沙' };
+      const synced = sceneByMap[String(this.room.mapId)];
+      if (synced) window.__pvpMapScene = { 草地: 'grass', 冰川: 'ice', 黄沙: 'rock' }[synced];
+    }
     const members = this.room.members ?? [];
     const meId = this.currentUserId();
     console.log('[room-debug] meId=', meId, 'myTeam=', this.myTeam, 'members=', members.map((m) => m.nickname + ':' + m.team + ':' + m.userId).join(' | '));
@@ -493,11 +505,26 @@ export class RoomView {
         onReady: () => this.socket.setReady(!myMember?.ready).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
         onStart: () => this.socket.startGame().catch((e) => this.notice(e.message)),
         onSetRule: (v) => this.socket.setRule(v).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
+        onChangeMap: (mapId) => this.socket.changeMap(mapId).then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
         onSwitch: () => this.socket.switchTeam().then((r) => this.refreshRoom(r)).catch((e) => this.notice(e.message)),
       },
       onConfirm: () => this.socket.startGame().catch((e) => this.notice(e.message)),
       onBack: () => this.leaveRoom(),
     });
+
+    // 渲染后按房间地图(room.mapId)更新随机地图按钮显示（房主/其他玩家都可见）
+    if (this.room.mode === 'pvp') {
+      const sceneByMap = { '2': { icon: '🌿', label: '草地' }, '4': { icon: '❄️', label: '冰川' }, '7': { icon: '🏜️', label: '黄沙' } };
+      const info = sceneByMap[String(this.room.mapId)];
+      if (info) {
+        const labelEl = panel.querySelector('.dice-label');
+        if (labelEl) labelEl.textContent = `${info.label}地图`;
+        const iconEl = panel.querySelector('.dice-icon');
+        if (iconEl) iconEl.textContent = info.icon;
+        const btn = panel.querySelector('.dice-btn');
+        if (btn) btn.title = `随机地图（当前：${info.label}地图）`;
+      }
+    }
   }
 
   /** 房间内聊天：监听 BattleRoomExact 聊天框的发送事件(clbwz:room-chat-send) */

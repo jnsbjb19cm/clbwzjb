@@ -192,7 +192,10 @@ export class BattleView {
     this.deckSlots = deckSlots;
     this.stageId = stageId;
     this.trainingMode = trainingMode;
-    DeckSelectView.saveDeck(deckSlots, this.cardInventory);
+    // 训练/冒险模式不覆盖用户卡组（避免打完冒险只剩 6 张卡）
+    if (!trainingMode) {
+      DeckSelectView.saveDeck(deckSlots, this.cardInventory);
+    }
     this.phase = 'fighting';
     this.engine = new BattleEngine(this.db, stageId, deckSlots, this.cardInventory, {
       skillLoadout: this.heroSkills?.getLoadout() ?? [],

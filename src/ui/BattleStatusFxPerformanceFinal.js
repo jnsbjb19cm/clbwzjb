@@ -1,6 +1,7 @@
 import { BattleRenderer } from '../battle/BattleRenderer.js';
 import { installBattlefieldViewportFxFinal } from './BattlefieldViewportFxFinal.js';
 import { installUnitAnimationViewportFinal } from './UnitAnimationViewportFinal.js';
+import { unitAnimPlayer } from '../battle/UnitAnimPlayer.js';
 
 const PATCH_FLAG = Symbol.for('clbwzzz.battleStatusFxPerformanceFinal');
 const MAX_MASK_CACHE = 0;
@@ -132,8 +133,35 @@ function activeDotKinds(unit, now) {
     .map((dot) => String(dot?.kind ?? ''));
 }
 
+
+/** 全身变蓝：离屏渲染单位当前帧 + source-in 蓝色，跟随单位轮廓（冰冻/减速通用） */
+function drawBlueBody(renderer, ctx, unit, engine, layout, alpha) {
+  const { portraitX, portraitY, portraitW, portraitH, flipX } = layout;
+  const pw = Math.max(8, Math.ceil(portraitW));
+  const ph = Math.max(8, Math.ceil(portraitH));
+  let off = renderer._blueMaskCanvas;
+  if (!off) {
+    off = renderer._blueMaskCanvas = document.createElement('canvas');
+    off.width = pw;
+    off.height = ph;
+  } else {
+    off.width = pw;
+    off.height = ph;
+  }
+  const octx = off.getContext('2d');
+  octx.clearRect(0, 0, pw, ph);
+  unitAnimPlayer.draw(octx, unit, engine, 0, 0, pw, ph, { flipX, advanceClock: false });
+  octx.globalCompositeOperation = 'source-in';
+  octx.fillStyle = '#143c8c';
+  octx.fillRect(0, 0, pw, ph);
+  octx.globalCompositeOperation = 'source-over';
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(off, portraitX, portraitY, portraitW, portraitH);
+  ctx.restore();
+}
 function drawStatusEffectsCached(ctx, unit, engine, layout) {
-  const { cellTop, cx, footY, circleSize } = layout;
+  const { cellTop, cx, footY, circleSize, portraitX, portraitY, portraitW, portraitH } = layout;
   const now = finite(engine?.time);
   const frozen = Boolean(unit.frozenUntil && now < unit.frozenUntil);
   const stunned = Boolean(unit.stunnedUntil && now < unit.stunnedUntil);
@@ -162,38 +190,24 @@ function drawStatusEffectsCached(ctx, unit, engine, layout) {
 
   if (frozen) {
     // 冰冻：单位整体显著蓝化，再叠原始 freeze 骨骼和冰晶边缘。
-    const drewFreeze = this.drawGlobalFxPack(
-      ctx,
-      'freeze',
-      cx,
-      footY - circleSize * 0.48,
-      circleSize * 1.72,
-      now,
-    );
-    this._statusFxAudit.freezeUsesSkeletonFx = Boolean(drewFreeze);
+        // 冰冻 = 全身变蓝（离屏跟随单位轮廓）+ 冰棱
+    drawBlueBody(this, ctx, unit, engine, layout, 0.5);
     drawIceAccent(ctx, cx, footY, circleSize);
   } else if (slowed) {
-    // 减速只做浅蓝冷色覆盖，不能与“完全冰冻”混为同一种视觉。
-    drawStatusRing(
-      ctx,
-      cx,
-      footY - circleSize * 0.03,
-      circleSize * 0.48,
-      circleSize * 0.18,
-      STATUS_PALETTE.slowed.rim,
-      0.78,
-      2.2,
-    );
-    drawStatusRing(
-      ctx,
-      cx,
-      footY - circleSize * 0.2,
-      circleSize * 0.34,
-      circleSize * 0.11,
-      '#8fdcff',
-      0.64,
-      1.7,
-    );
+    // 减速 = 全身变蓝（离屏跟随单位轮廓，同冰冻的变蓝部分），无冰棱
+    drawBlueBody(this, ctx, unit, engine, layout, 0.5);
+    // 辅助浅蓝光罩 + ❄ 标记
+    ctx.save();
+    ctx.globalAlpha = 0.2;
+    ctx.fillStyle = '#7fd4ff';
+    ctx.beginPath();
+    ctx.arc(cx, footY - circleSize * 0.1, circleSize * 0.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#dff3ff';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('❄', cx, cellTop + 16);
   }
 
   if (poisoned) {

@@ -131,7 +131,7 @@ export class TalentView {
 
   bindEvents(root) {
     const tip = root.querySelector('#talent-tip');
-    // 镜头系统：viewport 固定窗口 + camera 变换层（第五人格人格网标准做法）
+    // 镜头系统：viewport 固定窗口 + camera 变换层
     const viewport = root.querySelector('#talent-tree-viewport');
     const camera = root.querySelector('#talent-camera');
     const BOARD = 1200;

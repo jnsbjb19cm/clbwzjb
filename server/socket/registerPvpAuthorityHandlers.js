@@ -310,6 +310,7 @@ function createBattle(teams, cardDb) {
   }
   return new PvpBattle({
     roomId: room.id,
+    mapId: room.mapId,
     teamBlue: teams.teamBlue,
     teamRed: teams.teamRed,
     db: cardDb,

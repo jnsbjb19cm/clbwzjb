@@ -47,8 +47,12 @@ function activeAnimUntil(battle, unit, state) {
 
 function ensureNeutralIce(battle) {
   if (battle.__pvpNeutralIceReady) return;
-  const card = battle.db?.getById?.(NEUTRAL_ICE_CARD_ID);
-  if (!card) throw new Error('PVP中立冰山卡牌1000不存在');
+  // 中立障碍按房间场景（mapId）：2=草地木桩(1002)、4=冰川冰山(1000)、7=黄沙沙丘(1004)；默认冰山
+  const roomMapId = String(battle?.mapId ?? battle?.room?.mapId ?? '');
+  const NEUTRAL_BY_MAP = { '2': 1002, '4': 1000, '7': 1004 };
+  const barrierId = NEUTRAL_BY_MAP[roomMapId] || 1000;
+  const card = battle.db?.getById?.(barrierId);
+  if (!card) throw new Error('PVP中立障碍卡牌' + barrierId + '不存在');
 
   for (let lane = 0; lane < LANES; lane += 1) {
     for (const col of [5, 6]) {

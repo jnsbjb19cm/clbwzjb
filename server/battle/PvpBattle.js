@@ -90,8 +90,9 @@ function normalizeTarget(effect, target) {
 }
 
 export class PvpBattle {
-  constructor({ roomId, teamBlue, teamRed, db }) {
+  constructor({ roomId, mapId, teamBlue, teamRed, db }) {
     this.roomId = roomId;
+    this.mapId = mapId;
     this.db = db;
     this.teamBlue = teamBlue;
     this.teamRed = teamRed;

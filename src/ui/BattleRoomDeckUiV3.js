@@ -563,23 +563,32 @@ function handleReady(view, root) {
 }
 
 function bindBaseRoomEvents(view, root) {
-  // 随机地图：PVP 房间点击 → 随机场景（草地/黄沙/冰川）+ 显示地图名
+  // 随机地图：仅房主可用（PVP 房间）→ 随机场景（草地/黄沙/冰川）+ 显示地图名
   const diceBtn = root.querySelector('.dice-btn');
-  diceBtn?.addEventListener('click', () => {
-    const scenes = [
-      { key: 'grass', label: '草地' },
-      { key: 'rock', label: '黄沙' },
-      { key: 'ice', label: '冰川' },
-    ];
-    const picked = scenes[Math.floor(Math.random() * scenes.length)];
-    if (typeof window !== 'undefined') window.__pvpMapScene = picked.key;
-    const display = root.querySelector('#room-stage-display');
-    if (display) display.textContent = `🎲 ${picked.label}地图`;
-    const label = root.querySelector('.dice-label');
-    if (label) label.textContent = picked.label;
-    const icon = root.querySelector('.dice-icon');
-    if (icon) icon.textContent = picked.key === 'grass' ? '🌿' : picked.key === 'rock' ? '🏜️' : '❄️';
-  });
+  if (diceBtn) {
+    const isOwner = Boolean(view._roomState?.isOwner ?? view._isOwner ?? root.querySelector('[data-owner]') !== null);
+    if (!isOwner) diceBtn.disabled = true;
+    diceBtn.addEventListener('click', () => {
+      if (!isOwner) return;
+      const scenes = [
+        { key: 'grass', label: '草地' },
+        { key: 'rock', label: '黄沙' },
+        { key: 'ice', label: '冰川' },
+      ];
+      const picked = scenes[Math.floor(Math.random() * scenes.length)];
+      if (typeof window !== 'undefined') window.__pvpMapScene = picked.key;
+      // 房主随机地图 → 广播给全房间（2=草地、4=冰川、7=黄沙），全员同步同一场景
+      const mapIdByScene = { grass: '2', rock: '7', ice: '4' };
+      view._roomState?.onChangeMap?.(mapIdByScene[picked.key]);
+      // 地图名显示在随机地图按钮上（不占用顶部房间名称区）
+      const label = root.querySelector('.dice-label');
+      if (label) label.textContent = `${picked.label}地图`;
+      const icon = root.querySelector('.dice-icon');
+      if (icon) icon.textContent = picked.key === 'grass' ? '🌿' : picked.key === 'rock' ? '🏜️' : '❄️';
+      const btn = root.querySelector('.dice-btn');
+      if (btn) btn.title = `随机地图（当前：${picked.label}地图）`;
+    });
+  }
   const moreBtn = root.querySelector('#more-btn');
   const moreDropdown = root.querySelector('#more-dropdown');
   moreBtn?.addEventListener('click', (event) => {

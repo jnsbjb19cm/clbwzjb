@@ -1548,9 +1548,9 @@ export class BattleEngine {
       this.pushLog(`【${unit.name}】在敌方后排爬出，开始从背后攻击`);
     } else {
       unit.col = nextCol;
-      // 钻地移动音(move_43，节流)
-      if (!unit._burrowSoundAt || this.time - unit._burrowSoundAt > 1.2) {
-        unit._burrowSoundAt = this.time;
+      // 钻地移动音：仅爬行开始时播放一次（避免周期播放导致掉帧/音效截断）
+      if (!unit._burrowSoundPlayed) {
+        unit._burrowSoundPlayed = true;
         audio.playMove(unit.cardId);
       }
     }
