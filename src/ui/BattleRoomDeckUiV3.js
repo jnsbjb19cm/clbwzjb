@@ -563,6 +563,23 @@ function handleReady(view, root) {
 }
 
 function bindBaseRoomEvents(view, root) {
+  // 随机地图：PVP 房间点击 → 随机场景（草地/黄沙/冰川）+ 显示地图名
+  const diceBtn = root.querySelector('.dice-btn');
+  diceBtn?.addEventListener('click', () => {
+    const scenes = [
+      { key: 'grass', label: '草地' },
+      { key: 'rock', label: '黄沙' },
+      { key: 'ice', label: '冰川' },
+    ];
+    const picked = scenes[Math.floor(Math.random() * scenes.length)];
+    if (typeof window !== 'undefined') window.__pvpMapScene = picked.key;
+    const display = root.querySelector('#room-stage-display');
+    if (display) display.textContent = `🎲 ${picked.label}地图`;
+    const label = root.querySelector('.dice-label');
+    if (label) label.textContent = picked.label;
+    const icon = root.querySelector('.dice-icon');
+    if (icon) icon.textContent = picked.key === 'grass' ? '🌿' : picked.key === 'rock' ? '🏜️' : '❄️';
+  });
   const moreBtn = root.querySelector('#more-btn');
   const moreDropdown = root.querySelector('#more-dropdown');
   moreBtn?.addEventListener('click', (event) => {

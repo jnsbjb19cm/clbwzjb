@@ -83,8 +83,8 @@ const UNIT_DRAW_SCALE = 1.68;
 
 /** 传说级大型单位：战争古树 / 火龙 / 死神 */
 const LARGE_UNIT_RES = new Set([55, 56, 57]);
-const LARGE_UNIT_DRAW_SCALE = 1.62;
-const LARGE_UNIT_DRAW_SCALE_57 = 1.48;
+const LARGE_UNIT_DRAW_SCALE = 1.78;
+const LARGE_UNIT_DRAW_SCALE_57 = 1.62;
 /** 脚钉在本行、头部可越界的巨型单位 */
 const LANE_FOOT_ANCHOR_RES = new Set([35, 55, 56, 57, 114]);
 
@@ -243,23 +243,18 @@ function drawCraftQualityHalo(ctx, cx, footY, size, craftQuality) {
 
   ctx.save();
   ctx.beginPath();
-  ctx.ellipse(cx, ey, w * 0.44, h * 0.36, 0, 0, Math.PI * 2);
-  const grad = ctx.createRadialGradient(cx, footY, 0, cx, ey, w * 0.48);
+  ctx.ellipse(cx, ey, w * 0.56, h * 0.46, 0, 0, Math.PI * 2);
+  const grad = ctx.createRadialGradient(cx, footY, 0, cx, ey, w * 0.6);
   grad.addColorStop(0, `rgba(${r},${g},${b},${centerAlpha})`);
   grad.addColorStop(0.55, `rgba(${r},${g},${b},0.58)`);
   grad.addColorStop(1, `rgba(${r},${g},${b},0.16)`);
   ctx.fillStyle = grad;
   ctx.fill();
 
-  if (cq === 4) {
-    ctx.strokeStyle = 'rgba(123,31,162,0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  } else if (cq === 1) {
-    ctx.strokeStyle = 'rgba(110,110,110,0.55)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
+  // 品质描边（闪光加粗：所有品质都有描边，精良/完美更亮更粗）
+  ctx.strokeStyle = `rgba(${r},${g},${b},${cq === 4 ? 0.9 : cq === 3 ? 0.7 : 0.5})`;
+  ctx.lineWidth = cq === 4 ? 3.2 : cq === 3 ? 2.6 : 2;
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -573,6 +568,8 @@ export class BattleRenderer {
   }
 
   drawUnitName(ctx, x, y, w, name, team) {
+    // 名字显示开关（localStorage clbwz_show_unit_names，默认开）
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('clbwz_show_unit_names') === '0') return;
     const label = name.length > 5 ? `${name.slice(0, 5)}…` : name;
     ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
@@ -702,7 +699,7 @@ export class BattleRenderer {
     const {
       cellTop, portraitX, portraitW, cx, footY, circleSize, barW, barX, barY,
     } = layout;
-    this.drawUnitName(ctx, portraitX, cellTop + 2, portraitW, unit.name, unit.team);
+    this.drawUnitName(ctx, portraitX, cellTop + 2, portraitW, unit.customName || unit.name, unit.team);
     this.drawStrengthStars(ctx, unit, cx, footY, circleSize);
     const hpPct = unit.hp / unit.maxHp;
     ctx.fillStyle = '#1a1a1a';
@@ -889,8 +886,13 @@ export class BattleRenderer {
       cardId: unit?.cardId,
       res: unit?.res,
     });
+    // 性能：生产环境跳过 per-unit try/catch（单位多时每帧数百次 guard 造成掉帧），
+    // 仅当开启 __battleThrowRuntimeErrors 调试时才逐单位捕获。
+    const debugGuard = globalThis.__battleThrowRuntimeErrors === true;
     const drawUnitPhase = (phase, unit, operation, fallback = undefined) =>
-      guardBattleRuntime(phase, unitContext(unit), operation, fallback);
+      debugGuard
+        ? guardBattleRuntime(phase, unitContext(unit), operation, fallback)
+        : operation();
     const ensureLayout = (unit) => {
       let layout = layouts.get(unit);
       if (!layout) {

@@ -216,6 +216,52 @@ export class BattleSkillSystem {
           if (applied > 0) eng.spawnFloat(2, eng.getOpponentBaseEdgeCol('player'), -applied);
         }
         break;
+      case 'enemy_hero_stun':
+        // 敌方"英雄"眩晕 = 禁用敌方行动：禁止敌方部署 + 暂停波次出怪（不冻结场上单位）
+        {
+          const stunSec = effect.stunSec ?? 10;
+          eng.enemyDeployLockedUntil = Math.max(eng.enemyDeployLockedUntil ?? 0, t + stunSec);
+          eng.enemySpawnHaltUntil = Math.max(eng.enemySpawnHaltUntil ?? 0, t + stunSec);
+          eng.pushLog('敌方英雄被眩晕，无法释放技能和部署');
+        }
+        break;
+      case 'aoe_rect': {
+        // 4×5 范围（lane 半径 2 × col 半径 1）
+        for (const u of [...eng.units]) {
+          if (!isHostileSkillTarget(u)) continue;
+          const unitCol = eng.getUnitGridCol(u);
+          if (
+            Math.abs(u.lane - target.lane) <= (effect.radiusLane ?? 1) &&
+            Math.abs(unitCol - target.col) <= (effect.radiusCol ?? 1)
+          ) {
+            this.hitUnit(u, effect.damage);
+          }
+        }
+        break;
+      }
+      case 'buff_as_ms':
+        // 全场攻速/移速提升（attackSpeed/移动速度加成，持续 duration）
+        for (const u of eng.units) {
+          if (!u.alive || u.team !== 'player') continue;
+          u.tempAsMsUntil = Math.max(u.tempAsMsUntil ?? 0, t + (effect.duration ?? 10));
+          u.asMsSpeedUp = 1.6;
+        }
+        break;
+      case 'spawn_portal':
+        // 简化：在敌方场地随机生成 3 个"传送门"占位单位（存活数秒后消失）
+        {
+          const count = effect.count ?? 3;
+          for (let i = 0; i < count; i++) {
+            const lane = Math.floor(Math.random() * LANES);
+            const col = Math.max(1, COLS - 2 - i);
+            eng.spawnPortal?.(lane, col, 12) ?? eng.pushLog('召唤传送门');
+          }
+        }
+        break;
+      case 'portal_wave':
+        // 简化：持续期间每秒在敌方场地生成一只临时小怪
+        eng.portalWaveUntil = Math.max(eng.portalWaveUntil ?? 0, t + (effect.duration ?? 10));
+        break;
       case 'heal_all_allies':
         for (const u of eng.units) {
           if (!u.alive || u.team !== 'player') continue;

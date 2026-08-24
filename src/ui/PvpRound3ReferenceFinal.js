@@ -20,8 +20,8 @@ const SCENES = Object.freeze({
     key: 'default',
     base: '/battle/background/grassbg.jpg',
     map: '/battle/background/grassbg.jpg',
-    left: '/battle/background/leftcolumn1.png',
-    right: '/battle/background/rightcolumn1.png',
+    left: '/battle/background/mushroomleft.png',
+    right: '/battle/background/mushroomright.png',
   },
   ice: {
     key: 'ice',
@@ -32,25 +32,25 @@ const SCENES = Object.freeze({
   },
   rock: {
     key: 'rock',
-    base: '/battle/xinsucai/backrock.png',
-    map: '/battle/xinsucai/backrock.png',
-    left: '/battle/xinsucai/leftrock.png',
-    right: '/battle/xinsucai/leftrock.png',
+    base: '/battle/background/backrock.png',
+    map: '/battle/background/backrock.png',
+    left: '/battle/background/leftrock.png',
+    right: '/battle/background/rightrock.png',
   },
   bossDot: {
     key: 'boss-dot',
     base: '/battle/background/grassbg.jpg',
     map: '/battle/background/grassbg.jpg',
-    left: '/battle/background/leftcolumn1.png',
-    right: '/battle/background/rightcolumn1.png',
+    left: '/battle/background/mushroomleft.png',
+    right: '/battle/background/mushroomright.png',
   },
   bossGravo: {
     key: 'boss-gravo',
-    base: '/battle/xinsucai/backrock.png',
-    map: '/battle/xinsucai/backrock.png',
+    base: '/battle/background/backrock.png',
+    map: '/battle/background/backrock.png',
     // 格拉沃左右均使用 leftrock；右侧只做视觉镜像。
-    left: '/battle/xinsucai/leftrock.png',
-    right: '/battle/xinsucai/leftrock.png',
+    left: '/battle/background/leftrock.png',
+    right: '/battle/background/rightrock.png',
   },
 });
 
@@ -71,13 +71,23 @@ function resolveBossId(view, snapshot = null) {
 function resolveScene(view, snapshot = null) {
   const bossId = resolveBossId(view, snapshot);
   const bossName = String(snapshot?.boss?.name || view?.pvp?.room?.name || '');
+  // BOSS 场景（按 BOSS 定义：多特=草地、沃里尔=黄沙、安娜=冰川、火焰=火山(未做→草地)、树妖=黄沙）
   if (bossId === 'boss_dot' || bossName.includes('痴情的多特')) return SCENES.bossDot;
-  if (bossId === 'boss_gravo' || bossName.includes('愤怒的格拉沃')) return SCENES.bossGravo;
+  if (bossId === 'boss_gravo' || bossName.includes('愤怒的格拉沃') || bossName.includes('愤怒的沃里尔')) return SCENES.bossGravo;
+  if (bossId === 'boss_ice' || bossName.includes('疯狂的安娜') || bossName.includes('愤怒的安娜')) return SCENES.ice;
+  if (bossId === 'boss_forest' || bossName.includes('树妖洛丽塔')) return SCENES.bossGravo;
+  if (bossId === 'boss_fire' || bossName.includes('火焰的复仇')) return SCENES.bossDot;
 
-  const mapId = String(snapshot?.mapId || view?.pvp?.mapId || view?.pvp?.room?.mapId || '');
-  if (mapId === '4') return SCENES.ice;
-  if (mapId === '7') return SCENES.rock;
-  return SCENES.default;
+  // 房间 dice「随机地图」选择（进战斗时一次性消费到 pvp.mapScene）
+  const chosen = view?.pvp?.mapScene;
+  if (chosen === 'rock' || chosen === 'ice' || chosen === 'grass') {
+    return SCENES[chosen] ?? SCENES.default;
+  }
+  // 默认黄沙场景（PVP 轮换核心 = 黄沙）；dice 可随机其它场景
+  if (!view.__round3FixedScene) {
+    view.__round3FixedScene = SCENES.rock;
+  }
+  return view.__round3FixedScene;
 }
 
 function setBackgroundImage(element, url) {
@@ -96,6 +106,10 @@ function applyScene(view, snapshot = null, { force = false } = {}) {
 
   wrap.dataset.round3Scene = scene.key;
   game.dataset.round3Scene = scene.key;
+  // 同步顶部地图名标签（与实际场景一致）
+  const labelMap = { default: '草地', ice: '冰川', rock: '黄沙', 'boss-dot': '草地', 'boss-gravo': '黄沙' };
+  const label = wrap.querySelector('.battle-map-label');
+  if (label) label.textContent = `🗺️ ${labelMap[scene.key] ?? '草地'}地图`;
   for (const root of [wrap, game]) {
     root.style.setProperty('--bg-base', `url('${scene.base}')`);
     root.style.setProperty('--bg-grass', `url('${scene.base}')`);

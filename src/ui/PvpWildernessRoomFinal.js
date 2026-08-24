@@ -478,6 +478,9 @@ function enterPvpBattle(view) {
   const deckState = readDeckState(view);
   const activeTab = view._pvpDeckTab || deckState.activeTab;
   const deckSlots = normalizeDeck(view._pvpDeckSlots?.length ? view._pvpDeckSlots : deckState.decks[activeTab]);
+  // 消费房间 dice「随机地图」选择（一次性，防止残留影响下一场默认黄沙）
+  const mapScene = typeof window !== 'undefined' ? window.__pvpMapScene : null;
+  if (typeof window !== 'undefined') window.__pvpMapScene = null;
   view.roomBattleView?.destroy?.();
   view.roomBattleView = new BattleView(view.db, {
     cardInventory: view.cardInventory,
@@ -488,6 +491,7 @@ function enterPvpBattle(view) {
       socket: view.socket,
       deckSlots,
       mapId: view.room.mapId || '4',
+      mapScene,
     },
     onNavigate: view.onNavigate,
   });

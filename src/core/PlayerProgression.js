@@ -1,4 +1,4 @@
-export const PLAYER_LEVEL_CAP = 25;
+export const PLAYER_LEVEL_CAP = 50;
 
 export function getExpToNextLevel(level) {
   const safeLevel = Math.max(1, Math.min(PLAYER_LEVEL_CAP, Number(level) || 1));

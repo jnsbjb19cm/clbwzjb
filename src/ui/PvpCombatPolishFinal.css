@@ -2,9 +2,9 @@
 body.pvp-battle-active .pvp-authority-column {
   top: 0 !important;
   bottom: auto !important;
-  width: clamp(140px, 15.6vw, 270px) !important;
-  min-width: clamp(140px, 15.6vw, 270px) !important;
-  max-width: clamp(140px, 15.6vw, 270px) !important;
+  width: clamp(300px, 30vw, 520px) !important;
+  min-width: clamp(300px, 30vw, 520px) !important;
+  max-width: clamp(300px, 30vw, 520px) !important;
   height: 100vh !important;
   min-height: 100vh !important;
   max-height: 100vh !important;
@@ -130,4 +130,9 @@ body.pvp-battle-active .deploy-tip {
     width: clamp(52px, 6vw, 72px) !important;
     height: clamp(72px, 9vw, 96px) !important;
   }
+}
+
+/* 右柱镜像：面向战场方向与左柱对称（不再错误显示为左柱朝向） */
+body.pvp-battle-active .pvp-authority-column.right {
+  transform: scaleX(-1) !important;
 }

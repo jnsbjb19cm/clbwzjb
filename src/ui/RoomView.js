@@ -13,6 +13,7 @@ import { BattleUnit } from '../battle/BattleUnit.js';
 import { LANES, COLS, CELL_W, CELL_H, cellX, cellY, FIELD_LEFT, FIELD_TOP, FIELD_BOTTOM, FIELD_W, FIELD_H } from '../battle/BattleConfig.js';
 import { audio } from '../core/AudioManager.js';
 import { BOSS_LIST } from '../data/bossList.js';
+import { resolveBattleBackground } from '../battle/BattleBackground.js';
 import { DeckSelectView } from './DeckSelectView.js';
 import { BagView } from './BagView.js';
 import { QuestView } from './QuestView.js';
@@ -564,11 +565,17 @@ export class RoomView {
       this.attachPvpExit(panel);
       return;
     }
-    // BOSS/PVE 快照战场
+    // BOSS/PVE 快照战场（BOSS 按 BOSS 定义选场景背景）
     document.body.classList.add('battle-immersive');
+    const isBossMode = this.room?.mode === 'boss';
+    const roomBoss = isBossMode && this.room?.bossId ? BOSS_LIST.find((b) => b.id === this.room.bossId) : null;
+    const roomBg = resolveBattleBackground({ stage_type: roomBoss ? 2 : 0 }, { bossId: this.room?.bossId || null });
     panel.innerHTML = `
       <div class="page battle-page battle-immersive-page">
-        <div class="battle-game-wrap battle-scene" style="--field-left:${FIELD_LEFT}px;--field-top:${FIELD_TOP}px;--field-bottom:${FIELD_BOTTOM}px;--bg-grass:url('/battle/background/map-1.png');--bg-map:url('/battle/background/map-1.png');--bg-base:url('/battle/background/map-1.png')">
+        <div class="battle-stage-bar">
+          <span class="battle-map-label">🗺️ ${roomBg.sceneLabel}地图</span>
+        </div>
+        <div class="battle-game-wrap battle-scene" style="--field-left:${FIELD_LEFT}px;--field-top:${FIELD_TOP}px;--field-bottom:${FIELD_BOTTOM}px;--bg-grass:url('${roomBg.baseUrl}');--bg-map:url('${roomBg.baseUrl}');--bg-base:url('${roomBg.baseUrl}')">
           <div class="game-container">
             <div class="top-ui">
               <span class="res-hud res-sun">☀ <b id="pvp-energy">--</b></span>

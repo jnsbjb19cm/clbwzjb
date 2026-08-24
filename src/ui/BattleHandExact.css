@@ -117,7 +117,9 @@ body.battle-immersive #hand.video-battle-hand .deck-slot {
   border: 1px solid rgba(224, 239, 242, .78);
   border-right-color: rgba(38, 59, 66, .92);
   border-radius: 1px;
-  background: linear-gradient(180deg, #78919a 0%, #435f68 48%, #263f49 100%);
+  background: linear-gradient(180deg, rgba(120,145,154,.30) 0%, rgba(67,95,104,.32) 48%, rgba(38,63,73,.36) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   box-shadow:
     inset 1px 0 rgba(255, 255, 255, .32),
     inset -2px 0 rgba(10, 25, 31, .65),
@@ -192,7 +194,7 @@ body.battle-immersive #hand.video-battle-hand .slot-meta {
   left: 2px;
   right: 2px;
   bottom: 1px;
-  height: 15px;
+  height: 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -313,7 +315,7 @@ body.battle-immersive #hand.video-battle-hand .battle-slot-lock::after {
   left: 50%;
   top: 11px;
   width: 7px;
-  height: 15px;
+  height: 20px;
   transform: translateX(-50%);
   border-radius: 5px;
   background: #f4d66e;
@@ -336,4 +338,28 @@ body.battle-immersive #hand.video-battle-hand .slot-flicker {
   background-repeat: no-repeat;
   mix-blend-mode: screen;
   opacity: .9;
+}
+
+/* lock.png 图片锁（覆盖 CSS 画的锁） */
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  background: rgba(10, 18, 22, .55);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(241, 223, 177, .7), 0 2px 6px rgba(0, 0, 0, .55);
+}
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock::before { content: none; }
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock::after { content: none; }
+body.battle-immersive #hand.video-battle-hand .battle-slot-lock-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6));
 }

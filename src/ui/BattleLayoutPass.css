@@ -285,6 +285,9 @@ body.battle-immersive .battle-game-wrap > .bg-layer-left-column {
   right: auto !important;
   background-image: var(--bg-left) !important;
   background-position: left center !important;
+  /* 左柱(蘑菇)加宽：蘑菇图较窄，需要更宽显示 */
+  width: calc(var(--column-right-w, 370px) * 1.25) !important;
+  max-width: 32% !important;
 }
 
 body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
@@ -292,6 +295,8 @@ body.battle-immersive .battle-game-wrap > .bg-layer-right-column {
   left: auto !important;
   background-image: var(--bg-right) !important;
   background-position: right center !important;
+  /* 右柱镜像：面向战场方向与左柱对称 */
+  transform: scaleX(-1) !important;
 }
 
 body.battle-immersive .battlefield-wrap {

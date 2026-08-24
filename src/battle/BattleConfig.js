@@ -245,7 +245,7 @@ export const HAND_SLOT_FACE_INSET = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export const REMOTE_RANGE = 12;
 export const TICK_INTERVAL = 0.155;
-export const MAX_RESOURCE = 20;
+export const MAX_RESOURCE = 40;
 export const RESOURCE_START = 10;
 export const RESOURCE_REGEN = 1;
 export const RESOURCE_REGEN_INTERVAL = 1.6;

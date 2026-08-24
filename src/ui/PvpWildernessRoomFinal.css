@@ -31,8 +31,8 @@
   z-index: -2;
   background:
     linear-gradient(180deg, rgba(12, 43, 24, .10), rgba(8, 31, 17, .54)),
-    url('/resources/background/gameroom.png') center / cover no-repeat,
-    url('/resources/background/backice.png') center / cover no-repeat;
+    url('/battle/background/backrock.png') center / cover no-repeat,
+    url('/battle/background/backrock.png') center / cover no-repeat;
 }
 
 .pvp-wilderness-room::before,
@@ -41,7 +41,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 210px;
+  width: 400px;
   z-index: -1;
   pointer-events: none;
   background-size: 100% 100%;
@@ -50,12 +50,12 @@
 
 .pvp-wilderness-room::before {
   left: 0;
-  background-image: url('/resources/background/leftice.png');
+  background-image: url('/battle/background/leftrock.png');
 }
 
 .pvp-wilderness-room::after {
   right: 0;
-  background-image: url('/resources/background/rightice.png');
+  background-image: url('/battle/background/rightrock.png');
 }
 
 .pvp-room-header,
@@ -465,7 +465,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  background-image: url('/resources/img/cardParts.png');
+  background-image: url('/atlas/cardParts.png');
   background-size: var(--atlas-size-x) var(--atlas-size-y);
   background-position: var(--atlas-pos-x) var(--atlas-pos-y);
   background-repeat: no-repeat;
@@ -564,7 +564,7 @@
   width: 21px;
   height: 21px;
   flex: none;
-  background-image: url('/resources/img/cardParts.png');
+  background-image: url('/atlas/cardParts.png');
   background-size: var(--atlas-size-x) var(--atlas-size-y);
   background-position: var(--atlas-pos-x) var(--atlas-pos-y);
   background-repeat: no-repeat;

@@ -18,6 +18,7 @@ export class BattleUnit {
     this.uid = ++uid;
     this.cardId = card.id;
     this.name = card.name;
+    this.customName = String(instance?.customName ?? '').trim();
     this.res = card.spriteRes;
     this.lane = lane;
     this.col = col;

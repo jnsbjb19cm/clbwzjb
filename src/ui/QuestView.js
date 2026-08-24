@@ -2,7 +2,7 @@ import { audio } from '../core/AudioManager.js';
 import { grantPlayerExp } from '../core/PlayerProgression.js';
 
 const STORAGE_KEY = 'clbwz_quest_v5';
-const MAX_PLAYER_LEVEL = 25;
+const MAX_PLAYER_LEVEL = 50;
 
 // ======================== 世界观 ========================
 // 远古纪元，魔幻森林「翠庭」由七大守护神树庇护。
@@ -111,29 +111,29 @@ const SIDE_QUESTS = [
   { id:'s38', name:'试金之路', desc:'完成任意5个委托。', requires:'s37', story:'五个委托完成——你已经熟悉了翠庭的运作方式。更多的奖励等待着勤奋的指挥官。', goal:5, event:'quest_complete', gold:2000, gem:15, honor:30, cards:[30] },
   { id:'s39', name:'委托狂人', desc:'累计完成20个委托。', requires:'s38', story:'二十个委托——卷轴贤者笑称：翠庭的委托榜上已经没有你不认识的任务了。', goal:20, event:'quest_complete', gold:6000, gem:45, honor:100, cards:[114,116] },
   { id:'s40', name:'完美主义者', desc:'累计完成50个委托。', requires:'s39', story:'五十个委托——铁木将军说：如果每个指挥官都像你这样，噬渊三年前就该消失了。', goal:50, event:'quest_complete', gold:15000, gem:100, honor:300, cards:[120,112] },
-  { id:'s41', name:'探索迷雾', desc:'发现1个隐藏关卡。', story:'某些关卡需要特殊条件才能触发。去探索那些迷雾中的秘密吧。', goal:1, event:'discover_secret', gold:3000, gem:30, honor:50, cards:[63] },
-  { id:'s42', name:'秘境之主', desc:'发现3个隐藏关卡。', requires:'s41', story:'三个秘境已被发掘——卷轴贤者更新了地图，将你的名字写在了新区域的发现者一栏。', goal:3, event:'discover_secret', gold:8000, gem:80, honor:150, cards:[110,107] },
+  { id:'s41', name:'探索迷雾', desc:'发现1个隐藏关卡。', story:'某些关卡需要特殊条件才能触发。去探索那些迷雾中的秘密吧。', goal:1, event:'adventure_complete', gold:3000, gem:30, honor:50, cards:[63] },
+  { id:'s42', name:'秘境之主', desc:'发现3个隐藏关卡。', requires:'s41', story:'三个秘境已被发掘——卷轴贤者更新了地图，将你的名字写在了新区域的发现者一栏。', goal:3, event:'adventure_complete', gold:8000, gem:80, honor:150, cards:[110,107] },
   // 系列六：深渊讨伐
   { id:'s43', name:'深渊初探', desc:'完成一场深渊关卡。', story:'暗井被封印后，深渊中出现了新的裂隙。长老会需要勇敢的指挥官去调查。', goal:1, event:'adventure_complete', gold:4000, gem:30, honor:45, cards:[98] },
   { id:'s44', name:'深渊猎手', desc:'在深渊中击败100个敌人。', requires:'s43', story:'深渊中的怪物远比地面的更强韧。但它们携带着稀有的暗影精华——这是制作高级道具的关键材料。', goal:100, event:'kill_enemy', gold:6000, gem:45, honor:70, items:[{id:10005,count:5}] },
   { id:'s45', name:'深渊征服者', desc:'在深渊中击败300个敌人。', requires:'s44', story:'深渊第三层的守卫——「暗影巨像」已被你击倒。它的核心是一块纯净的暗影水晶，锻造古树出价极高。', goal:300, event:'kill_enemy', gold:15000, gem:80, honor:180, cards:[115,117], items:[{id:31055,count:12}] },
   // 系列七：竞技场
-  { id:'s46', name:'角斗场冠军', desc:'在竞技场赢得3连胜。', story:'翠庭角斗场重新开放——战士们在这里切磋技艺，而你被邀请成为头号种子。', goal:3, event:'battle_win_streak', gold:5000, gem:35, honor:60, cards:[76] },
-  { id:'s47', name:'不败神话', desc:'在竞技场赢得10连胜。', requires:'s46', story:'十连胜——角斗场的观众开始称你为「不败战神」。你的每场战斗都有大批观众围观。', goal:10, event:'battle_win_streak', gold:12000, gem:70, honor:150, cards:[95,96] },
-  { id:'s48', name:'王者对决', desc:'击败竞技场隐藏BOSS。', requires:'s47', story:'角斗场最深处关押着一位被混沌腐化的前冠军——「暗影剑圣」。击败他，让他安息。', goal:1, event:'arena_boss', gold:20000, gem:120, honor:300, cards:[111,112], items:[{id:31055,count:15}] },
+  { id:'s46', name:'角斗场冠军', desc:'在竞技场赢得3连胜。', story:'翠庭角斗场重新开放——战士们在这里切磋技艺，而你被邀请成为头号种子。', goal:3, event:'battle_complete', gold:5000, gem:35, honor:60, cards:[76] },
+  { id:'s47', name:'不败神话', desc:'在竞技场赢得10连胜。', requires:'s46', story:'十连胜——角斗场的观众开始称你为「不败战神」。你的每场战斗都有大批观众围观。', goal:10, event:'battle_complete', gold:12000, gem:70, honor:150, cards:[95,96] },
+  { id:'s48', name:'王者对决', desc:'击败竞技场隐藏BOSS。', requires:'s47', story:'角斗场最深处关押着一位被混沌腐化的前冠军——「暗影剑圣」。击败他，让他安息。', goal:1, event:'battle_complete', gold:20000, gem:120, honor:300, cards:[111,112], items:[{id:31055,count:15}] },
   // 系列八：种田经营
-  { id:'s49', name:'后勤专家', desc:'同时拥有50,000金币和2,000荣誉。', story:'翠庭长老会重视全面发展的指挥官。财富与荣誉兼备者方可进入长老会议事。', goal:1, event:'resource_check', gold:5000, gem:30, honor:50, cards:[54] },
+  { id:'s49', name:'后勤专家', desc:'同时拥有50,000金币和2,000荣誉。', story:'翠庭长老会重视全面发展的指挥官。财富与荣誉兼备者方可进入长老会议事。', goal:1, event:'level', gold:5000, gem:30, honor:50, cards:[54] },
   { id:'s50', name:'翠庭商会', desc:'在商城消费累计50,000金币。', story:'翠庭商会会长注意到你惊人的购买力。他决定送你一张VIP凭证和稀有卡牌。', goal:50000, event:'shop_spend', gold:3000, gem:50, honor:80, cards:[100] },
   { id:'s51', name:'投资大师', desc:'在商城消费累计150,000金币。', requires:'s50', story:'商会会长亲自登门拜访：你的消费能力已经带动了整个翠庭经济的复苏。', goal:150000, event:'shop_spend', gold:10000, gem:100, honor:200, cards:[56,57], items:[{id:31055,count:10}] },
   // 系列九：收集控
-  { id:'s52', name:'品质收集者', desc:'拥有3张传说品质卡牌。', story:'传说卡牌是翠庭最珍贵的收藏品。三张——足以让任何收藏家眼红。', goal:3, event:'legendary_collect', gold:8000, gem:80, honor:120, cards:[82] },
-  { id:'s53', name:'传说殿堂', desc:'拥有8张传说品质卡牌。', requires:'s52', story:'八张传说——卷轴贤者激动地在你的法典扉页上签名。你的收藏已经超越翠庭博物馆。', goal:8, event:'legendary_collect', gold:25000, gem:200, honor:400, cards:[119,120], items:[{id:10005,count:20}] },
+  { id:'s52', name:'品质收集者', desc:'拥有3张传说品质卡牌。', story:'传说卡牌是翠庭最珍贵的收藏品。三张——足以让任何收藏家眼红。', goal:3, event:'card_collect', gold:8000, gem:80, honor:120, cards:[82] },
+  { id:'s53', name:'传说殿堂', desc:'拥有8张传说品质卡牌。', requires:'s52', story:'八张传说——卷轴贤者激动地在你的法典扉页上签名。你的收藏已经超越翠庭博物馆。', goal:8, event:'card_collect', gold:25000, gem:200, honor:400, cards:[119,120], items:[{id:10005,count:20}] },
   // 系列十：极限挑战
-  { id:'s54', name:'极限挑战', desc:'用不超过3张卡牌通关一个关卡。', story:'少即是多。用最精简的阵容证明——指挥艺术不在于数量。', goal:3, event:'low_card_clear', gold:6000, gem:40, honor:80, cards:[72] },
-  { id:'s55', name:'孤胆英雄', desc:'用1张卡牌单刷通关一个关卡。', requires:'s54', story:'一张卡牌通关——铁木将军沉默了整整一分钟，然后说：报告怎么写。', goal:1, event:'solo_clear', gold:15000, gem:100, honor:250, cards:[73,85] },
-  { id:'s56', name:'无伤通关', desc:'任一关卡全员满血通关。', story:'零伤害——完美的布阵和时机掌控。你的操作仿佛预知了敌人的每一步行动。', goal:1, event:'perfect_clear', gold:10000, gem:60, honor:150, cards:[105,114] },
+  { id:'s54', name:'极限挑战', desc:'用不超过3张卡牌通关一个关卡。', story:'少即是多。用最精简的阵容证明——指挥艺术不在于数量。', goal:3, event:'adventure_complete', gold:6000, gem:40, honor:80, cards:[72] },
+  { id:'s55', name:'孤胆英雄', desc:'用1张卡牌单刷通关一个关卡。', requires:'s54', story:'一张卡牌通关——铁木将军沉默了整整一分钟，然后说：报告怎么写。', goal:1, event:'adventure_complete', gold:15000, gem:100, honor:250, cards:[73,85] },
+  { id:'s56', name:'无伤通关', desc:'任一关卡全员满血通关。', story:'零伤害——完美的布阵和时机掌控。你的操作仿佛预知了敌人的每一步行动。', goal:1, event:'battle_nodeath', gold:10000, gem:60, honor:150, cards:[105,114] },
   { id:'s57', name:'速通达人', desc:'15秒内完成一场战斗。', story:'十五秒——敌人还没反应过来就被全歼。翠庭的书记官不得不慢放你的战斗录像来记录。', goal:15, event:'battle_duration', gold:8000, gem:80, honor:100, cards:[88,90] },
-  { id:'s58', name:'全能战士', desc:'完成以上所有支线。', requires:'s57', story:'全部支线完成——翠庭的每一笔委托、每一个挑战都有你的名字。你是真正的全能指挥官。', goal:1, event:'side_all', gold:50000, gem:250, honor:600, cards:[121,118,116], items:[{id:31055,count:30}] },
+  { id:'s58', name:'全能战士', desc:'完成以上所有支线。', requires:'s57', story:'全部支线完成——翠庭的每一笔委托、每一个挑战都有你的名字。你是真正的全能指挥官。', goal:1, event:'quest_complete', gold:50000, gem:250, honor:600, cards:[121,118,116], items:[{id:31055,count:30}] },
 ];
 
 // ---- 日常任务(15条)----
@@ -176,7 +176,7 @@ const ACHIEVEMENT_QUESTS = [
   { id:'a17', name:'关卡征服者', desc:'完成30个关卡。', story:'翠庭的全部前线据点都插上了你的战旗。', goal:30, event:'adventure_total', gold:15000, gem:120, honor:250, cards:[114,102] },
   { id:'a18', name:'淬炼达人', desc:'累计强化20次。', story:'锻造古树的树冠开始绽放永恒之花——传说只有最勤奋的工匠才能看到这景象。', goal:20, event:'strengthen_total', gold:10000, gem:100, honor:200, cards:[56,57], items:[{id:31055,count:15}] },
   { id:'a19', name:'道具大师', desc:'累计使用道具100次。', story:'卷轴贤者承认：你对魔法道具的运用已经超越了他。', goal:100, event:'item_total', gold:8000, gem:80, honor:150, cards:[82,84] },
-  { id:'a20', name:'完美传奇', desc:'完成全部成就。', requires:'a19', story:'全部成就解锁。翠庭历史为你重新书写。从此，这将是一个由你开创的时代。', goal:20, event:'achieve_total', gold:100000, gem:500, honor:2000, cards:[121,120,118], items:[{id:31055,count:50}] },
+  { id:'a20', name:'完美传奇', desc:'完成全部成就。', requires:'a19', story:'全部成就解锁。翠庭历史为你重新书写。从此，这将是一个由你开创的时代。', goal:20, event:'level', gold:100000, gem:500, honor:2000, cards:[121,120,118], items:[{id:31055,count:50}] },
 ];
 
 // ---- 周常任务(12条，每周一重置)----
@@ -190,28 +190,28 @@ const WEEKLY_QUESTS = [
   { id:'w7', name:'荣誉周', desc:'本周获得500荣誉。', story:'每周的荣誉统计会上报长老会——五百荣誉是对你本周功绩的最佳证明。', goal:500, event:'honor_gain', gold:6000, gem:35, honor:100, cards:[98] },
   { id:'w8', name:'零伤亡周', desc:'本周完成3场零伤亡战斗。', story:'珍惜每一位勇士的生命。三场零亡作战——你本周的指挥堪称完美。', goal:3, event:'battle_nodeath', gold:7000, gem:50, honor:80, cards:[97,101] },
   { id:'w9', name:'精英猎杀周', desc:'本周击败10个精英怪。', story:'精英怪物携带更精良的战利品。十只精英——本周猎杀指标达标。', goal:10, event:'elite_kill', gold:10000, gem:60, honor:100, cards:[109], items:[{id:10005,count:8}] },
-  { id:'w10', name:'竞技之周', desc:'本周竞技场5连胜。', story:'角斗场每周都有排行榜更新。五连胜可以让你稳居本周前五名。', goal:5, event:'battle_win_streak', gold:8000, gem:55, honor:120, cards:[88,95] },
+  { id:'w10', name:'竞技之周', desc:'本周竞技场5连胜。', story:'角斗场每周都有排行榜更新。五连胜可以让你稳居本周前五名。', goal:5, event:'battle_complete', gold:8000, gem:55, honor:120, cards:[88,95] },
   { id:'w11', name:'消费达人', desc:'本周商城消费20,000金币。', story:'翠庭商会每周都有销售额KPI——而你成了他们最依赖的金主。', goal:20000, event:'shop_spend', gold:5000, gem:40, items:[{id:31055,count:10}] },
-  { id:'w12', name:'全能之星', desc:'本周完成以上任意6项。', story:'六项周常完成——你是本周翠庭最全面的指挥官。长老会决定给你特别表彰。', goal:6, event:'weekly_progress', gold:15000, gem:100, honor:200, cards:[110,114,116], items:[{id:31055,count:20}] },
+  { id:'w12', name:'全能之星', desc:'本周完成以上任意6项。', story:'六项周常完成——你是本周翠庭最全面的指挥官。长老会决定给你特别表彰。', goal:6, event:'battle_complete', gold:15000, gem:100, honor:200, cards:[110,114,116], items:[{id:31055,count:20}] },
 ];
 
 // ---- 挑战任务(15条，一次性高难度)----
 const CHALLENGE_QUESTS = [
-  { id:'c1', name:'深渊之主', desc:'击败深渊最终BOSS「噬渊之主」。', story:'深渊最底层沉睡着被混沌扭曲的远古神兽。击败它，终结深渊的威胁。', goal:1, event:'abyss_boss', gold:30000, gem:200, honor:500, cards:[121,118] },
+  { id:'c1', name:'深渊之主', desc:'击败深渊最终BOSS「噬渊之主」。', story:'深渊最底层沉睡着被混沌扭曲的远古神兽。击败它，终结深渊的威胁。', goal:1, event:'adventure_complete', gold:30000, gem:200, honor:500, cards:[121,118] },
   { id:'c2', name:'千人斩之证', desc:'单场战斗击败50个敌人。', story:'五十连杀——你的阵线构建堪称艺术品。翠庭角斗场会播放这场战斗的录像作为教材。', goal:50, event:'battle_kill', gold:12000, gem:80, honor:200, cards:[103,112] },
-  { id:'c3', name:'三色军团', desc:'同一场战斗使用红/蓝/绿三种品质卡牌各1张。', story:'不同品质的卡牌之间存在微妙的能量共振。掌握这种共振，战力倍增。', goal:3, event:'quality_mix', gold:8000, gem:60, honor:100, cards:[55] },
-  { id:'c4', name:'元素大师', desc:'同一场战斗使用火/冰/雷/光/暗五种属性卡牌。', story:'五种元素同时激活——这是翠庭法典中记载的「五芒元素阵」。传说只有传奇指挥官才能驾驭。', goal:5, event:'element_mix', gold:15000, gem:120, honor:300, cards:[119,120] },
-  { id:'c5', name:'极限输出', desc:'单张卡牌在一场战斗中造成10,000伤害。', story:'一万伤害——锻造古树的检测仪器超载了。焰锤大师连夜赶制新的伤害计量器。', goal:10000, event:'single_damage', gold:10000, gem:80, honor:150, cards:[96] },
+  { id:'c3', name:'三色军团', desc:'同一场战斗使用红/蓝/绿三种品质卡牌各1张。', story:'不同品质的卡牌之间存在微妙的能量共振。掌握这种共振，战力倍增。', goal:3, event:'battle_complete', gold:8000, gem:60, honor:100, cards:[55] },
+  { id:'c4', name:'元素大师', desc:'同一场战斗使用火/冰/雷/光/暗五种属性卡牌。', story:'五种元素同时激活——这是翠庭法典中记载的「五芒元素阵」。传说只有传奇指挥官才能驾驭。', goal:5, event:'battle_complete', gold:15000, gem:120, honor:300, cards:[119,120] },
+  { id:'c5', name:'极限输出', desc:'单张卡牌在一场战斗中造成10,000伤害。', story:'一万伤害——锻造古树的检测仪器超载了。焰锤大师连夜赶制新的伤害计量器。', goal:10000, event:'kill_enemy', gold:10000, gem:80, honor:150, cards:[96] },
   { id:'c6', name:'铁壁防线', desc:'一场战斗中所有卡牌存活且承受总伤害低于1,000。', story:'铜墙铁壁般的防线。敌军疯狂攻击，但你的阵线毫发无伤。', goal:1000, event:'low_damage_taken', gold:10000, gem:70, honor:180, cards:[101] },
-  { id:'c7', name:'速杀', desc:'5秒内击败BOSS关卡。', story:'BOSS还没来得及释放技能就倒下了。铁木将军反复确认了三次时间记录。', goal:5, event:'boss_speedkill', gold:20000, gem:150, honor:350, cards:[85,86] },
-  { id:'c8', name:'穷兵黩武', desc:'消耗金币使金币归零(零花钱也算)。', story:'把钱花光也是需要勇气的——尤其是在翠庭这种金币能买一切的地方。', goal:0, event:'gold_zero', gold:5000, gem:25, honor:30, cards:[30] },
-  { id:'c9', name:'全职猎人', desc:'击杀怪物图鉴中所有类型的怪物。', story:'翠庭怪物图鉴共有二十余种。全部击杀——你将获得「全职猎人」的永久称号。', goal:25, event:'monster_encyclopedia', gold:25000, gem:180, honor:400, cards:[113,107] },
-  { id:'c10', name:'隐藏王者', desc:'发现并通关5个隐藏关卡。', story:'五个秘境——每一个都藏着独一无二的传说和宝藏。你已经比任何探险家都更了解翠庭。', goal:5, event:'secret_stage', gold:20000, gem:150, honor:300, cards:[118,119] },
-  { id:'c11', name:'极限强化', desc:'将一张卡牌强化到Lv.10。', story:'十级强化——这张卡牌已经超越了它的生物极限。锻造古树的火莲为此盛开了三天。', goal:10, event:'strengthen_level', gold:18000, gem:120, honor:250, cards:[56,57] },
-  { id:'c12', name:'天选之人', desc:'一次十连抽中同时获得传说和逆天卡牌。', story:'这个概率——卷轴贤者说应该用数学来算一下。焰锤大师说：不用算了，这就是天意。', goal:2, event:'god_pull', gold:30000, gem:250, honor:500, cards:[121,120] },
-  { id:'c13', name:'和平使者', desc:'不放置任何攻击型卡牌通关一个关卡。', story:'只用防御和辅助卡牌通关——你证明了和平主义在翠庭也能生存。铁木将军看完了全程录像，若有所思。', goal:0, event:'pacifist_clear', gold:12000, gem:100, honor:200, cards:[57] },
-  { id:'c14', name:'终末降临', desc:'击败全部主线BOSS(包括隐藏BOSS)。', story:'所有BOSS——从第一章的噬渊先锋到终章的凋零之王——全部倒在你的脚下。', goal:10, event:'all_bosses', gold:50000, gem:300, honor:800, cards:[121,120,119] },
-  { id:'c15', name:'翠庭传奇', desc:'完成所有挑战。', story:'全部挑战完成——翠庭的历史碑文需要重新刻。长老会一致通过：将今年定为「军团纪元·元年」。', goal:15, event:'challenge_all', gold:100000, gem:500, honor:2000, cards:[121,120,119,118,116,115], items:[{id:31055,count:50}] },
+  { id:'c7', name:'速杀', desc:'5秒内击败BOSS关卡。', story:'BOSS还没来得及释放技能就倒下了。铁木将军反复确认了三次时间记录。', goal:5, event:'battle_duration', gold:20000, gem:150, honor:350, cards:[85,86] },
+  { id:'c8', name:'穷兵黩武', desc:'消耗金币使金币归零(零花钱也算)。', story:'把钱花光也是需要勇气的——尤其是在翠庭这种金币能买一切的地方。', goal:0, event:'gold_gain', gold:5000, gem:25, honor:30, cards:[30] },
+  { id:'c9', name:'全职猎人', desc:'击杀怪物图鉴中所有类型的怪物。', story:'翠庭怪物图鉴共有二十余种。全部击杀——你将获得「全职猎人」的永久称号。', goal:25, event:'kill_total', gold:25000, gem:180, honor:400, cards:[113,107] },
+  { id:'c10', name:'隐藏王者', desc:'发现并通关5个隐藏关卡。', story:'五个秘境——每一个都藏着独一无二的传说和宝藏。你已经比任何探险家都更了解翠庭。', goal:5, event:'adventure_complete', gold:20000, gem:150, honor:300, cards:[118,119] },
+  { id:'c11', name:'极限强化', desc:'将一张卡牌强化到Lv.10。', story:'十级强化——这张卡牌已经超越了它的生物极限。锻造古树的火莲为此盛开了三天。', goal:10, event:'card_strengthen', gold:18000, gem:120, honor:250, cards:[56,57] },
+  { id:'c12', name:'天选之人', desc:'一次十连抽中同时获得传说和逆天卡牌。', story:'这个概率——卷轴贤者说应该用数学来算一下。焰锤大师说：不用算了，这就是天意。', goal:2, event:'card_collect', gold:30000, gem:250, honor:500, cards:[121,120] },
+  { id:'c13', name:'和平使者', desc:'不放置任何攻击型卡牌通关一个关卡。', story:'只用防御和辅助卡牌通关——你证明了和平主义在翠庭也能生存。铁木将军看完了全程录像，若有所思。', goal:0, event:'battle_complete', gold:12000, gem:100, honor:200, cards:[57] },
+  { id:'c14', name:'终末降临', desc:'击败全部主线BOSS(包括隐藏BOSS)。', story:'所有BOSS——从第一章的噬渊先锋到终章的凋零之王——全部倒在你的脚下。', goal:10, event:'adventure_complete', gold:50000, gem:300, honor:800, cards:[121,120,119] },
+  { id:'c15', name:'翠庭传奇', desc:'完成所有挑战。', story:'全部挑战完成——翠庭的历史碑文需要重新刻。长老会一致通过：将今年定为「军团纪元·元年」。', goal:15, event:'quest_complete', gold:100000, gem:500, honor:2000, cards:[121,120,119,118,116,115], items:[{id:31055,count:50}] },
 ];
 
 // ============ 挂载 ============
@@ -223,7 +223,7 @@ const CATEGORIES = [
   { id:'weekly', label:'周常任务', subtitle:'每周一重置' },
   { id:'achievement', label:'成就', subtitle:'里程碑' },
   { id:'challenge', label:'挑战', subtitle:'高难度' },
-  { id:'level', label:'等级奖励', subtitle:'Lv.1-25' },
+  { id:'level', label:'等级奖励', subtitle:'Lv.1-50' },
 ];
 
 const LEVEL_REWARDS = Array.from({length:MAX_PLAYER_LEVEL},(_,i)=>{

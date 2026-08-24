@@ -44,6 +44,7 @@ import { Projectile, resolveProjectileHit } from './Projectile.js';
 import { unitAnimPlayer } from './UnitAnimPlayer.js';
 import { WaveManager } from './WaveManager.js';
 import { getCardTraits, getAttackPattern, isSuicideCard } from '../core/CardTraitRegistry.js';
+import { TALENT_NODE_MAP } from '../core/TalentRegistry.js';
 
 export class BattleEngine {
   constructor(
@@ -58,6 +59,7 @@ export class BattleEngine {
       pvp = false,
       lootEnabled = !pvp,
       rng = Math.random,
+      talentBonus = null,
     } = {},
   ) {
     this.db = db;
@@ -72,21 +74,43 @@ export class BattleEngine {
     this.activeFields = [];
     this.skillTargetError = '';
     this.stage = db.stages.find((s) => s.stage_id === stageId) ?? db.stages[0];
+    // 天赋被动加成（BattleView 从 HeroSkillStore 计算传入，兜底读 globalThis）
+    let talentHpBonus = 0;
+    let talentMpBonus = 0;
+    if (talentBonus) {
+      talentHpBonus = Math.max(0, Number(talentBonus.hp) || 0);
+      talentMpBonus = Math.max(0, Number(talentBonus.mp) || 0);
+    } else {
+      try {
+        const talentIds = globalThis.heroSkillStore?.unlockedTalents ?? new Set();
+        for (const id of talentIds) {
+          const node = TALENT_NODE_MAP.get(id);
+          if (!node) continue;
+          talentHpBonus += Number(node.hpBonus || 0);
+          talentMpBonus += Number(node.mpBonus || 0);
+        }
+      } catch { /* 天赋加成失败不影响战斗 */ }
+    }
+    const talentAtkPct = talentBonus ? Math.max(0, Number(talentBonus.atkPct) || 0) : 0;
+    const talentHpPct = talentBonus ? Math.max(0, Number(talentBonus.hpPct) || 0) : 0;
+    this.talentBonus = { hp: talentHpBonus, mp: talentMpBonus, atkPct: talentAtkPct, hpPct: talentHpPct };
     if (trainingMode) {
-      this.heroMaxHp = TRAINING_PLAYER_BASE_HP;
-      this.heroHp = TRAINING_PLAYER_BASE_HP;
+      this.heroMaxHp = TRAINING_PLAYER_BASE_HP + talentHpBonus;
+      this.heroHp = TRAINING_PLAYER_BASE_HP + talentHpBonus;
       this.enemyHeroMaxHp = TRAINING_ENEMY_BASE_HP;
       this.enemyHeroHp = TRAINING_ENEMY_BASE_HP;
       this.sunlight = TRAINING_RESOURCE;
       this.food = TRAINING_RESOURCE;
     } else {
-      this.heroMaxHp = calcHeroHp(this.stage.hp);
+      this.heroMaxHp = calcHeroHp(this.stage.hp) + talentHpBonus;
       this.heroHp = this.heroMaxHp;
       this.enemyHeroMaxHp = this.heroMaxHp;
       this.enemyHeroHp = this.enemyHeroMaxHp;
       this.sunlight = RESOURCE_START;
       this.food = RESOURCE_START;
     }
+    this.heroMpMax = heroMpMax + talentMpBonus;
+    this.heroMp = this.heroMpMax;
     this.resourceTimer = 0;
     this.tickAcc = 0;
     this.battleTick = 0;
@@ -326,6 +350,8 @@ export class BattleEngine {
   getMoveSpeedMult(unit) {
     if (!unit.isMovable?.()) return 1;
     let mult = 1;
+    // 技能"壮士断腕/全军突击"(buff_as_ms)：移速 +60%
+    if (unit.tempAsMsUntil && this.time < unit.tempAsMsUntil) mult *= (unit.asMsSpeedUp ?? 1.6);
     for (const u of this.units) {
       if (!u.alive || u.team !== unit.team || u === unit) continue;
       if (u.cardId === 24 && u.lane === unit.lane) mult = Math.max(mult, 1.5);
@@ -337,6 +363,8 @@ export class BattleEngine {
   /** 攻速光环：部落巫婆(3x3)/ 太古巫婆(全屏)，不可叠加 → 攻速+50%(冷却×2/3) */
   getAtkSpeedMult(unit) {
     let mult = 1;
+    // 技能"全军突击/壮士断腕"(buff_as_ms)：攻速提升（冷却缩短）
+    if (unit.tempAsMsUntil && this.time < unit.tempAsMsUntil) mult = Math.min(mult, 0.65);
     for (const u of this.units) {
       if (!u.alive || u.team !== unit.team || u === unit) continue;
       if (u.cardId === 51) {
@@ -456,6 +484,7 @@ export class BattleEngine {
     unitAnimPlayer.resetClock(unit);
     this.initUnitSpawnFade(unit);
     this.units.push(unit);
+    this.applyTalentCardBonus(unit);
     this.pushDeployEffect(lane, col, unit.craftQuality);
     const label = instance
       ? formatCraftCardName(instance.craftQuality, card.name, instance.customName)
@@ -483,6 +512,22 @@ export class BattleEngine {
       const lane = wave.lane != null && count === 1 ? wave.lane : Math.floor(Math.random() * 5);
       this.placeEnemyUnit(card, lane, wave.isBoss, wave.col);
     }
+  }
+
+  /** 技能 543 传送门：生成一个敌方传送门单位（持续 life 秒） */
+  spawnPortal(lane, col, life = 12) {
+    const card = this.db.getById(543);
+    if (!card) return null;
+    if (this.getUnitsAt(lane, col).length > 0) return null;
+    // 传送门是【己方】召唤物（player team）：不被己方攻击，被敌方攻击摧毁
+    const unit = new BattleUnit({ card, lane, col, team: 'player' });
+    unit._isPortal = true;
+    unit._portalLife = life;
+    unit._portalBornAt = this.time;
+    this.initUnitSpawnFade(unit);
+    this.units.push(unit);
+    this.pushDeployEffect(lane, col, 1);
+    return unit;
   }
 
   placeEnemyUnit(card, lane, isBoss = false, preferredCol = null) {
@@ -565,10 +610,37 @@ export class BattleEngine {
     }
 
     if (!this.pvp) {
-      this.wave.tick(dt, (w) => {
-        this.waveNumber = w.waveIndex ?? this.waveNumber + 1;
-        this.spawnEnemy(w);
-      });
+      // 敌方英雄眩晕：暂停波次出怪（enemy_hero_stun 效果）
+      if (this.enemySpawnHaltUntil && this.time < this.enemySpawnHaltUntil) {
+        // 眩晕中不生成新怪
+      } else {
+        this.wave.tick(dt, (w) => {
+          this.waveNumber = w.waveIndex ?? this.waveNumber + 1;
+          this.spawnEnemy(w);
+        });
+      }
+    }
+    // 传送门出怪：每秒在传送门位置生成一只敌方小怪（spawn_portal/portal_wave 效果）
+    if (this.portalWaveUntil && this.time < this.portalWaveUntil) {
+      this._portalWaveAcc = (this._portalWaveAcc ?? 0) + dt;
+      while (this._portalWaveAcc >= 1) {
+        this._portalWaveAcc -= 1;
+        // 单位总数上限（防单位激增掉帧）
+        if (this.units.length >= 40) break;
+        const gates = this.units.filter((u) => u.alive && u._isPortal);
+        if (!gates.length) break;
+        const gate = gates[Math.floor(Math.random() * gates.length)];
+        // 海之门：传送门出的是【己方】单位，在敌方场地出生后向右攻打敌方基地
+        const small = this.db.getById(45) ?? this.db.getById(3);
+        if (small) {
+          const c = Math.min(COLS - 2, gate.col + 1);
+          if (!this.getUnitsAt(gate.lane, c).length) {
+            const unit = new BattleUnit({ card: small, lane: gate.lane, col: c, team: 'player' });
+            this.initUnitSpawnFade(unit);
+            this.units.push(unit);
+          }
+        }
+      }
     }
 
     this.tickAcc += dt;
@@ -584,6 +656,10 @@ export class BattleEngine {
     this.updateFx(dt);
     this.units = this.units.filter(
       (u) => u.alive || (u._deathUntil && this.time < u._deathUntil),
+    );
+    // 传送门单位超时消失
+    this.units = this.units.filter(
+      (u) => !u._isPortal || !u._portalLife || this.time < (u._portalBornAt ?? 0) + u._portalLife,
     );
     this.checkEnd();
   }
@@ -1528,6 +1604,12 @@ export class BattleEngine {
 
   onUnitDeath(unit) {
     unitAnimPlayer.markDeath(unit, this);
+    // 击杀计数（任务/成就上报）
+    if (unit.team !== 'player') {
+      this.killsThisBattle = (this.killsThisBattle || 0) + 1;
+      this.totalKills = (this.totalKills || 0) + 1;
+    }
+    if (unit.team === 'player') unit._diedThisBattle = true;
     audio.playDeath(unit.cardId);
 
     // 重生史莱姆：死亡后满血原地复活，只能复活1次
@@ -1635,6 +1717,8 @@ export class BattleEngine {
   /** 技能释放特效(由 BattleSkillSystem.showEffect 调用，渲染器用 skillAnimPlayer 绘制) */
   pushSkillEffect(kind, target, radius, skillId, duration, loop = false) {
     const fullScreen = !target || target.lane == null || target.col == null;
+    // 性能：同屏技能特效上限（超限丢弃最旧，避免全屏动画叠加掉帧）
+    if (this.skillFx.length >= 10) this.skillFx.splice(0, this.skillFx.length - 9);
     this.skillFx.push({
       kind,
       lane: fullScreen ? Math.floor(LANES / 2) : target.lane,
@@ -1956,6 +2040,21 @@ export class BattleEngine {
           unit._spawnFadeDur = 0;
         }
       });
+    }
+  }
+
+  /** 天赋被动卡牌加成：战意/强壮/杀戮/耐久训练 提升己方单位攻/血 */
+  applyTalentCardBonus(unit) {
+    if (!unit || unit.team !== 'player' || !this.talentBonus) return;
+    const { atkPct, hpPct } = this.talentBonus;
+    if (atkPct > 0) {
+      unit.atk = roundBattleAmount(unit.atk * (1 + atkPct / 100));
+      unit.baseAtk = unit.atk;
+    }
+    if (hpPct > 0) {
+      const add = roundBattleAmount(unit.maxHp * hpPct / 100);
+      unit.maxHp = roundBattleAmount(unit.maxHp + add);
+      unit.hp = roundBattleAmount(unit.hp + add);
     }
   }
 

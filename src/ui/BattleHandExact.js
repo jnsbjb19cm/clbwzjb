@@ -80,7 +80,9 @@ function renderLockedSlot(index) {
       aria-label="未解锁卡槽"
       title="未解锁卡槽"
       disabled>
-      <span class="battle-slot-lock" aria-hidden="true"></span>
+      <span class="battle-slot-lock" aria-hidden="true">
+        <img class="battle-slot-lock-img" src="/battle/jungle/lock.png" alt="" draggable="false" />
+      </span>
     </button>
   `;
 }

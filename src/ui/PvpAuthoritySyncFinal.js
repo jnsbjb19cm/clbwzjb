@@ -39,11 +39,14 @@ function localBase(view, canonicalBase) {
   return canonicalBase;
 }
 
-function mapAsset(mapId, side) {
-  const id = String(mapId || '4');
-  if (id === '7') return '/battle/xinsucai/leftrock.png';
-  if (id === '4') return `/battle/background/${side}ice.png`;
-  return `/battle/background/${side === 'left' ? 'leftcolumn1' : 'rightcolumn1'}.png`;
+function mapAsset(view, side) {
+  // 场景优先：房间 dice 随机选择（pvp.mapScene）→ 默认黄沙（PVP 轮换核心）
+  const chosen = view?.pvp?.mapScene;
+  const scene = chosen === 'ice' || chosen === 'grass' ? chosen : 'rock';
+  const right = side === 'right';
+  if (scene === 'ice') return `/battle/background/${right ? 'rightice' : 'leftice'}.png`;
+  if (scene === 'grass') return `/battle/background/${right ? 'mushroomright' : 'mushroomleft'}.png`;
+  return `/battle/background/${right ? 'rightrock' : 'leftrock'}.png`;
 }
 
 function ensureColumns(view) {
@@ -56,7 +59,7 @@ function ensureColumns(view) {
     column.className = `pvp-authority-column ${side}`;
     column.dataset.pvpAuthorityColumn = side;
     column.setAttribute('aria-hidden', 'true');
-    column.style.backgroundImage = `url('${mapAsset(view.pvp?.mapId, side)}')`;
+    column.style.backgroundImage = `url('${mapAsset(view, side)}')`;
     wrap.prepend(column);
   }
 }

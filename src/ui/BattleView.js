@@ -60,6 +60,7 @@ import {
   resolveCraftQuality,
 } from '../core/constants.js';
 import { audio } from '../core/AudioManager.js';
+import { TALENT_NODE_MAP } from '../core/TalentRegistry.js';
 import battleAtlasData from '../data/atlas/preload_battle.json' with { type: 'json' };
 import {
   getSkillIcon,
@@ -199,8 +200,27 @@ export class BattleView {
       trainingMode,
       boss,
       pvp: Boolean(this.pvp),
+      talentBonus: this.talentBonusForBattle(),
     });
     await this.renderBattle(this.viewRoot);
+  }
+
+
+  /** 计算已解锁天赋的被动加成（hp/mp/atkPct/hpPct） */
+  talentBonusForBattle() {
+    const out = { hp: 0, mp: 0, atkPct: 0, hpPct: 0 };
+    try {
+      const ids = this.heroSkills?.unlockedTalents ?? new Set();
+      for (const id of ids) {
+        const node = TALENT_NODE_MAP.get(id);
+        if (!node) continue;
+        out.hp += Number(node.hpBonus || 0);
+        out.mp += Number(node.mpBonus || 0);
+        out.atkPct += Number(node.cardAtkPct || 0);
+        out.hpPct += Number(node.cardHpPct || 0);
+      }
+    } catch {}
+    return out;
   }
 
   /** PVP：连接房间 socket，订阅对手部署(本地引擎敌方半场镜像生成) */
@@ -233,7 +253,7 @@ export class BattleView {
       )
       .join('');
 
-    const bg = resolveBattleBackground(stage, { trainingMode: training });
+    const bg = resolveBattleBackground(stage, { trainingMode: training, pvpMode: Boolean(this.pvp), bossId: this.pvp?.bossId ?? this.bossId });
     const bgStyle = [
       `--field-left:${FIELD_LEFT}px`,
       `--field-top:${FIELD_TOP}px`,
@@ -268,12 +288,14 @@ export class BattleView {
     root.innerHTML = `
       <div class="page battle-page battle-immersive-page">
         <div class="battle-stage-bar">
+          <span class="battle-map-label">🗺️ ${bg.sceneLabel}地图</span>
           ${training
             ? '<span class="immersive-stage">🎯 训练场</span>'
             : `<label>关卡 <select id="stage-picker">${stageOptions}</select></label>`}
           <span class="res-hud res-sun">☀ <b id="battle-sun-hud">${training ? '∞' : this.engine.sunlight}</b></span>
           <span class="res-hud res-food">🍖 <b id="battle-food-hud">${training ? '∞' : this.engine.food}</b></span>
           <button id="restart-btn" class="btn-sm" type="button">重新开始</button>
+          <button id="toggle-names-btn" class="btn-sm" type="button">👤 名字</button>
         </div>
         <div class="battle-game-wrap battle-scene" style="${bgStyle}">
           <!-- 左右柱：锚定在战斗容器边缘(wrap 层)，不随战场缩放 -->
@@ -714,6 +736,18 @@ export class BattleView {
         difficulty: this.pvp?.difficulty ?? this.boss?.difficulty ?? null,
         drops: (this.engine.lootDrops ?? []).map((drop) => ({ ...drop })),
       });
+      // 任务事件上报：战斗完成 / 通关 / 击杀数 / 时长 / 零伤亡 / 用卡种类
+      if (win) this.onQuestEvent?.('adventure_complete', { count: 1 });
+      this.onQuestEvent?.('battle_complete', { count: 1 });
+      const kills = this.engine.killsThisBattle ?? 0;
+      if (kills > 0) this.onQuestEvent?.('kill_enemy', { count: kills });
+      const dur = Math.round(this.engine.time || 0);
+      this.onQuestEvent?.('battle_duration', { duration: dur });
+      if (kills > 0) this.onQuestEvent?.('battle_kill', { count: kills });
+      const lostAny = (this.engine.units ?? []).some(
+        (u) => u.team === 'player' && u._diedThisBattle,
+      );
+      if (!lostAny) this.onQuestEvent?.('battle_nodeath', { count: 1 });
     }
     root.querySelector('#result-desc').textContent = win
       ? `成功通关 ${this.engine.stage.stage_name}`
@@ -1128,6 +1162,23 @@ export class BattleView {
       this.restartBattle(this.engine.stage.stage_id);
     });
 
+    // 名字显示开关（持久化 localStorage）
+    const namesBtn = root.querySelector('#toggle-names-btn');
+    if (namesBtn) {
+      const syncNamesBtn = () => {
+        const off = localStorage.getItem('clbwz_show_unit_names') === '0';
+        namesBtn.textContent = off ? '👤 名字：关' : '👤 名字：开';
+        namesBtn.style.opacity = off ? '0.55' : '1';
+      };
+      namesBtn.addEventListener('click', () => {
+        audio.playSfx('click');
+        const off = localStorage.getItem('clbwz_show_unit_names') === '0';
+        localStorage.setItem('clbwz_show_unit_names', off ? '1' : '0');
+        syncNamesBtn();
+      });
+      syncNamesBtn();
+    }
+
     root.querySelector('#result-retry').addEventListener('click', () => {
       audio.playSfx('click');
       this.restartBattle(this.engine.stage.stage_id);
@@ -1268,6 +1319,7 @@ export class BattleView {
       trainingMode: this.trainingMode,
       boss: this.boss,
       pvp: Boolean(this.pvp),
+      talentBonus: this.talentBonusForBattle(),
     });
     this.buildPlaceGridOverlay(this.viewRoot);
     void this.renderer.preloadForEngine(this.engine);
@@ -1282,7 +1334,7 @@ export class BattleView {
     if (picker) picker.value = stageId;
     // 换场地：刷新战斗背景(grass/map/base)
     try {
-      const bg = resolveBattleBackground(this.engine.stage, { trainingMode: this.trainingMode });
+      const bg = resolveBattleBackground(this.engine.stage, { trainingMode: this.trainingMode, pvpMode: Boolean(this.pvp), bossId: this.pvp?.bossId ?? this.bossId });
       const scene = this.viewRoot.querySelector('.battle-game-wrap.battle-scene');
       if (scene) {
         scene.style.setProperty('--bg-grass', `url('${bg.baseUrl}')`);
