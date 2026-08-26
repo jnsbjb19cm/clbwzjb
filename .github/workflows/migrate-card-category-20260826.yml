@@ -1,0 +1,32 @@
+name: Materialize card_category 20260826
+
+on:
+  push:
+    branches: [fix/ui-card-category-animation-20260826]
+
+permissions:
+  contents: write
+
+jobs:
+  migrate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: fix/ui-card-category-animation-20260826
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/apply-card-category-20260826.mjs
+      - name: Commit generated card_category fields
+        run: |
+          if git diff --quiet -- src/data/card.json; then
+            echo 'card.json already migrated'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/card.json
+          git commit -m 'data: add card_category to card.json'
+          git push origin HEAD:fix/ui-card-category-animation-20260826
