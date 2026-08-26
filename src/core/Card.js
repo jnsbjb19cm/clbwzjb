@@ -1,4 +1,10 @@
-import { isPlantCard } from '../battle/BattleConfig.js';
+import {
+  CARD_CATEGORY,
+  CARD_CATEGORY_LABEL,
+  isMonsterCategory,
+  isPlantCategory,
+  resolveCardCategory,
+} from './CardCategory.js';
 import { ATK_STYLE, CARD_QUALITY, CARD_TYPE, VIEW_TYPE } from './constants.js';
 
 /**
@@ -15,6 +21,8 @@ export class Card {
     /* 当前规则只保留1~5级；旧数据中的6级统一降为5级。 */
     this.quality = Math.max(1, Math.min(5, Number(raw.card_quality) || 1));
     this.type = raw.card_type;
+    this.cardCategory = resolveCardCategory(raw);
+    this.card_category = this.cardCategory;
     this.cooldown = raw.card_cd;
     this.moveSpeed = raw.move_speed;
     this.atkSpeed = raw.atk_speed;
@@ -30,6 +38,10 @@ export class Card {
 
   get typeLabel() {
     return CARD_TYPE[this.type] ?? '未知';
+  }
+
+  get categoryLabel() {
+    return CARD_CATEGORY_LABEL[this.cardCategory] ?? '未知';
   }
 
   get atkStyleLabel() {
@@ -52,16 +64,24 @@ export class Card {
 
   /** 是否为主动技能卡 */
   isActiveSkill() {
-    return this.type === 4;
+    return this.cardCategory === CARD_CATEGORY.ACTIVE_SKILL;
   }
 
-  /** 植物卡消耗阳光，怪物卡消耗食物 */
+  isPassiveSkill() {
+    return this.cardCategory === CARD_CATEGORY.PASSIVE_SKILL;
+  }
+
+  isSpecialCard() {
+    return this.cardCategory === CARD_CATEGORY.SPECIAL;
+  }
+
+  /** 植物卡消耗阳光，怪物卡消耗食物；技能/特殊卡不参与这两个阵营判断。 */
   isPlant() {
-    return isPlantCard(this);
+    return isPlantCategory(this);
   }
 
   isMonster() {
-    return !this.isPlant();
+    return isMonsterCategory(this);
   }
 
   toJSON() {
@@ -73,6 +93,7 @@ export class Card {
       cost: this.cost,
       quality: this.quality,
       type: this.type,
+      card_category: this.cardCategory,
       desc: this.desc,
       cooldown: this.cooldown,
       atkStyle: this.atkStyle,
